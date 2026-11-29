@@ -159,8 +159,25 @@ class ClinicSimplificationTest extends TestCase
         $admin = $this->createVerifiedStaff(User::ROLE_ADMIN);
         $patient = $this->createVerifiedPatient();
 
-        // Receptionist can create frames and adjust stock
+        // Admin creates frames; Receptionist cannot create catalog SKUs but can adjust stock (<= 5)
         $this->actingAs($receptionist)->post('/admin/dispensing/frames', [
+            'sku' => 'MOA-REC-101',
+            'brand' => 'Lumina',
+            'model_name' => 'Slate',
+            'category' => 'spectacle',
+            'shape' => 'rectangular',
+            'material' => 'acetate',
+            'color' => 'Black',
+            'gender' => 'unisex',
+            'eye_size' => 52,
+            'bridge_size' => 18,
+            'temple_length' => 140,
+            'retail_price' => 3200,
+            'stock_quantity' => 6,
+            'reorder_threshold' => 2,
+        ])->assertForbidden();
+
+        $this->actingAs($admin)->post('/admin/dispensing/frames', [
             'sku' => 'MOA-REC-101',
             'brand' => 'Lumina',
             'model_name' => 'Slate',

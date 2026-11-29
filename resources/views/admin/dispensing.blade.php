@@ -74,12 +74,12 @@
 
             <!-- Frame Selector -->
             <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
-                 <span class="required">Eyewear Frame</span>
-                <select name="frame_id" id="frame_select" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;" onchange="updateCartTotal()">
+                 <span>Eyewear Frame <small style="font-weight: 400; color: var(--moa-slate);">(optional if selling retail drops/CLs only)</small></span>
+                <select name="frame_id" id="frame_select" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;" onchange="updateCartTotal()">
                     <option value="" data-price="0">-- Choose Frame from Stock --</option>
                     @foreach($frames as $fr)
-                        <option value="{{ $fr->id }}" data-price="{{ $fr->retail_price }}" @disabled($fr->stock_quantity <= 0)>
-                            {{ $fr->brand }} {{ $fr->model_name }} ({{ $fr->eye_size }}-{{ $fr->bridge_size }}-{{ $fr->temple_length }}) · {{ ucfirst($fr->color) }} — ₱{{ number_format($fr->retail_price, 2) }} [{{ $fr->stock_quantity }} left]
+                        <option value="{{ $fr->id }}" data-price="{{ $fr->retail_price }}" @disabled($fr->availableStock() <= 0)>
+                            {{ $fr->brand }} {{ $fr->model_name }} ({{ $fr->eye_size }}-{{ $fr->bridge_size }}-{{ $fr->temple_length }}) · {{ ucfirst($fr->color) }} — ₱{{ number_format($fr->retail_price, 2) }} [{{ $fr->availableStock() }} avail]
                         </option>
                     @endforeach
                 </select>
@@ -87,8 +87,8 @@
 
             <!-- Lens Catalog Selector -->
             <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
-                 <span class="required">Ophthalmic Lens Package</span>
-                <select name="lens_catalog_id" id="lens_select" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;" onchange="updateCartTotal()">
+                 <span>Ophthalmic Lens Package <small style="font-weight: 400; color: var(--moa-slate);">(required when dispensing a frame)</small></span>
+                <select name="lens_catalog_id" id="lens_select" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;" onchange="updateCartTotal()">
                     <option value="" data-price="0">-- Choose Lens Package --</option>
                     @foreach($lenses as $ln)
                         <option value="{{ $ln->id }}" data-price="{{ $ln->price }}">
@@ -97,6 +97,25 @@
                     @endforeach
                 </select>
             </label>
+
+            <!-- Retail & Clinical Stock Item Selector -->
+            <div style="display: grid; grid-template-columns: 3fr 1fr; gap: 10px;">
+                <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
+                    <span>Contact Lenses / Drops / Solutions / Accessories</span>
+                    <select name="inventory_item_id" id="retail_item_select" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;" onchange="updateCartTotal()">
+                        <option value="" data-price="0">-- Optional Retail / Clinical Item --</option>
+                        @foreach($retailItems ?? [] as $ri)
+                            <option value="{{ $ri->id }}" data-price="{{ $ri->retail_price }}" @disabled($ri->availableStock() <= 0)>
+                                {{ $ri->name }} ({{ $ri->unit }}) — ₱{{ number_format($ri->retail_price, 2) }} [{{ $ri->availableStock() }} avail]
+                            </option>
+                        @endforeach
+                    </select>
+                </label>
+                <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
+                    <span>Qty</span>
+                    <input type="number" name="inventory_item_qty" id="retail_item_qty" value="1" min="1" max="50" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;" oninput="updateCartTotal()">
+                </label>
+            </div>
 
             <!-- Lens Status Option -->
             <div style="background: rgba(100, 188, 180, 0.08); border: 1px dashed var(--moa-teal); border-radius: 8px; padding: 14px;">
@@ -143,9 +162,14 @@
         <div class="admin-section-head">
             <div>
                 <h2>Optical frames inventory</h2>
-                <p>Register new optical frame SKUs and adjust stock levels.</p>
+                <p>Quick stock lookup. Manage batches, suppliers, &amp; monthly sheets in the dedicated Inventory module.</p>
             </div>
-            <details style="position: relative;">
+            <div style="display: flex; gap: 8px; align-items: center;">
+                <a href="{{ route('admin.inventory.index') }}" class="button button-quiet" style="font-size: 12px;">
+                    <i class="bx bx-package"></i> Open Inventory
+                </a>
+                @can('manageCatalog', \App\Models\Frame::class)
+                <details style="position: relative;">
                 <summary class="button button-quiet" style="font-size: 12px; cursor: pointer;"><i class="bx bx-plus"></i> New Frame SKU</summary>
                 <div style="position: absolute; right: 0; top: 100%; width: 360px; background: #fff; border: 1px solid #E5DFD7; border-radius: 12px; padding: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); z-index: 20; margin-top: 6px;">
                     <form method="POST" action="{{ route('admin.dispensing.frames.store') }}" style="display: flex; flex-direction: column; gap: 8px;">
@@ -193,6 +217,8 @@
                     </form>
                 </div>
             </details>
+            @endcan
+            </div>
         </div>
 
         <div class="admin-record-list" style="max-height: 480px; overflow-y: auto;">
@@ -273,12 +299,15 @@
 function updateCartTotal() {
     const frameSelect = document.getElementById('frame_select');
     const lensSelect = document.getElementById('lens_select');
+    const retailSelect = document.getElementById('retail_item_select');
+    const retailQty = parseInt(document.getElementById('retail_item_qty')?.value || '1', 10) || 1;
     const totalDisplay = document.getElementById('total_display');
 
     const framePrice = parseFloat(frameSelect.options[frameSelect.selectedIndex]?.dataset.price || 0);
     const lensPrice = parseFloat(lensSelect.options[lensSelect.selectedIndex]?.dataset.price || 0);
+    const retailPrice = parseFloat(retailSelect?.options[retailSelect.selectedIndex]?.dataset.price || 0) * retailQty;
 
-    const subtotal = framePrice + lensPrice;
+    const subtotal = framePrice + lensPrice + retailPrice;
 
     totalDisplay.textContent = '₱' + subtotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }

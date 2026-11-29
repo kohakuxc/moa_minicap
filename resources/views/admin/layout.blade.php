@@ -75,6 +75,10 @@
                 </a>
 
                 <span class="patient-nav-label patient-nav-label-spaced">Optical & Financial</span>
+                <a class="patient-nav-link {{ request()->routeIs('admin.inventory.*') ? 'active' : '' }}"
+                    href="{{ route('admin.inventory.index') }}">
+                    <span class="nav-icon"><i class="bx bx-package"></i></span>Inventory & Stock
+                </a>
                 <a class="patient-nav-link {{ request()->routeIs('admin.dispensing') ? 'active' : '' }}"
                     href="{{ route('admin.dispensing') }}">
                     <span class="nav-icon"><i class="bx bx-cart"></i></span>Dispensing & POS
@@ -103,8 +107,8 @@
                 <a class="patient-nav-link" href="{{ route('admin.dashboard') }}#prescriptions">
                     <span class="nav-icon"><i class="bx bx-file-blank"></i></span>Prescriptions
                 </a>
-                <a class="patient-nav-link" href="{{ route('admin.dashboard') }}#inventory">
-                    <span class="nav-icon"><i class="bx bx-package"></i></span>Inventory Alerts
+                <a class="patient-nav-link" href="{{ route('admin.inventory.index') }}">
+                    <span class="nav-icon"><i class="bx bx-error-alt"></i></span>Inventory Alerts
                 </a>
                 <a class="patient-nav-link" href="{{ route('admin.dashboard') }}#audit">
                     <span class="nav-icon"><i class="bx bx-history"></i></span>Audit Logs

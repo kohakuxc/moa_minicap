@@ -7,6 +7,7 @@ use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\ClinicalController;
 use App\Http\Controllers\DispensingController;
+use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\LabOrderController;
 use App\Http\Controllers\PatientController;
 use App\Http\Controllers\QueueController;
@@ -120,6 +121,23 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::post('/dispensing/frames', [DispensingController::class, 'storeFrame'])->name('dispensing.frames.store');
     Route::patch('/dispensing/frames/{frame}/adjust', [DispensingController::class, 'adjustStock'])->name('dispensing.frames.adjust');
     Route::post('/dispensing/checkout', [DispensingController::class, 'checkout'])->name('dispensing.checkout');
+
+    // 5b. Dedicated Inventory & Stock Control Module
+    Route::prefix('inventory')->name('inventory.')->group(function (): void {
+        Route::get('/', [InventoryController::class, 'index'])->name('index');
+        Route::get('/export-monthly', [InventoryController::class, 'exportMonthlyCsv'])->name('export-monthly');
+        Route::post('/frames', [InventoryController::class, 'storeFrame'])->name('frames.store');
+        Route::patch('/frames/{frame}/pricing', [InventoryController::class, 'updateFramePricing'])->name('frames.pricing');
+        Route::delete('/frames/{frame}', [InventoryController::class, 'archiveFrame'])->name('frames.archive');
+        Route::post('/items', [InventoryController::class, 'storeItem'])->name('items.store');
+        Route::patch('/items/{inventoryItem}/pricing', [InventoryController::class, 'updateItemPricing'])->name('items.pricing');
+        Route::delete('/items/{inventoryItem}', [InventoryController::class, 'archiveItem'])->name('items.archive');
+        Route::post('/movements', [InventoryController::class, 'storeMovement'])->name('movements.store');
+        Route::post('/cycle-count', [InventoryController::class, 'recordCycleCount'])->name('cycle-count');
+        Route::post('/suppliers', [InventoryController::class, 'storeSupplier'])->name('suppliers.store');
+        Route::post('/purchase-orders', [InventoryController::class, 'storePurchaseOrder'])->name('purchase-orders.store');
+        Route::post('/purchase-orders/{purchaseOrder}/receive', [InventoryController::class, 'receivePurchaseOrder'])->name('purchase-orders.receive');
+    });
 
     // 6. Optical Lab Vendor Pipeline
     Route::get('/lab-orders', [LabOrderController::class, 'index'])->name('lab-orders');

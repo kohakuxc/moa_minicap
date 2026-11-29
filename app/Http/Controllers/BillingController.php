@@ -4,13 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Frame;
+use App\Models\InventoryItem;
 use App\Models\Invoice;
+use App\Models\StockMovement;
+use App\Services\InventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class BillingController extends Controller
 {
+    public function __construct(
+        protected InventoryService $inventoryService
+    ) {}
     public function index(Request $request)
     {
         Gate::authorize('viewAny', Invoice::class);
@@ -70,10 +76,32 @@ class BillingController extends Controller
                 'refund_approved_by' => $request->user()->id,
             ]);
 
-            // Restock any physical frame items from this invoice
+            // Restock any physical frame or retail inventory items from this invoice
             foreach ($invoice->items as $item) {
                 if ($item->item_type === 'frame' && $item->item_id) {
-                    Frame::where('id', $item->item_id)->increment('stock_quantity', $item->quantity);
+                    $frame = Frame::find($item->item_id);
+                    if ($frame) {
+                        $this->inventoryService->recordMovement($frame, $request->user(), [
+                            'movement_type' => StockMovement::TYPE_RETURN,
+                            'quantity_delta' => (int) $item->quantity,
+                            'reason_code' => 'refund_restock',
+                            'notes' => "Refund restock for {$invoice->invoice_number}",
+                            'reference' => $invoice,
+                            'approver' => $request->user(),
+                        ]);
+                    }
+                } elseif ($item->item_type === 'inventory_item' && $item->item_id) {
+                    $invItem = InventoryItem::find($item->item_id);
+                    if ($invItem) {
+                        $this->inventoryService->recordMovement($invItem, $request->user(), [
+                            'movement_type' => StockMovement::TYPE_RETURN,
+                            'quantity_delta' => (int) $item->quantity,
+                            'reason_code' => 'refund_restock',
+                            'notes' => "Refund restock for {$invoice->invoice_number}",
+                            'reference' => $invoice,
+                            'approver' => $request->user(),
+                        ]);
+                    }
                 }
             }
 

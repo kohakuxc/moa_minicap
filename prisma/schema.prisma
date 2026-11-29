@@ -40,6 +40,10 @@ model User {
   approvedRefunds       Invoice[]               @relation("StaffApprovedRefunds")
   recallAlerts          RecallAlert[]
   auditLogs             AuditLog[]
+  performedMovements    StockMovement[]         @relation("MovementPerformer")
+  approvedMovements     StockMovement[]         @relation("MovementApprover")
+  createdPurchaseOrders PurchaseOrder[]         @relation("PurchaseOrderCreator")
+  receivedPurchaseOrders PurchaseOrder[]        @relation("PurchaseOrderReceiver")
 
   @@map("users")
 }
@@ -225,6 +229,7 @@ model Prescription {
 model Frame {
   id                BigInt    @id @default(autoincrement())
   sku               String    @unique
+  barcode           String?
   brand             String
   model_name        String
   category          String    @default("spectacle")
@@ -236,13 +241,18 @@ model Frame {
   bridge_size       Int       @default(18)
   temple_length     Int       @default(140)
   retail_price      Decimal   @default(0.00) @db.Decimal(10, 2)
+  price_tier_label  String?
   cost_price        Decimal?  @db.Decimal(10, 2)
   stock_quantity    Int       @default(0)
+  reserved_quantity Int       @default(0)
   reorder_threshold Int       @default(5)
+  supplier_id       BigInt?
+  supplier          Supplier? @relation(fields: [supplier_id], references: [id], onDelete: SetNull)
   supplier_name     String?
   is_consignment    Boolean   @default(false)
   image_url         String?
   is_active         Boolean   @default(true)
+  deleted_at        DateTime?
   created_at        DateTime?
   updated_at        DateTime?
 
@@ -251,6 +261,8 @@ model Frame {
 
   @@index([brand, category, is_active])
   @@index([shape, material, gender])
+  @@index([barcode])
+  @@index([price_tier_label])
   @@map("frames")
 }
 
@@ -408,4 +420,146 @@ model AuditLog {
 
   @@index([subject_type, subject_id])
   @@map("audit_logs")
+}
+
+model Supplier {
+  id             BigInt          @id @default(autoincrement())
+  name           String
+  code           String?         @unique
+  contact_person String?
+  email          String?
+  phone          String?
+  payment_terms  String?
+  lead_time_days Int             @default(7)
+  notes          String?
+  is_active      Boolean         @default(true)
+  created_at     DateTime?
+  updated_at     DateTime?
+
+  frames         Frame[]
+  inventoryItems InventoryItem[]
+  purchaseOrders PurchaseOrder[]
+
+  @@index([name, is_active])
+  @@map("suppliers")
+}
+
+model InventoryItem {
+  id                BigInt           @id @default(autoincrement())
+  sku               String           @unique
+  barcode           String?
+  name              String
+  brand             String?
+  category          String           @default("accessory")
+  unit              String           @default("pcs")
+  retail_price      Decimal          @default(0.00) @db.Decimal(10, 2)
+  cost_price        Decimal?         @db.Decimal(10, 2)
+  stock_quantity    Int              @default(0)
+  reserved_quantity Int              @default(0)
+  reorder_threshold Int              @default(5)
+  tracks_batches    Boolean          @default(false)
+  supplier_id       BigInt?
+  supplier          Supplier?        @relation(fields: [supplier_id], references: [id], onDelete: SetNull)
+  supplier_name     String?
+  notes             String?
+  is_active         Boolean          @default(true)
+  deleted_at        DateTime?
+  created_at        DateTime?
+  updated_at        DateTime?
+
+  batches           InventoryBatch[]
+
+  @@index([barcode])
+  @@index([category, is_active])
+  @@index([name, is_active])
+  @@map("inventory_items")
+}
+
+model InventoryBatch {
+  id                 BigInt          @id @default(autoincrement())
+  inventory_item_id  BigInt
+  inventoryItem      InventoryItem   @relation(fields: [inventory_item_id], references: [id], onDelete: Cascade)
+  lot_number         String
+  expiration_date    DateTime?       @db.Date
+  quantity_received  Int             @default(0)
+  quantity_remaining Int             @default(0)
+  cost_price         Decimal?        @db.Decimal(10, 2)
+  received_at        DateTime        @default(now())
+  notes              String?
+  created_at         DateTime?
+  updated_at         DateTime?
+
+  stockMovements     StockMovement[]
+
+  @@unique([inventory_item_id, lot_number])
+  @@index([expiration_date])
+  @@index([inventory_item_id, expiration_date, quantity_remaining], map: "inv_batches_fefo_idx")
+  @@map("inventory_batches")
+}
+
+model StockMovement {
+  id             BigInt          @id @default(autoincrement())
+  stockable_type String
+  stockable_id   BigInt
+  batch_id       BigInt?
+  batch          InventoryBatch? @relation(fields: [batch_id], references: [id], onDelete: SetNull)
+  movement_type  String
+  quantity_delta Int
+  balance_after  Int
+  reason_code    String?
+  notes          String?
+  reference_type String?
+  reference_id   BigInt?
+  performed_by   BigInt?
+  performer      User?           @relation("MovementPerformer", fields: [performed_by], references: [id], onDelete: SetNull)
+  approved_by    BigInt?
+  approver       User?           @relation("MovementApprover", fields: [approved_by], references: [id], onDelete: SetNull)
+  occurred_at    DateTime        @default(now())
+  created_at     DateTime        @default(now())
+
+  @@index([movement_type])
+  @@index([occurred_at])
+  @@index([stockable_type, stockable_id, occurred_at], map: "stock_movements_item_date_idx")
+  @@index([reference_type, reference_id], map: "stock_movements_ref_idx")
+  @@map("stock_movements")
+}
+
+model PurchaseOrder {
+  id          BigInt              @id @default(autoincrement())
+  po_number   String              @unique
+  supplier_id BigInt
+  supplier    Supplier            @relation(fields: [supplier_id], references: [id], onDelete: Restrict)
+  status      String              @default("draft")
+  expected_at DateTime?           @db.Date
+  received_at DateTime?
+  notes       String?
+  created_by  BigInt
+  creator     User                @relation("PurchaseOrderCreator", fields: [created_by], references: [id], onDelete: Restrict)
+  received_by BigInt?
+  receiver    User?               @relation("PurchaseOrderReceiver", fields: [received_by], references: [id], onDelete: SetNull)
+  created_at  DateTime?
+  updated_at  DateTime?
+
+  items       PurchaseOrderItem[]
+
+  @@index([status])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderItem {
+  id                BigInt        @id @default(autoincrement())
+  purchase_order_id BigInt
+  purchaseOrder     PurchaseOrder @relation(fields: [purchase_order_id], references: [id], onDelete: Cascade)
+  stockable_type    String
+  stockable_id      BigInt
+  quantity_ordered  Int
+  quantity_received Int           @default(0)
+  unit_cost         Decimal       @default(0.00) @db.Decimal(10, 2)
+  lot_number        String?
+  expiration_date   DateTime?     @db.Date
+  created_at        DateTime?
+  updated_at        DateTime?
+
+  @@index([stockable_type, stockable_id], map: "po_items_stockable_idx")
+  @@map("purchase_order_items")
 }

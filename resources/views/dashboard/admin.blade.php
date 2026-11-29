@@ -86,14 +86,15 @@
     </div>
 </div>
 
-<!-- Low Stock Inventory Alert Panel (if items low) -->
-@if($lowStockFrames->isNotEmpty())
+<!-- Low Stock & Expiry Inventory Alert Panel -->
+@if($lowStockFrames->isNotEmpty() || ($lowStockItems ?? collect())->isNotEmpty() || ($expiringBatches ?? collect())->isNotEmpty())
 <section class="admin-panel" id="inventory" style="border-left: 4px solid #E0564C;">
     <div class="admin-section-head">
         <div>
-            <h2>Low Stock Reorder Alerts</h2>
-            <p>Frames that have breached minimum safe stock thresholds and require supplier procurement.</p>
+            <h2>Low Stock & Expiry Alerts</h2>
+            <p>Frames, contact lenses, eye drops, and solutions breaching safe stock or expiration thresholds.</p>
         </div>
+        <a href="{{ route('admin.inventory.index') }}" class="button button-quiet">Open Inventory Module <i class="bx bx-right-arrow-alt"></i></a>
     </div>
     <div class="admin-record-list">
         @foreach($lowStockFrames as $frame)
@@ -107,6 +108,33 @@
                     {{ $frame->stock_quantity }} left (Min: {{ $frame->reorder_threshold }})
                 </span>
                 <div><small>Retail: ₱{{ number_format($frame->retail_price, 2) }}</small></div>
+            </div>
+        </div>
+        @endforeach
+        @foreach(($lowStockItems ?? collect()) as $item)
+        <div class="admin-record" style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <strong>{{ $item->name }}</strong>
+                <small>SKU: {{ $item->sku }} · {{ \App\Models\InventoryItem::CATEGORIES[$item->category] ?? ucfirst($item->category) }}</small>
+            </div>
+            <div style="text-align: right;">
+                <span class="record-status" style="background: rgba(224, 86, 76, 0.12); color: #C53030; font-weight: 700;">
+                    {{ $item->stock_quantity }} {{ $item->unit }} left (Min: {{ $item->reorder_threshold }})
+                </span>
+                <div><small>Retail: ₱{{ number_format($item->retail_price, 2) }}</small></div>
+            </div>
+        </div>
+        @endforeach
+        @foreach(($expiringBatches ?? collect()) as $batch)
+        <div class="admin-record" style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <strong>{{ $batch->item?->name ?? 'Item' }} — Lot {{ $batch->lot_number }}</strong>
+                <small>Remaining: {{ $batch->quantity_remaining }} {{ $batch->item?->unit ?? 'units' }}</small>
+            </div>
+            <div style="text-align: right;">
+                <span class="record-status" style="background: rgba(217, 119, 6, 0.15); color: #92400E; font-weight: 700;">
+                    {{ $batch->isExpired() ? 'Expired ' : 'Expires ' }}{{ $batch->expiration_date?->format('M d, Y') }}
+                </span>
             </div>
         </div>
         @endforeach

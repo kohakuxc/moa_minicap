@@ -4,13 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Frame;
+use App\Models\InventoryItem;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\LabOrder;
 use App\Models\LensCatalog;
-use App\Models\Prescription;
 use App\Models\QueueTicket;
+use App\Models\StockMovement;
 use App\Models\User;
+use App\Policies\InventoryPolicy;
+use App\Services\InventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -18,6 +21,10 @@ use Illuminate\Support\Str;
 
 class DispensingController extends Controller
 {
+    public function __construct(
+        protected InventoryService $inventoryService
+    ) {}
+
     public function index(Request $request)
     {
         Gate::authorize('viewAny', Invoice::class);
@@ -28,6 +35,7 @@ class DispensingController extends Controller
         $patients = User::where('role', User::ROLE_PATIENT)->orderBy('name')->get(['id', 'name', 'email', 'phone']);
         $frames = Frame::where('is_active', true)->orderBy('brand')->orderBy('model_name')->get();
         $lenses = LensCatalog::where('is_active', true)->orderBy('price')->get();
+        $retailItems = InventoryItem::where('is_active', true)->orderBy('category')->orderBy('name')->get();
 
         $activePrescriptions = $selectedPatient
             ? $selectedPatient->prescriptions()->latest('issued_at')->take(4)->get()
@@ -42,6 +50,7 @@ class DispensingController extends Controller
             'patients' => $patients,
             'frames' => $frames,
             'lenses' => $lenses,
+            'retailItems' => $retailItems,
             'activePrescriptions' => $activePrescriptions,
             'recentInvoices' => $recentInvoices,
         ]);
@@ -49,7 +58,7 @@ class DispensingController extends Controller
 
     public function storeFrame(Request $request)
     {
-        Gate::authorize('manage', Frame::class);
+        Gate::authorize('manageCatalog', Frame::class);
 
         $validated = $request->validate([
             'sku' => ['required', 'string', 'max:60', 'unique:frames,sku'],
@@ -71,10 +80,27 @@ class DispensingController extends Controller
             'is_consignment' => ['nullable', 'boolean'],
         ]);
 
+        $initialStock = (int) $validated['stock_quantity'];
+        $validated['stock_quantity'] = 0;
+        $validated['reserved_quantity'] = 0;
         $validated['is_consignment'] = (bool) ($validated['is_consignment'] ?? false);
-        $frame = Frame::create($validated);
 
-        AuditLog::record($request->user(), 'frame.created', $frame);
+        $frame = DB::transaction(function () use ($request, $validated, $initialStock): Frame {
+            $frame = Frame::create($validated);
+            AuditLog::record($request->user(), 'frame.created', $frame);
+
+            if ($initialStock > 0) {
+                $this->inventoryService->recordMovement($frame, $request->user(), [
+                    'movement_type' => StockMovement::TYPE_OPENING,
+                    'quantity_delta' => $initialStock,
+                    'reason_code' => 'opening_balance',
+                    'notes' => 'Registered via Dispensing quick form',
+                    'approver' => $request->user(),
+                ]);
+            }
+
+            return $frame->fresh();
+        });
 
         return back()->with('success', "Frame '{$frame->brand} {$frame->model_name}' (SKU: {$frame->sku}) added to inventory.");
     }
@@ -84,14 +110,27 @@ class DispensingController extends Controller
         Gate::authorize('manage', Frame::class);
 
         $validated = $request->validate([
-            'adjustment' => ['required', 'integer'],
+            'adjustment' => ['required', 'integer', 'not_in:0'],
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $newQty = max(0, $frame->stock_quantity + $validated['adjustment']);
-        $frame->update(['stock_quantity' => $newQty]);
+        $delta = (int) $validated['adjustment'];
+        if (($delta < 0 || abs($delta) > InventoryPolicy::RECEPTIONIST_ADJUSTMENT_LIMIT)
+            && ! $request->user()->can('approveAdjustment', $frame)) {
+            return back()->withErrors([
+                'adjustment' => 'Negative or large stock adjustments require Administrator approval in the Inventory module.',
+            ]);
+        }
 
-        AuditLog::record($request->user(), 'frame.stock_adjusted:' . $validated['adjustment'], $frame);
+        $movements = $this->inventoryService->recordMovement($frame, $request->user(), [
+            'movement_type' => $delta > 0 ? StockMovement::TYPE_RECEIVE : StockMovement::TYPE_ADJUSTMENT,
+            'quantity_delta' => $delta,
+            'reason_code' => $delta > 0 ? 'po_receive' : 'cycle_count',
+            'notes' => $validated['reason'] ?? 'Quick adjustment from Dispensing view',
+            'approver' => $request->user()->isAdmin() ? $request->user() : null,
+        ]);
+
+        $newQty = $movements[0]->balance_after ?? $frame->fresh()->stock_quantity;
 
         return back()->with('success', "Stock updated for {$frame->model_name}: {$newQty} units currently on hand.");
     }
@@ -103,8 +142,10 @@ class DispensingController extends Controller
         $validated = $request->validate([
             'patient_id' => ['required', 'exists:users,id'],
             'prescription_id' => ['nullable', 'exists:prescriptions,id'],
-            'frame_id' => ['required', 'exists:frames,id'],
-            'lens_catalog_id' => ['required', 'exists:lens_catalogs,id'],
+            'frame_id' => ['nullable', 'exists:frames,id', 'required_without:inventory_item_id'],
+            'lens_catalog_id' => ['nullable', 'exists:lens_catalogs,id', 'required_with:frame_id'],
+            'inventory_item_id' => ['nullable', 'exists:inventory_items,id', 'required_without:frame_id'],
+            'inventory_item_qty' => ['nullable', 'integer', 'min:1', 'max:50'],
             'payment_method' => ['required', 'string', 'in:card,online,split'],
             'send_to_lab' => ['nullable', 'boolean'],
             'lab_vendor' => ['nullable', 'string', 'max:120'],
@@ -112,57 +153,84 @@ class DispensingController extends Controller
         ]);
 
         $patient = User::findOrFail($validated['patient_id']);
-        $frame = Frame::findOrFail($validated['frame_id']);
-        $lens = LensCatalog::findOrFail($validated['lens_catalog_id']);
+        $frame = ! empty($validated['frame_id']) ? Frame::findOrFail($validated['frame_id']) : null;
+        $lens = ! empty($validated['lens_catalog_id']) ? LensCatalog::findOrFail($validated['lens_catalog_id']) : null;
+        $retailItem = ! empty($validated['inventory_item_id']) ? InventoryItem::findOrFail($validated['inventory_item_id']) : null;
+        $retailQty = (int) ($validated['inventory_item_qty'] ?? 1);
 
-        abort_if($frame->stock_quantity <= 0, 422, 'Selected frame is currently out of stock.');
+        $subtotal = ($frame ? (float) $frame->retail_price : 0.0)
+            + ($lens ? (float) $lens->price : 0.0)
+            + ($retailItem ? (float) $retailItem->retail_price * $retailQty : 0.0);
 
-        $subtotal = $frame->retail_price + $lens->price;
-        $patientPayable = $subtotal;
-
-        $invoice = DB::transaction(function () use ($request, $validated, $patient, $frame, $lens, $subtotal, $patientPayable) {
+        $invoice = DB::transaction(function () use ($request, $validated, $patient, $frame, $lens, $retailItem, $retailQty, $subtotal) {
             $invoiceNumber = 'INV-' . date('Ymd') . '-' . strtoupper(Str::random(5));
 
-            // Create Invoice
             $inv = Invoice::create([
                 'invoice_number' => $invoiceNumber,
                 'patient_id' => $patient->id,
                 'subtotal' => $subtotal,
                 'discount_amount' => 0.00,
-                'patient_payable_amount' => $patientPayable,
-                'total_paid' => $patientPayable,
+                'patient_payable_amount' => $subtotal,
+                'total_paid' => $subtotal,
                 'payment_method' => $validated['payment_method'],
                 'payment_status' => Invoice::STATUS_PAID,
                 'created_by' => $request->user()->id,
             ]);
 
-            // Add Frame Item
-            InvoiceItem::create([
-                'invoice_id' => $inv->id,
-                'item_type' => 'frame',
-                'item_id' => $frame->id,
-                'description' => "Frame: {$frame->brand} {$frame->model_name} ({$frame->sku})",
-                'quantity' => 1,
-                'unit_price' => $frame->retail_price,
-                'line_total' => $frame->retail_price,
-            ]);
+            if ($frame) {
+                InvoiceItem::create([
+                    'invoice_id' => $inv->id,
+                    'item_type' => 'frame',
+                    'item_id' => $frame->id,
+                    'description' => "Frame: {$frame->brand} {$frame->model_name} ({$frame->sku})",
+                    'quantity' => 1,
+                    'unit_price' => $frame->retail_price,
+                    'line_total' => $frame->retail_price,
+                ]);
 
-            // Add Lens Item
-            InvoiceItem::create([
-                'invoice_id' => $inv->id,
-                'item_type' => 'lens',
-                'item_id' => $lens->id,
-                'description' => "Lens: {$lens->name} ({$lens->coating})",
-                'quantity' => 1,
-                'unit_price' => $lens->price,
-                'line_total' => $lens->price,
-            ]);
+                $this->inventoryService->recordMovement($frame, $request->user(), [
+                    'movement_type' => StockMovement::TYPE_SALE,
+                    'quantity_delta' => -1,
+                    'reason_code' => 'pos_sale',
+                    'notes' => "Dispensed on {$inv->invoice_number}",
+                    'reference' => $inv,
+                ]);
+            }
 
-            // Decrement Frame Stock
-            $frame->decrement('stock_quantity');
+            if ($lens) {
+                InvoiceItem::create([
+                    'invoice_id' => $inv->id,
+                    'item_type' => 'lens',
+                    'item_id' => $lens->id,
+                    'description' => "Lens: {$lens->name} ({$lens->coating})",
+                    'quantity' => 1,
+                    'unit_price' => $lens->price,
+                    'line_total' => $lens->price,
+                ]);
+            }
 
-            // Route to Optical Lab Order if requested
-            if (! empty($validated['send_to_lab'])) {
+            if ($retailItem) {
+                $lineTotal = (float) $retailItem->retail_price * $retailQty;
+                InvoiceItem::create([
+                    'invoice_id' => $inv->id,
+                    'item_type' => 'inventory_item',
+                    'item_id' => $retailItem->id,
+                    'description' => "{$retailItem->name} ({$retailItem->sku})",
+                    'quantity' => $retailQty,
+                    'unit_price' => $retailItem->retail_price,
+                    'line_total' => $lineTotal,
+                ]);
+
+                $this->inventoryService->recordMovement($retailItem, $request->user(), [
+                    'movement_type' => StockMovement::TYPE_SALE,
+                    'quantity_delta' => -$retailQty,
+                    'reason_code' => 'pos_sale',
+                    'notes' => "Retail sale on {$inv->invoice_number}",
+                    'reference' => $inv,
+                ]);
+            }
+
+            if ($frame && $lens && ! empty($validated['send_to_lab'])) {
                 $labOrderNumber = 'LAB-' . date('Ymd') . '-' . strtoupper(Str::random(4));
                 $labOrder = LabOrder::create([
                     'order_number' => $labOrderNumber,
@@ -181,7 +249,6 @@ class DispensingController extends Controller
                 AuditLog::record($request->user(), 'lab_order.routed_from_pos', $labOrder);
             }
 
-            // Conclude Queue Ticket if patient is currently at Dispensing
             $queueTicket = QueueTicket::where('patient_id', $patient->id)
                 ->where('status', QueueTicket::STATUS_DISPENSING)
                 ->latest('check_in_time')

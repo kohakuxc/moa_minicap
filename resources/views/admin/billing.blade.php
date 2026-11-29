@@ -44,7 +44,7 @@
         <div class="kpi-sub">Balanced in register closure</div>
     </div>
     <div class="kpi-card-custom kpi-inventory">
-        <div class="kpi-header"><span>Pending Payment</span><i class="bx bx-scale"></i></div>
+        <div class="kpi-header"><span>Unreconciled Invoices</span><i class="bx bx-scale"></i></div>
         <div class="kpi-value">{{ $todayStats['unreconciled_count'] }}</div>
         <div class="kpi-sub">Awaiting end-of-day register closure</div>
     </div>

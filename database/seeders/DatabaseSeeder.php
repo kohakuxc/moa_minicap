@@ -269,5 +269,7 @@ class DatabaseSeeder extends Seeder
         foreach ($lenses as $lensData) {
             LensCatalog::updateOrCreate(['name' => $lensData['name']], $lensData);
         }
+
+        $this->call(InventorySeeder::class);
     }
 }

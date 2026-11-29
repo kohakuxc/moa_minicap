@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Appointment;
 use App\Models\DigitalIntake;
 use App\Models\User;
+use App\Support\BookingRules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -58,7 +59,7 @@ class GlassesWearDurationIntakeTest extends TestCase
             'profile_completed_at' => now(),
         ]);
 
-        $startsAt = now()->addWeek()->setTime(10, 0)->toDateTimeString();
+        $startsAt = BookingRules::earliest()->setTime(10, 0)->toDateTimeString();
 
         $this->actingAs($patient)->postJson('/appointments', [
             'service' => 'Comprehensive Eye Exam',

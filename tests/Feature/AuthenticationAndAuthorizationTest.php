@@ -6,6 +6,7 @@ use App\Models\PendingRegistration;
 use App\Models\User;
 use App\Models\DoctorAvailability;
 use App\Notifications\PendingRegistrationVerifyEmail;
+use App\Support\BookingRules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Hash;
@@ -286,7 +287,7 @@ class AuthenticationAndAuthorizationTest extends TestCase
 
         $this->actingAs($user)->postJson('/appointments', [
             'service' => 'Comprehensive eye exam',
-            'starts_at' => now()->addWeek()->setTime(10, 0)->toDateTimeString(),
+            'starts_at' => BookingRules::earliest()->setTime(10, 0)->toDateTimeString(),
         ])->assertCreated();
 
         $this->assertDatabaseHas('appointments', [

@@ -8,6 +8,8 @@ use App\Models\ClinicService;
 use App\Models\DoctorAvailability;
 use App\Models\DoctorLeaveBlock;
 use App\Models\Frame;
+use App\Models\InventoryBatch;
+use App\Models\InventoryItem;
 use App\Models\LabOrder;
 use App\Models\Prescription;
 use App\Models\QueueTicket;
@@ -25,10 +27,22 @@ class AdminController extends Controller
     {
         $today = now()->toDateString();
 
-        // 5. Low-Stock Inventory Alerts
+        // 5. Low-Stock & Expiring Batch Inventory Alerts
         $lowStockFrames = Frame::where('is_active', true)
             ->whereColumn('stock_quantity', '<=', 'reorder_threshold')
             ->orderBy('stock_quantity')
+            ->get();
+
+        $lowStockItems = InventoryItem::where('is_active', true)
+            ->whereColumn('stock_quantity', '<=', 'reorder_threshold')
+            ->orderBy('stock_quantity')
+            ->get();
+
+        $expiringBatches = InventoryBatch::with('item')
+            ->where('quantity_remaining', '>', 0)
+            ->whereNotNull('expiration_date')
+            ->whereDate('expiration_date', '<=', now()->addDays(60)->toDateString())
+            ->orderBy('expiration_date')
             ->get();
 
         // Cached KPIs (30 seconds) with consolidated SQL to minimize remote roundtrips
@@ -66,7 +80,8 @@ class AdminController extends Controller
             ];
         });
 
-        $kpis['low_stock_count'] = $lowStockFrames->count();
+        $kpis['low_stock_count'] = $lowStockFrames->count() + $lowStockItems->count();
+        $kpis['expiring_batches_count'] = $expiringBatches->count();
 
         // Recent Audit Logs for Transparency
         $recentAuditLogs = AuditLog::with('actor')
@@ -81,6 +96,8 @@ class AdminController extends Controller
             'prescriptions' => Prescription::with(['user', 'doctor'])->latest('issued_at')->paginate(10, ['*'], 'prescriptions'),
             'kpis' => $kpis,
             'lowStockFrames' => $lowStockFrames,
+            'lowStockItems' => $lowStockItems,
+            'expiringBatches' => $expiringBatches,
             'recentAuditLogs' => $recentAuditLogs,
         ]);
     }
