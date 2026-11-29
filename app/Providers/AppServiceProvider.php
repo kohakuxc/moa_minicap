@@ -50,7 +50,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('admin', fn (User $user): bool => $user->isAdmin());
         Gate::define('doctor', fn (User $user): bool => $user->isDoctor());
         Gate::define('optometrist', fn (User $user): bool => $user->isOptometrist());
-        Gate::define('optician', fn (User $user): bool => $user->isOptician());
         Gate::define('receptionist', fn (User $user): bool => $user->isReceptionist());
         Gate::define('staff', fn (User $user): bool => $user->isStaff());
         Gate::define('patient', fn (User $user): bool => $user->isPatient());

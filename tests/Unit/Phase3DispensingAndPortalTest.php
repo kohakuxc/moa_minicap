@@ -3,9 +3,7 @@
 namespace Tests\Unit;
 
 use App\Models\Frame;
-use App\Models\HmoClaim;
 use App\Models\Invoice;
-use App\Models\InvoiceItem;
 use App\Models\LabOrder;
 use App\Models\LensCatalog;
 use App\Models\TryOnReservation;
@@ -13,7 +11,7 @@ use Tests\TestCase;
 
 class Phase3DispensingAndPortalTest extends TestCase
 {
-    public function test_dispensing_subtotal_and_hmo_calculation(): void
+    public function test_dispensing_subtotal_calculation(): void
     {
         $frame = new Frame([
             'brand' => 'Aether Titanium',
@@ -27,16 +25,6 @@ class Phase3DispensingAndPortalTest extends TestCase
 
         $subtotal = (float) $frame->retail_price + (float) $lens->price;
         $this->assertEquals(7250.00, $subtotal);
-
-        // HMO coverage applied
-        $hmoAllowance = 2500.00;
-        $patientDue = max(0.00, $subtotal - $hmoAllowance);
-        $this->assertEquals(4750.00, $patientDue);
-
-        // Generous HMO allowance covering full amount
-        $fullHmoAllowance = 8000.00;
-        $patientDueFull = max(0.00, $subtotal - $fullHmoAllowance);
-        $this->assertEquals(0.00, $patientDueFull);
     }
 
     public function test_lab_order_statuses_and_flow(): void
@@ -47,14 +35,6 @@ class Phase3DispensingAndPortalTest extends TestCase
         $this->assertSame('ready_for_pickup', LabOrder::STATUS_READY_FOR_PICKUP);
         $this->assertSame('dispensed', LabOrder::STATUS_DISPENSED);
         $this->assertSame('cancelled', LabOrder::STATUS_CANCELLED);
-    }
-
-    public function test_hmo_claim_statuses(): void
-    {
-        $this->assertSame('pending', HmoClaim::STATUS_PENDING);
-        $this->assertSame('submitted', HmoClaim::STATUS_SUBMITTED);
-        $this->assertSame('approved', HmoClaim::STATUS_APPROVED);
-        $this->assertSame('rejected', HmoClaim::STATUS_REJECTED);
     }
 
     public function test_invoice_statuses(): void

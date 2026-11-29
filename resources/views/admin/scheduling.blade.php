@@ -6,7 +6,7 @@
 <div class="admin-page-head">
     <div>
         <h1>Clinic <em>schedules & services.</em></h1>
-        <p>Configure doctor shift availability, manage leave blocks, set service slot durations, and assign exam suites.</p>
+        <p>Configure doctor shift availability, manage leave blocks, and set service slot durations.</p>
     </div>
 </div>
 
@@ -133,7 +133,7 @@
     <div class="admin-section-head">
         <div>
             <h2>Optical services & slot durations</h2>
-            <p>Define consultation durations, exam room needs, and standard pricing.</p>
+            <p>Define consultation durations and standard pricing.</p>
         </div>
     </div>
 
@@ -204,26 +204,6 @@
                 @endforeach
             </tbody>
         </table>
-    </div>
-</section>
-
-<!-- 4. Exam Room Suite Overview -->
-<section class="admin-panel" style="margin-top: 24px;">
-    <div class="admin-section-head">
-        <div>
-            <h2>Exam suites & diagnostic stations</h2>
-            <p>Physical room allocation for appointments and patient queue distribution.</p>
-        </div>
-    </div>
-
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px;">
-        @foreach($examRooms as $index => $room)
-        <div style="background: #fff; border: 1px solid #E5DFD7; border-radius: 8px; padding: 16px; border-left: 4px solid var(--moa-bronze);">
-            <div style="font-size: 11px; text-transform: uppercase; color: var(--moa-slate); font-weight: 700;">Suite #{{ $index + 1 }}</div>
-            <h3 style="margin: 6px 0 4px; font-size: 14px;">{{ $room }}</h3>
-            <small style="color: var(--moa-teal); font-weight: 600;">● Available for scheduled care</small>
-        </div>
-        @endforeach
     </div>
 </section>
 @endsection

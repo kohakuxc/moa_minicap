@@ -5,8 +5,8 @@
 @section('content')
 <div class="patient-page-head">
     <div>
-        <h1>Visit history & <em>reimbursement receipts.</em></h1>
-        <p>A complete record of your previous optical examinations, itemized billing receipts for HMO claims, and one-click annual exam rebooking.</p>
+        <h1>Visit history & <em>receipts.</em></h1>
+        <p>A complete record of your previous optical examinations, itemized billing receipts, and one-click annual exam rebooking.</p>
     </div>
 </div>
 
@@ -24,12 +24,11 @@
                 </div>
                 <h2>{{ $appointment->service }}</h2>
                 <p>
-                    {{ $appointment->specialist ? 'Specialist: '.$appointment->specialist : 'MOA Optometry Team' }}
-                    @if($appointment->exam_room) · Station: {{ $appointment->exam_room }} @endif
+                    {{ $appointment->specialist ? 'Specialist: '.$appointment->specialist : 'M.O.A Optometry Team' }}
                     @if($appointment->reason) · <em>"{{ $appointment->reason }}"</em> @endif
                 </p>
 
-                <!-- Itemized Invoice / HMO Receipt Breakdown -->
+                <!-- Itemized Invoice Receipt Breakdown -->
                 @if($appointment->invoices && $appointment->invoices->isNotEmpty())
                     @foreach($appointment->invoices as $inv)
                     <div style="background: #FAF7F2; border: 1px solid #EBE4DC; border-radius: 6px; padding: 10px 14px; margin-top: 10px; font-size: 12px;">
@@ -39,9 +38,6 @@
                         </div>
                         <div style="color: #555;">
                             Payment: {{ ucfirst($inv->payment_method) }} · Total Paid: <strong>₱{{ number_format($inv->patient_payable_amount, 2) }}</strong>
-                            @if($inv->hmo_covered_amount > 0)
-                                · HMO Covered: <strong>₱{{ number_format($inv->hmo_covered_amount, 2) }}</strong>
-                            @endif
                         </div>
                     </div>
                     @endforeach

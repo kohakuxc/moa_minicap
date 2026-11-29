@@ -8,8 +8,6 @@ use App\Models\ClinicService;
 use App\Models\DoctorAvailability;
 use App\Models\DoctorLeaveBlock;
 use App\Models\Frame;
-use App\Models\Invoice;
-use App\Models\InvoiceItem;
 use App\Models\LabOrder;
 use App\Models\Prescription;
 use App\Models\QueueTicket;
@@ -44,18 +42,9 @@ class AdminController extends Controller
                 FROM appointments
             ");
 
-            $revStats = DB::selectOne("
-                SELECT
-                    COALESCE(SUM(CASE WHEN item_type = 'service' THEN line_total ELSE 0 END), 0) as consultation_revenue,
-                    COALESCE(SUM(CASE WHEN item_type IN ('frame', 'lens', 'accessory', 'contact_lens') THEN line_total ELSE 0 END), 0) as retail_revenue
-                FROM invoice_items
-            ");
-
             $totalPast = (int) ($apptStats->total_past ?? 0);
             $totalNoShows = (int) ($apptStats->total_no_shows ?? 0);
             $noShowRate = $totalPast > 0 ? round(($totalNoShows / $totalPast) * 100, 1) : 0.0;
-            $consultationRevenue = (float) ($revStats->consultation_revenue ?? 0);
-            $retailRevenue = (float) ($revStats->retail_revenue ?? 0);
 
             $pendingLabOrders = LabOrder::whereIn('status', [
                 LabOrder::STATUS_ORDERED,
@@ -72,9 +61,6 @@ class AdminController extends Controller
                 'today_completed' => (int) ($apptStats->today_completed ?? 0),
                 'no_show_rate' => $noShowRate,
                 'total_past' => $totalPast,
-                'consultation_revenue' => $consultationRevenue,
-                'retail_revenue' => $retailRevenue,
-                'total_revenue' => $consultationRevenue + $retailRevenue,
                 'pending_lab_orders' => $pendingLabOrders,
                 'active_queue_count' => $activeQueueCount,
             ];
@@ -106,7 +92,6 @@ class AdminController extends Controller
         $validated = $request->validate([
             'status' => ['required', Rule::in(['requested', 'confirmed', 'in_progress', 'completed', 'rejected', 'cancelled', 'rescheduled', 'no_show'])],
             'starts_at' => ['nullable', 'date'],
-            'exam_room' => ['nullable', 'string', 'max:60'],
             'reason' => ['nullable', 'string', 'max:1000'],
         ]);
 
@@ -118,7 +103,6 @@ class AdminController extends Controller
         $appointment->update(array_filter([
             'status' => $validated['status'],
             'starts_at' => $validated['starts_at'] ?? null,
-            'exam_room' => $validated['exam_room'] ?? null,
             'reason' => $validated['reason'] ?? null,
         ], fn ($value) => $value !== null));
 

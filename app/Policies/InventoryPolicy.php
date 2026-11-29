@@ -13,6 +13,6 @@ class InventoryPolicy
 
     public function manage(User $user): bool
     {
-        return $user->isOptician() || $user->isAdmin();
+        return $user->isReceptionist() || $user->isAdmin();
     }
 }

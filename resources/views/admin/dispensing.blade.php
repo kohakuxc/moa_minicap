@@ -98,30 +98,6 @@
                 </select>
             </label>
 
-            <!-- HMO Coverage & Insurance Section -->
-            <div style="background: #FAFAF8; border: 1px solid #EBE4DC; border-radius: 8px; padding: 14px;">
-                <div style="font-weight: 700; font-size: 12px; color: var(--moa-bronze); margin-bottom: 10px;">HMO / OPTICAL INSURANCE COVERAGE</div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                    <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-                        Accredited Provider
-                        <select name="hmo_provider_id" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
-                            <option value="">-- Direct Private Pay --</option>
-                            @foreach($hmoProviders as $hmo)
-                                <option value="{{ $hmo->id }}">{{ $hmo->name }} ({{ $hmo->code }})</option>
-                            @endforeach
-                        </select>
-                    </label>
-                    <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-                        HMO Card / Member ID
-                        <input type="text" name="hmo_member_id" placeholder="e.g. MAX-104928" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
-                    </label>
-                </div>
-                <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; margin-top: 10px;">
-                    HMO Covered Allowance (PHP)
-                    <input type="number" step="0.01" name="hmo_covered_amount" id="hmo_amount" value="0.00" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;" oninput="updateCartTotal()">
-                </label>
-            </div>
-
             <!-- Optical Lab Pipeline Option -->
             <div style="background: rgba(100, 188, 180, 0.08); border: 1px dashed var(--moa-teal); border-radius: 8px; padding: 14px;">
                 <label style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #164e63; font-size: 13px; cursor: pointer;">
@@ -145,15 +121,13 @@
                 <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600;">
                     Payment Method:
                     <select name="payment_method" style="padding: 6px 10px; border: 1px solid #D5CBC0; border-radius: 6px;">
-                        <option value="cash">Cash Counter</option>
                         <option value="card">Credit / Debit Card</option>
-                        <option value="hmo">HMO Direct Settlement</option>
                         <option value="online">Online / GCash</option>
                         <option value="split">Split Payment</option>
                     </select>
                 </label>
                 <div style="text-align: right;">
-                    <div style="font-size: 12px; color: var(--moa-slate);">Total Due After HMO:</div>
+                    <div style="font-size: 12px; color: var(--moa-slate);">Total Due:</div>
                     <div style="font: 700 24px/1 'Alegreya SC', serif; color: var(--moa-bronze);" id="total_display">₱0.00</div>
                 </div>
             </div>
@@ -259,7 +233,7 @@
             <h2>Recent optical sales & dispensing receipts</h2>
             <p>Itemized invoices with frame, lens breakdown, and lab job linkages.</p>
         </div>
-        <a href="{{ route('admin.billing') }}" class="button button-quiet">View Financial Ledger <i class="bx bx-right-arrow-alt"></i></a>
+        <a href="{{ route('admin.billing') }}" class="button button-quiet">View Billing & Invoices <i class="bx bx-right-arrow-alt"></i></a>
     </div>
 
     <div class="admin-record-list">
@@ -277,7 +251,6 @@
                 </div>
                 <small style="color: var(--moa-slate);">
                     {{ $inv->created_at->format('M d, Y · g:i A') }} · Method: {{ ucfirst($inv->payment_method) }}
-                    @if($inv->hmo_covered_amount > 0) · HMO: ₱{{ number_format($inv->hmo_covered_amount, 2) }} @endif
                 </small>
             </div>
             <div style="text-align: right;">
@@ -300,17 +273,14 @@
 function updateCartTotal() {
     const frameSelect = document.getElementById('frame_select');
     const lensSelect = document.getElementById('lens_select');
-    const hmoInput = document.getElementById('hmo_amount');
     const totalDisplay = document.getElementById('total_display');
 
     const framePrice = parseFloat(frameSelect.options[frameSelect.selectedIndex]?.dataset.price || 0);
     const lensPrice = parseFloat(lensSelect.options[lensSelect.selectedIndex]?.dataset.price || 0);
-    const hmoCoverage = parseFloat(hmoInput.value || 0);
 
     const subtotal = framePrice + lensPrice;
-    const patientDue = Math.max(0, subtotal - hmoCoverage);
 
-    totalDisplay.textContent = '₱' + patientDue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    totalDisplay.textContent = '₱' + subtotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 </script>
 @endsection

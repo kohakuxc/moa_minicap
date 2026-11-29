@@ -2,20 +2,13 @@
 
 namespace Tests\Unit;
 
-use App\Models\Appointment;
-use App\Models\AuditLog;
 use App\Models\ClinicalExamination;
-use App\Models\Invoice;
 use App\Models\LabOrder;
-use App\Models\Prescription;
-use App\Models\QueueTicket;
 use App\Models\User;
-use App\Policies\AppointmentPolicy;
 use App\Policies\BillingPolicy;
 use App\Policies\ClinicalExaminationPolicy;
 use App\Policies\InventoryPolicy;
 use App\Policies\LabOrderPolicy;
-use App\Policies\PrescriptionPolicy;
 use App\Policies\QueuePolicy;
 use Illuminate\Support\Facades\Gate;
 use Tests\TestCase;
@@ -24,7 +17,6 @@ class RbacAndPoliciesTest extends TestCase
 {
     protected User $admin;
     protected User $optometrist;
-    protected User $optician;
     protected User $receptionist;
     protected User $patient;
 
@@ -38,14 +30,11 @@ class RbacAndPoliciesTest extends TestCase
         $this->optometrist = new User(['name' => 'Dr. Vance', 'role' => User::ROLE_OPTOMETRIST]);
         $this->optometrist->id = 2;
 
-        $this->optician = new User(['name' => 'Optician Marcus', 'role' => User::ROLE_OPTICIAN]);
-        $this->optician->id = 3;
-
         $this->receptionist = new User(['name' => 'Receptionist Sarah', 'role' => User::ROLE_RECEPTIONIST]);
-        $this->receptionist->id = 4;
+        $this->receptionist->id = 3;
 
         $this->patient = new User(['name' => 'Patient Jane', 'role' => User::ROLE_PATIENT]);
-        $this->patient->id = 5;
+        $this->patient->id = 4;
     }
 
     public function test_user_role_helper_methods(): void
@@ -54,7 +43,6 @@ class RbacAndPoliciesTest extends TestCase
         $this->assertTrue($this->admin->isAdmin());
         $this->assertTrue($this->admin->isStaff());
         $this->assertTrue($this->admin->isOptometrist());
-        $this->assertTrue($this->admin->isOptician());
         $this->assertTrue($this->admin->isReceptionist());
         $this->assertFalse($this->admin->isPatient());
 
@@ -63,23 +51,13 @@ class RbacAndPoliciesTest extends TestCase
         $this->assertTrue($this->optometrist->isStaff());
         $this->assertTrue($this->optometrist->isOptometrist());
         $this->assertTrue($this->optometrist->isDoctor());
-        $this->assertFalse($this->optometrist->isOptician());
         $this->assertFalse($this->optometrist->isReceptionist());
         $this->assertFalse($this->optometrist->isPatient());
-
-        // Optician
-        $this->assertFalse($this->optician->isAdmin());
-        $this->assertTrue($this->optician->isStaff());
-        $this->assertFalse($this->optician->isOptometrist());
-        $this->assertTrue($this->optician->isOptician());
-        $this->assertFalse($this->optician->isReceptionist());
-        $this->assertFalse($this->optician->isPatient());
 
         // Receptionist
         $this->assertFalse($this->receptionist->isAdmin());
         $this->assertTrue($this->receptionist->isStaff());
         $this->assertFalse($this->receptionist->isOptometrist());
-        $this->assertFalse($this->receptionist->isOptician());
         $this->assertTrue($this->receptionist->isReceptionist());
         $this->assertFalse($this->receptionist->isPatient());
 
@@ -87,8 +65,9 @@ class RbacAndPoliciesTest extends TestCase
         $this->assertFalse($this->patient->isAdmin());
         $this->assertFalse($this->patient->isStaff());
         $this->assertFalse($this->patient->isOptometrist());
-        $this->assertFalse($this->patient->isOptician());
         $this->assertFalse($this->patient->isReceptionist());
+        $this->assertTrue($this->patient->isPatient());
+
         // Original Admin Identification
         $originalAdmin = new User(['name' => 'Original Admin', 'email' => 'doctor.demo@moa.local', 'role' => User::ROLE_ADMIN]);
         $secondaryAdmin = new User(['name' => 'Secondary Admin', 'email' => 'other.admin@moa.test', 'role' => User::ROLE_ADMIN]);
@@ -108,12 +87,9 @@ class RbacAndPoliciesTest extends TestCase
         $this->assertTrue(Gate::forUser($this->optometrist)->allows('staff'));
         $this->assertFalse(Gate::forUser($this->optometrist)->allows('admin'));
 
-        $this->assertTrue(Gate::forUser($this->optician)->allows('optician'));
-        $this->assertTrue(Gate::forUser($this->optician)->allows('staff'));
-        $this->assertFalse(Gate::forUser($this->optician)->allows('optometrist'));
-
         $this->assertTrue(Gate::forUser($this->receptionist)->allows('receptionist'));
         $this->assertTrue(Gate::forUser($this->receptionist)->allows('staff'));
+        $this->assertFalse(Gate::forUser($this->receptionist)->allows('optometrist'));
 
         $this->assertFalse(Gate::forUser($this->patient)->allows('staff'));
         $this->assertTrue(Gate::forUser($this->patient)->allows('patient'));
@@ -123,14 +99,13 @@ class RbacAndPoliciesTest extends TestCase
     {
         $policy = new ClinicalExaminationPolicy();
         $exam = new ClinicalExamination();
-        $exam->patient_id = 5;
+        $exam->patient_id = 4;
         $exam->optometrist_id = 2;
 
         $this->assertTrue($policy->viewAny($this->optometrist));
         $this->assertTrue($policy->create($this->optometrist));
         $this->assertTrue($policy->update($this->optometrist, $exam));
 
-        $this->assertFalse($policy->create($this->optician));
         $this->assertFalse($policy->create($this->receptionist));
         $this->assertFalse($policy->create($this->patient));
 
@@ -140,18 +115,17 @@ class RbacAndPoliciesTest extends TestCase
     public function test_inventory_and_lab_order_policies(): void
     {
         $invPolicy = new InventoryPolicy();
-        $this->assertTrue($invPolicy->manage($this->optician));
+        $this->assertTrue($invPolicy->manage($this->receptionist));
         $this->assertTrue($invPolicy->manage($this->admin));
         $this->assertFalse($invPolicy->manage($this->optometrist));
-        $this->assertFalse($invPolicy->manage($this->receptionist));
 
         $labPolicy = new LabOrderPolicy();
         $order = new LabOrder();
-        $order->patient_id = 5;
+        $order->patient_id = 4;
 
-        $this->assertTrue($labPolicy->create($this->optician));
-        $this->assertTrue($labPolicy->update($this->optician, $order));
-        $this->assertFalse($labPolicy->create($this->receptionist));
+        $this->assertTrue($labPolicy->create($this->receptionist));
+        $this->assertTrue($labPolicy->update($this->receptionist, $order));
+        $this->assertFalse($labPolicy->create($this->optometrist));
         $this->assertTrue($labPolicy->view($this->patient, $order));
     }
 
@@ -164,7 +138,6 @@ class RbacAndPoliciesTest extends TestCase
 
         $billingPolicy = new BillingPolicy();
         $this->assertTrue($billingPolicy->create($this->receptionist));
-        $this->assertTrue($billingPolicy->create($this->optician));
         $this->assertFalse($billingPolicy->approveRefund($this->receptionist));
         $this->assertTrue($billingPolicy->approveRefund($this->admin));
     }

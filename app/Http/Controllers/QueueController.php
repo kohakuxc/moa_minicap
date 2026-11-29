@@ -77,7 +77,6 @@ class QueueController extends Controller
             'patient_name' => ['required', 'string', 'max:150'],
             'patient_id' => ['nullable', 'exists:users,id'],
             'service_id' => ['nullable', 'exists:clinic_services,id'],
-            'assigned_room' => ['nullable', 'string', 'max:60'],
         ]);
 
         // Generate sequential walk-in token for today e.g. W-101
@@ -91,7 +90,6 @@ class QueueController extends Controller
             'patient_id' => $validated['patient_id'] ?? null,
             'patient_name' => $validated['patient_name'],
             'service_id' => $validated['service_id'] ?? null,
-            'assigned_room' => $validated['assigned_room'] ?? null,
             'status' => QueueTicket::STATUS_WAITING,
             'check_in_time' => now(),
         ]);
@@ -115,15 +113,12 @@ class QueueController extends Controller
             ->count() + 1;
         $ticketNumber = sprintf('A-%03d', $todayCount);
 
-        $examRoom = $request->input('exam_room', $appointment->exam_room ?? 'Exam Room 1');
-
         $ticket = QueueTicket::create([
             'ticket_number' => $ticketNumber,
             'appointment_id' => $appointment->id,
             'patient_id' => $appointment->user_id,
             'patient_name' => $appointment->user->name,
             'service_id' => $appointment->service_id,
-            'assigned_room' => $examRoom,
             'status' => QueueTicket::STATUS_WAITING,
             'check_in_time' => now(),
         ]);
@@ -132,7 +127,6 @@ class QueueController extends Controller
             'status' => 'in_progress',
             'checked_in_at' => now(),
             'check_in_token' => $ticketNumber,
-            'exam_room' => $examRoom,
         ]);
 
         AuditLog::record($request->user(), 'appointment.checked_in', $appointment);
@@ -153,13 +147,9 @@ class QueueController extends Controller
                 QueueTicket::STATUS_NO_SHOW,
                 QueueTicket::STATUS_CANCELLED,
             ])],
-            'assigned_room' => ['nullable', 'string', 'max:60'],
         ]);
 
         $updates = ['status' => $validated['status']];
-        if (! empty($validated['assigned_room'])) {
-            $updates['assigned_room'] = $validated['assigned_room'];
-        }
 
         if ($validated['status'] === QueueTicket::STATUS_IN_CONSULTATION && ! $ticket->called_at) {
             $updates['called_at'] = now();
@@ -185,7 +175,7 @@ class QueueController extends Controller
         $inConsultation = QueueTicket::whereDate('check_in_time', $today)
             ->where('status', QueueTicket::STATUS_IN_CONSULTATION)
             ->orderBy('called_at', 'desc')
-            ->get(['ticket_number', 'patient_name', 'assigned_room', 'called_at']);
+            ->get(['ticket_number', 'patient_name', 'called_at']);
 
         $waiting = QueueTicket::whereDate('check_in_time', $today)
             ->where('status', QueueTicket::STATUS_WAITING)

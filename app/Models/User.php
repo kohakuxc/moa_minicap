@@ -18,7 +18,6 @@ class User extends Authenticatable implements MustVerifyEmail
     public const ROLE_ADMIN = 'admin';
     public const ROLE_OPTOMETRIST = 'optometrist';
     public const ROLE_DOCTOR = 'doctor';
-    public const ROLE_OPTICIAN = 'optician';
     public const ROLE_RECEPTIONIST = 'receptionist';
     public const ROLE_PATIENT = 'patient';
 
@@ -145,11 +144,6 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(Invoice::class, 'created_by');
     }
 
-    public function hmoClaims(): HasMany
-    {
-        return $this->hasMany(HmoClaim::class, 'patient_id');
-    }
-
     public function recallAlerts(): HasMany
     {
         return $this->hasMany(RecallAlert::class, 'patient_id');
@@ -180,11 +174,6 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->isOptometrist();
     }
 
-    public function isOptician(): bool
-    {
-        return in_array($this->role, [self::ROLE_OPTICIAN, self::ROLE_ADMIN], true);
-    }
-
     public function isReceptionist(): bool
     {
         return in_array($this->role, [self::ROLE_RECEPTIONIST, self::ROLE_ADMIN], true);
@@ -196,7 +185,6 @@ class User extends Authenticatable implements MustVerifyEmail
             self::ROLE_ADMIN,
             self::ROLE_OPTOMETRIST,
             self::ROLE_DOCTOR,
-            self::ROLE_OPTICIAN,
             self::ROLE_RECEPTIONIST,
         ], true);
     }

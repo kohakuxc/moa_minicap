@@ -136,22 +136,6 @@
                             </label>
                         </div>
 
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-                                HMO Insurance Provider (if applicable)
-                                <select name="hmo_provider_name" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
-                                    <option value="">-- No HMO / Direct Settlement --</option>
-                                    @foreach($hmoProviders as $hmo)
-                                        <option value="{{ $hmo->name }}">{{ $hmo->name }}</option>
-                                    @endforeach
-                                </select>
-                            </label>
-                            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-                                HMO Card / Member Number
-                                <input type="text" name="hmo_member_id" placeholder="e.g. MC-981240" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
-                            </label>
-                        </div>
-
                         <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                             Preferred Eyewear Interest
                             <select name="preferred_eyewear" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
@@ -179,7 +163,6 @@
             <h2 style="margin: 8px 0 12px; font-size: 20px;">What to bring on your visit.</h2>
             <ul style="padding-left: 18px; font-size: 13px; color: #4A4540; line-height: 1.6; margin: 0 0 18px;">
                 <li>Your current spectacles or contact lens packaging.</li>
-                <li>HMO / Insurance physical card or active digital LOA.</li>
                 <li>List of current systemic eye drops or oral medications.</li>
                 <li>If having retinal pupil dilation, sunglasses for light sensitivity afterwards.</li>
             </ul>

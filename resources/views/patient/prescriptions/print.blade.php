@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Prescription #{{ $prescription->id }} · {{ $patient->name }} · MOA Optical Clinic</title>
+    <title>Prescription #{{ $prescription->id }} · {{ $patient->name }} · M.O.A Optical Clinic</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -185,7 +185,7 @@
     <div class="rx-sheet">
         <header class="rx-header">
             <div>
-                <a class="clinic-brand" href="{{ route('dashboard', [], false) }}" style="text-decoration: none;">MOA OPTICAL CLINIC <span>EYECARE & REFRACTION SPECIALISTS</span></a>
+                <a class="clinic-brand" href="{{ route('dashboard', [], false) }}" style="text-decoration: none;">M.O.A OPTICAL CLINIC <span>EYECARE & REFRACTION SPECIALISTS</span></a>
                 <div style="font-size: 12px; color: var(--moa-slate); margin-top: 6px;">
                     Suite 402, High Street Promenade · Tel: (02) 8812-4900 · Accredited Optometric Facility
                 </div>

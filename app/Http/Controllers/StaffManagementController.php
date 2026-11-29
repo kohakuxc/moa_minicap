@@ -22,7 +22,6 @@ class StaffManagementController extends Controller
             User::ROLE_ADMIN,
             User::ROLE_DOCTOR,
             User::ROLE_OPTOMETRIST,
-            User::ROLE_OPTICIAN,
             User::ROLE_RECEPTIONIST,
         ];
 
@@ -33,9 +32,8 @@ class StaffManagementController extends Controller
                     WHEN role = 'admin' THEN 2
                     WHEN role = 'doctor' THEN 3
                     WHEN role = 'optometrist' THEN 4
-                    WHEN role = 'optician' THEN 5
-                    WHEN role = 'receptionist' THEN 6
-                    ELSE 7
+                    WHEN role = 'receptionist' THEN 5
+                    ELSE 6
                 END
             ", [User::ORIGINAL_ADMIN_EMAIL])
             ->orderBy('name')
@@ -45,7 +43,6 @@ class StaffManagementController extends Controller
             'total_staff' => $staffMembers->count(),
             'total_admins' => $staffMembers->where('role', User::ROLE_ADMIN)->count(),
             'total_clinical' => $staffMembers->whereIn('role', [User::ROLE_DOCTOR, User::ROLE_OPTOMETRIST])->count(),
-            'total_dispensing' => $staffMembers->where('role', User::ROLE_OPTICIAN)->count(),
             'total_reception' => $staffMembers->where('role', User::ROLE_RECEPTIONIST)->count(),
         ];
 
@@ -71,7 +68,6 @@ class StaffManagementController extends Controller
                 User::ROLE_ADMIN,
                 User::ROLE_DOCTOR,
                 User::ROLE_OPTOMETRIST,
-                User::ROLE_OPTICIAN,
                 User::ROLE_RECEPTIONIST,
             ])],
             'password' => ['required', 'string', 'min:8'],
@@ -125,7 +121,6 @@ class StaffManagementController extends Controller
                 User::ROLE_ADMIN,
                 User::ROLE_DOCTOR,
                 User::ROLE_OPTOMETRIST,
-                User::ROLE_OPTICIAN,
                 User::ROLE_RECEPTIONIST,
             ])],
             'password' => ['nullable', 'string', 'min:8'],

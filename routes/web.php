@@ -112,7 +112,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::patch('/queue/ticket/{ticket}', [QueueController::class, 'updateTicketStatus'])->name('queue.ticket.update');
     Route::get('/live-queue', [QueueController::class, 'liveBoard'])->name('live-queue');
 
-    // 5. Optical Dispensing & POS (Optician)
+    // 5. Optical Dispensing & POS (Receptionist)
     Route::get('/dispensing', [DispensingController::class, 'index'])->name('dispensing');
     Route::post('/dispensing/frames', [DispensingController::class, 'storeFrame'])->name('dispensing.frames.store');
     Route::patch('/dispensing/frames/{frame}/adjust', [DispensingController::class, 'adjustStock'])->name('dispensing.frames.adjust');
@@ -122,10 +122,8 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::get('/lab-orders', [LabOrderController::class, 'index'])->name('lab-orders');
     Route::patch('/lab-orders/{labOrder}/status', [LabOrderController::class, 'updateStatus'])->name('lab-orders.status');
 
-    // 7. Financial & HMO Governance
+    // 7. Billing & Invoices Governance
     Route::get('/billing', [BillingController::class, 'index'])->name('billing');
-    Route::post('/billing/hmo', [BillingController::class, 'storeHmoProvider'])->name('billing.hmo.store');
-    Route::patch('/billing/claims/{claim}/status', [BillingController::class, 'updateClaimStatus'])->name('billing.claims.status');
     Route::post('/billing/reconcile', [BillingController::class, 'reconcileDaily'])->name('billing.reconcile');
     Route::post('/billing/refund/{invoice}', [BillingController::class, 'approveRefund'])->name('billing.refund');
 

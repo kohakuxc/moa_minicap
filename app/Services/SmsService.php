@@ -56,7 +56,7 @@ class SmsService
 
     public function sendOtp(string $recipient, string $otp, int $ttlMinutes = 10): void
     {
-        $appName = config('app.name', 'MOA');
+        $appName = config('app.name', 'M.O.A');
         $this->send(
             $recipient,
             "Your {$appName} verification code is {$otp}. It expires in {$ttlMinutes} minutes. Do not share this code."

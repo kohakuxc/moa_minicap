@@ -34,7 +34,7 @@
     </div>
 @endif
 
-<!-- 5 Executive KPI Widgets -->
+<!-- Executive KPI Widgets -->
 <div class="kpi-grid-5">
     <!-- 1. Daily Appointments -->
     <div class="kpi-card-custom kpi-appointments">
@@ -59,10 +59,7 @@
         </div>
     </div>
 
-    <!-- 2. No-Show & Cancellation Rate --> 
-    
-
-    <!-- 5. Low-Stock Inventory Alerts -->
+    <!-- Low-Stock Inventory Alerts -->
     <div class="kpi-card-custom kpi-inventory">
         <div class="kpi-header">
             <span>Dispensing</span>
@@ -76,6 +73,7 @@
         </div>
     </div>
 
+    <!-- No-Show & Cancellation Rate -->
     <div class="kpi-card-custom kpi-noshow">
         <div class="kpi-header">
             <span>Cancelled Appointments</span>
@@ -155,7 +153,7 @@
     <div class="admin-section-head">
         <div>
             <h2>Care Queue & Appointments</h2>
-            <p>Review booking requests, assign exam rooms, and update appointment states.</p>
+            <p>Review booking requests and update appointment states.</p>
         </div>
         <a href="{{ route('admin.queue') }}" class="button button-quiet">Live Reception Desk <i class="bx bx-right-arrow-alt"></i></a>
     </div>
@@ -172,9 +170,6 @@
                 <p>
                     {{ $appointment->service }}
                     {{ $appointment->doctor ? ' · '.$appointment->doctor->name : '' }}
-                    @if($appointment->exam_room)
-                        · <span style="color: var(--moa-bronze); font-weight: 600;">{{ $appointment->exam_room }}</span>
-                    @endif
                 </p>
             </div>
             <span class="record-status status-{{ $appointment->status }}">{{ ucfirst(str_replace('_', ' ', $appointment->status)) }}</span>
@@ -192,7 +187,6 @@
                     <option value="no_show" @selected($appointment->status === 'no_show')>No-Show</option>
                 </select>
                 <input type="datetime-local" name="starts_at" value="{{ $appointment->starts_at->format('Y-m-d\TH:i') }}" aria-label="Appointment time">
-                <input name="exam_room" value="{{ $appointment->exam_room }}" placeholder="Room" style="max-width: 110px;" aria-label="Room">
                 <input name="reason" placeholder="Reason if status change" aria-label="Reason">
                 <button class="button button-quiet" type="submit" data-admin-submit>Update</button>
             </form>
@@ -211,7 +205,7 @@
             <h2>Patient directory</h2>
             <p>Direct access to patient medical summaries and quick prescription entries.</p>
         </div>
-        <a href="{{ route('admin.clinical') }}" class="button button-quiet">Launch EHR Refraction Suite <i class="bx bx-right-arrow-alt"></i></a>
+        <a href="{{ route('admin.clinical') }}" class="button button-quiet">Launch Clinical EHR <i class="bx bx-right-arrow-alt"></i></a>
     </div>
     <div class="admin-record-list">
         @forelse($patients as $patient)

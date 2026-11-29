@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use App\Models\ClinicService;
 use App\Models\DoctorAvailability;
 use App\Models\Frame;
-use App\Models\HmoProvider;
 use App\Models\LensCatalog;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -40,17 +39,8 @@ class DatabaseSeeder extends Seeder
             'profile_completed_at' => now(),
         ]);
 
-        $optician = User::updateOrCreate(['email' => 'optician@moa.test'], [
-            'name' => 'Marcus Chen (Dispensing Optician)',
-            'role' => User::ROLE_OPTICIAN,
-            'phone' => '555-0197',
-            'password' => Hash::make('password'),
-            'email_verified_at' => now(),
-            'profile_completed_at' => now(),
-        ]);
-
         $receptionist = User::updateOrCreate(['email' => 'receptionist@moa.test'], [
-            'name' => 'Sarah Jenkins (Front Desk)',
+            'name' => 'Sarah Jenkins (Front Desk & Dispensing)',
             'role' => User::ROLE_RECEPTIONIST,
             'phone' => '555-0196',
             'password' => Hash::make('password'),
@@ -141,43 +131,7 @@ class DatabaseSeeder extends Seeder
             ClinicService::updateOrCreate(['slug' => $serviceData['slug']], $serviceData);
         }
 
-        // 3. Accredited HMO Providers
-        $hmoProviders = [
-            [
-                'name' => 'MaxiCare HealthCare',
-                'code' => 'MAXICARE',
-                'contact_email' => 'claims@maxicare.com.ph',
-                'contact_phone' => '+63 2 8582 1900',
-                'coverage_terms' => 'Annual comprehensive eye examination 100% covered; optical allowance up to PHP 2,500 on accredited frames/lenses.',
-            ],
-            [
-                'name' => 'Intellicare / Asalus',
-                'code' => 'INTELLICARE',
-                'contact_email' => 'providers@intellicare.net.ph',
-                'contact_phone' => '+63 2 8789 4000',
-                'coverage_terms' => 'Outpatient eye consultation covered with LOA; discount on lens upgrades.',
-            ],
-            [
-                'name' => 'Medicard Philippines',
-                'code' => 'MEDICARD',
-                'contact_email' => 'optical@medicardphils.com',
-                'contact_phone' => '+63 2 8841 8080',
-                'coverage_terms' => 'Routine refraction covered once per year; frame vouchers valid on selected partners.',
-            ],
-            [
-                'name' => 'PhilCare',
-                'code' => 'PHILCARE',
-                'contact_email' => 'care@philcare.com.ph',
-                'contact_phone' => '+63 2 8462 1800',
-                'coverage_terms' => 'Vision consultation and digital retina scan included under elite tiers.',
-            ],
-        ];
-
-        foreach ($hmoProviders as $hmo) {
-            HmoProvider::updateOrCreate(['code' => $hmo['code']], $hmo);
-        }
-
-        // 4. Optical Inventory: Frames
+        // 3. Optical Inventory: Frames
         $frames = [
             [
                 'sku' => 'MOA-AT-001',

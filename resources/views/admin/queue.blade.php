@@ -6,7 +6,7 @@
 <div class="admin-page-head">
     <div>
         <h1>Waiting room & <em>queue management.</em></h1>
-        <p>Walk-in token generation, appointment check-ins, room routing, and live patient status tracking.</p>
+        <p>Walk-in token generation, appointment check-ins, and live patient status tracking.</p>
     </div>
     <div style="display: flex; gap: 10px; align-items: center;">
         <a href="{{ route('admin.live-queue') }}" target="_blank" class="button button-quiet" title="Open large waiting room display screen in new tab">
@@ -64,11 +64,6 @@
                     </select>
                 </label>
             </div>
-
-            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-                Assigned Exam Room / Station
-                <input type="text" name="assigned_room" value="Room 1 - Comprehensive Refraction Suite" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
-            </label>
 
             <button class="button button-teal" type="submit" data-admin-submit style="margin-top: 4px; justify-self: start;">
                 Issue Walk-in Ticket (W-xxx) <i class="bx bx-plus"></i>
@@ -142,7 +137,6 @@
                 <div style="font-weight: 700; font-size: 14px;">{{ $t->patient_name }}</div>
                 <div style="font-size: 12px; color: #666; margin: 4px 0 10px;">
                     {{ $t->clinicService ? $t->clinicService->name : 'General Care' }}
-                    @if($t->assigned_room)<br><small style="color: var(--moa-bronze);">{{ $t->assigned_room }}</small>@endif
                 </div>
                 <form method="POST" action="{{ route('admin.queue.ticket.update', $t) }}" style="margin: 0; display: flex; gap: 6px;">
                     @csrf
@@ -170,10 +164,7 @@
                     <span class="ticket-badge" style="background: rgba(100, 188, 180, 0.2); color: #164e63;">{{ $t->ticket_number }}</span>
                     <small style="color: var(--moa-teal); font-weight: 600;">Called {{ $t->called_at ? $t->called_at->format('g:i A') : 'now' }}</small>
                 </div>
-                <div style="font-weight: 700; font-size: 14px;">{{ $t->patient_name }}</div>
-                <div style="font-size: 12px; color: var(--moa-bronze); margin: 4px 0 10px; font-weight: 600;">
-                    <i class="bx bx-map-pin"></i> {{ $t->assigned_room ?: 'Exam Room 1' }}
-                </div>
+                <div style="font-weight: 700; font-size: 14px; margin-bottom: 10px;">{{ $t->patient_name }}</div>
                 <div style="display: flex; gap: 6px;">
                     <a href="{{ route('admin.clinical', ['patient_id' => $t->patient_id, 'appointment_id' => $t->appointment_id]) }}" class="button button-quiet" style="font-size: 11px; padding: 5px 8px; flex: 1; text-align: center;">
                         EHR Exam <i class="bx bx-right-arrow-alt"></i>

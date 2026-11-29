@@ -31,8 +31,6 @@ class AppointmentController extends Controller
             'medical_history' => ['nullable', 'string', 'max:1000'],
             'ocular_history' => ['nullable', 'string', 'max:1000'],
             'allergies' => ['nullable', 'string', 'max:500'],
-            'hmo_provider_name' => ['nullable', 'string', 'max:120'],
-            'hmo_member_id' => ['nullable', 'string', 'max:100'],
             'preferred_eyewear' => ['nullable', 'string', 'max:60'],
             // One-appointment policy: the patient agrees to cancel the previous booking.
             'replace_existing' => ['nullable', 'boolean'],
@@ -143,7 +141,7 @@ class AppointmentController extends Controller
             ]);
 
             // Create Digital Intake record if patient supplied symptoms/history
-            if (! empty($validated['symptoms']) || ! empty($validated['medical_history']) || ! empty($validated['hmo_provider_name'])) {
+            if (! empty($validated['symptoms']) || ! empty($validated['medical_history']) || ! empty($validated['ocular_history']) || ! empty($validated['allergies'])) {
                 DigitalIntake::create([
                     'appointment_id' => $apt->id,
                     'patient_id' => $request->user()->id,
@@ -151,8 +149,6 @@ class AppointmentController extends Controller
                     'symptoms' => $validated['symptoms'] ?? null,
                     'ocular_history' => $validated['ocular_history'] ?? null,
                     'allergies' => $validated['allergies'] ?? null,
-                    'hmo_provider_name' => $validated['hmo_provider_name'] ?? null,
-                    'hmo_member_id' => $validated['hmo_member_id'] ?? null,
                     'preferred_eyewear' => $validated['preferred_eyewear'] ?? null,
                     'submitted_at' => now(),
                 ]);

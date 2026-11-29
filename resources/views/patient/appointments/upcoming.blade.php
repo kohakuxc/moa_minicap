@@ -24,8 +24,7 @@
             <div class="appointment-details">
                 <div class="eyebrow">{{ $appointment->starts_at->format('l · g:i A') }} · {{ $appointment->duration_minutes ?? 30 }} mins</div>
                 <h2>{{ $appointment->service }}</h2>
-                <p>{{ $appointment->specialist ? 'With ' . $appointment->specialist : 'MOA Care Team' }}
-                    @if($appointment->exam_room) · Room: {{ $appointment->exam_room }}@endif
+                <p>{{ $appointment->specialist ? 'With ' . $appointment->specialist : 'M.O.A Care Team' }}
                     @if($appointment->notes) · {{ $appointment->notes }}@endif
                 </p>
                 @if($appointment->check_in_token)

@@ -55,7 +55,7 @@
                     <span class="ticket-badge" style="font-size: 13px;">{{ $order->order_number }}</span>
                     <strong style="font-size: 15px;">{{ $order->patient->name }}</strong>
                     <span style="font-size: 12px; color: var(--moa-slate);">
-                        Ordered {{ $order->created_at->format('M d, Y') }} by {{ $order->optician ? $order->optician->name : 'Optician Team' }}
+                        Ordered {{ $order->created_at->format('M d, Y') }} by {{ $order->optician ? $order->optician->name : 'Receptionist Team' }}
                     </span>
                 </div>
 

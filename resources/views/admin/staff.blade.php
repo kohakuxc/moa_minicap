@@ -45,15 +45,10 @@
         <div class="kpi-value">{{ $stats['total_clinical'] }}</div>
         <div class="kpi-sub">Exam & prescription issuers</div>
     </div>
-    <div class="kpi-card-custom kpi-noshow">
-        <div class="kpi-header"><span>Optical Dispensing</span><i class="bx bx-glasses"></i></div>
-        <div class="kpi-value">{{ $stats['total_dispensing'] }}</div>
-        <div class="kpi-sub">POS & lab coordination</div>
-    </div>
     <div class="kpi-card-custom kpi-inventory">
-        <div class="kpi-header"><span>Front-Desk Queue</span><i class="bx bx-id-card"></i></div>
+        <div class="kpi-header"><span>Reception & Dispensing</span><i class="bx bx-id-card"></i></div>
         <div class="kpi-value">{{ $stats['total_reception'] }}</div>
-        <div class="kpi-sub">Check-in & receptionists</div>
+        <div class="kpi-sub">Check-in, queue, dispensing & lab orders</div>
     </div>
 </div>
 
@@ -62,7 +57,7 @@
     <div class="admin-section-head">
         <div>
             <h2>Authorized staff directory</h2>
-            <p>Active medical professionals, opticians, reception desk coordinators, and clinic directors.</p>
+            <p>Active medical professionals, receptionists, and clinic directors.</p>
         </div>
     </div>
 
@@ -166,8 +161,7 @@
                     <option value="admin">Administrator (Full System & User Control)</option>
                     <option value="optometrist">Optometrist (Clinical EHR, Examinations, Rx)</option>
                     <option value="doctor">Doctor (Consultations & Clinical Care)</option>
-                    <option value="optician">Optician (Dispensing, Frame Inventory, Lab Orders)</option>
-                    <option value="receptionist">Receptionist (Front-Desk, Queue, Appointments)</option>
+                    <option value="receptionist">Receptionist (Front-Desk, Queue, Dispensing, Lab Orders)</option>
                 </select>
             </label>
 
@@ -224,8 +218,7 @@
                     <option value="admin">Administrator (Full System & User Control)</option>
                     <option value="optometrist">Optometrist (Clinical EHR, Examinations, Rx)</option>
                     <option value="doctor">Doctor (Consultations & Clinical Care)</option>
-                    <option value="optician">Optician (Dispensing, Frame Inventory, Lab Orders)</option>
-                    <option value="receptionist">Receptionist (Front-Desk, Queue, Appointments)</option>
+                    <option value="receptionist">Receptionist (Front-Desk, Queue, Dispensing, Lab Orders)</option>
                 </select>
                 <small id="original-admin-role-note" style="color: var(--moa-bronze); font-size: 11px; display: none;">* Original Admin cannot be demoted from the Administrator role.</small>
             </label>

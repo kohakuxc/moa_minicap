@@ -1,6 +1,6 @@
 @php($user = auth()->user())
 <header class="site-header patient-topbar" data-topbar>
-    <a class="brand" href="/" aria-label="MOA home"><span class="brand-mark"><i></i><i></i></span><span>MOA</span></a>
+    <a class="brand" href="/" aria-label="M.O.A home"><span class="brand-mark"><i></i><i></i></span><span>M.O.A</span></a>
     <nav class="main-nav patient-topnav" id="patient-navigation" aria-label="Main navigation">
         <a class="{{ request()->is('/#home') ? 'active' : '' }}" href="/#home">Home</a>
         <a class="{{ request()->routeIs('patient.eyewear') ? 'active' : '' }}"

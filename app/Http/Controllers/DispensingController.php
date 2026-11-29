@@ -4,8 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Frame;
-use App\Models\HmoClaim;
-use App\Models\HmoProvider;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\LabOrder;
@@ -30,7 +28,6 @@ class DispensingController extends Controller
         $patients = User::where('role', User::ROLE_PATIENT)->orderBy('name')->get(['id', 'name', 'email', 'phone']);
         $frames = Frame::where('is_active', true)->orderBy('brand')->orderBy('model_name')->get();
         $lenses = LensCatalog::where('is_active', true)->orderBy('price')->get();
-        $hmoProviders = HmoProvider::where('is_active', true)->orderBy('name')->get();
 
         $activePrescriptions = $selectedPatient
             ? $selectedPatient->prescriptions()->latest('issued_at')->take(4)->get()
@@ -45,7 +42,6 @@ class DispensingController extends Controller
             'patients' => $patients,
             'frames' => $frames,
             'lenses' => $lenses,
-            'hmoProviders' => $hmoProviders,
             'activePrescriptions' => $activePrescriptions,
             'recentInvoices' => $recentInvoices,
         ]);
@@ -109,10 +105,7 @@ class DispensingController extends Controller
             'prescription_id' => ['nullable', 'exists:prescriptions,id'],
             'frame_id' => ['required', 'exists:frames,id'],
             'lens_catalog_id' => ['required', 'exists:lens_catalogs,id'],
-            'hmo_provider_id' => ['nullable', 'exists:hmo_providers,id'],
-            'hmo_member_id' => ['nullable', 'string', 'max:100'],
-            'hmo_covered_amount' => ['nullable', 'numeric', 'min:0'],
-            'payment_method' => ['required', 'string', 'in:cash,card,hmo,online,split'],
+            'payment_method' => ['required', 'string', 'in:card,online,split'],
             'send_to_lab' => ['nullable', 'boolean'],
             'lab_vendor' => ['nullable', 'string', 'max:120'],
             'lab_notes' => ['nullable', 'string', 'max:1000'],
@@ -125,20 +118,17 @@ class DispensingController extends Controller
         abort_if($frame->stock_quantity <= 0, 422, 'Selected frame is currently out of stock.');
 
         $subtotal = $frame->retail_price + $lens->price;
-        $hmoCovered = min($subtotal, (float) ($validated['hmo_covered_amount'] ?? 0.00));
-        $patientPayable = max(0.00, $subtotal - $hmoCovered);
+        $patientPayable = $subtotal;
 
-        $invoice = DB::transaction(function () use ($request, $validated, $patient, $frame, $lens, $subtotal, $hmoCovered, $patientPayable) {
+        $invoice = DB::transaction(function () use ($request, $validated, $patient, $frame, $lens, $subtotal, $patientPayable) {
             $invoiceNumber = 'INV-' . date('Ymd') . '-' . strtoupper(Str::random(5));
 
             // Create Invoice
             $inv = Invoice::create([
                 'invoice_number' => $invoiceNumber,
                 'patient_id' => $patient->id,
-                'hmo_provider_id' => $validated['hmo_provider_id'] ?? null,
                 'subtotal' => $subtotal,
                 'discount_amount' => 0.00,
-                'hmo_covered_amount' => $hmoCovered,
                 'patient_payable_amount' => $patientPayable,
                 'total_paid' => $patientPayable,
                 'payment_method' => $validated['payment_method'],
@@ -170,21 +160,6 @@ class DispensingController extends Controller
 
             // Decrement Frame Stock
             $frame->decrement('stock_quantity');
-
-            // HMO Claim if applicable
-            if ($hmoCovered > 0 && ! empty($validated['hmo_provider_id'])) {
-                $claimNumber = 'HMO-' . date('Ymd') . '-' . strtoupper(Str::random(4));
-                HmoClaim::create([
-                    'claim_number' => $claimNumber,
-                    'invoice_id' => $inv->id,
-                    'hmo_provider_id' => $validated['hmo_provider_id'],
-                    'patient_id' => $patient->id,
-                    'member_id' => $validated['hmo_member_id'] ?? 'HMO-MEM-' . $patient->id,
-                    'claimed_amount' => $hmoCovered,
-                    'approved_amount' => 0.00,
-                    'status' => HmoClaim::STATUS_PENDING,
-                ]);
-            }
 
             // Route to Optical Lab Order if requested
             if (! empty($validated['send_to_lab'])) {

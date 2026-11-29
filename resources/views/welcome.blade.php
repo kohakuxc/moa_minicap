@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>MOA — Precision vision, signature style</title>
+    <title>M.O.A — Precision vision, signature style</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Alegreya SC&display=swap"
@@ -23,9 +23,9 @@
         <div class="site-header">
             <a class="brand"
                 href="{{ auth()->check() ? (auth()->user()->isStaff() ? route('admin.dashboard', [], false) : '#home') : '#home' }}"
-                aria-label="MOA home">
+                aria-label="M.O.A home">
                 <span class="brand-mark"><i></i><i></i></span>
-                <span>MOA</span>
+                <span>M.O.A</span>
             </a>
             <nav class="main-nav" id="main-navigation" aria-label="Main navigation">
                 <a class="active" href="#home">Home</a>
@@ -58,12 +58,12 @@
         <main>
             <section class="hero" id="home">
                 <div class="hero-copy">
-                    <div class="eyebrow"><span class="eyebrow-line"></span> MOA Optical Clinic · Est. 2014</div>
+                    <div class="eyebrow"><span class="eyebrow-line"></span> M.O.A Optical Clinic · Est. 2014</div>
                     <h1>Your Vision and<br><em>Eye Care Specialist</em></h1>
                     <p class="hero-text">et al et al et al et al et al et al et al et al et al et al et al et al</p>
                     <div class="hero-actions">
                         <button class="button button-dark" data-open-booking>Find your frames <span>↗</span></button>
-                        <a class="play-link" href="#about"><span class="play-icon">▶</span> Why MOA?</a>
+                        <a class="play-link" href="#about"><span class="play-icon">▶</span> Why M.O.A?</a>
                     </div>
                     <div class="hero-proof">
                         <div class="avatar-stack"><span>AM</span><span>JS</span><span>RK</span><b>+</b></div>
@@ -82,7 +82,7 @@
                     <div class="floating-card card-bottom"><span class="trend-line">↗</span>
                         <div><b>98%</b><small>Patient satisfaction</small></div>
                     </div>
-                    <div class="circle-label">MOA<br><span>CLINIC</span></div>
+                    <div class="circle-label">M.O.A<br><span>CLINIC</span></div>
                 </div>
             </section>
 
@@ -155,7 +155,7 @@
 
             <section class="experience-section" id="services">
                 <div class="experience-image"><img src="asset\img\876960831_1675222044216492_3835854621836991119_n.jpg"
-                        alt="Eye examination at MOA"></div>
+                        alt="Eye examination at M.O.A"></div>
                 <div class="experience-copy">
                     <h2>Clarity is a<br><em>beautiful thing.</em></h2>
                     <p>From your first eye exam to the frame you never want to take off, we make every part of your eye
@@ -174,22 +174,22 @@
 
             <section class="quote-section" id="about">
                 <div class="quote-mark">“</div>
-                <blockquote>MOA made eye care feel less clinical and a lot more <em>like me.</em></blockquote>
+                <blockquote>M.O.A made eye care feel less clinical and a lot more <em>like me.</em></blockquote>
                 <div class="quote-author"><span class="author-avatar">JM</span>
-                    <div><strong>Johnmar Manalo</strong><small>MOA patient since 2019</small></div>
+                    <div><strong>Johnmar Manalo</strong><small>M.O.A patient since 2019</small></div>
                 </div>
             </section>
         </main>
         <footer><a class="brand"
                 href="{{ auth()->check() ? (auth()->user()->isStaff() ? route('admin.dashboard', [], false) : '#home') : '#home' }}"><span
-                    class="brand-mark"><i></i><i></i></span><span>MOA</span></a><span>© {{ date('Y') }} MOA Optical
+                    class="brand-mark"><i></i><i></i></span><span>M.O.A</span></a><span>© {{ date('Y') }} M.O.A Optical
                 Clinic. See beautifully.</span><span>COA · Quezon City</span></footer>
     </div>
 
     <div class="modal-backdrop" data-modal="booking" hidden>
         <div class="modal booking-modal" role="dialog" aria-modal="true" aria-labelledby="booking-title">
             <button class="modal-close" data-close-modal>×</button>
-            <div class="modal-kicker">MOA APPOINTMENTS</div>
+            <div class="modal-kicker">M.O.A APPOINTMENTS</div>
             <h2 id="booking-title">Let’s find your<br><em>clearer day.</em></h2>
             <div class="stepper"><span class="step active">01 <b>Date</b></span><span class="step">02
                     <b>Care</b></span><span class="step">03 <b>Account</b></span></div>
@@ -255,7 +255,7 @@
                     <button type="submit" class="button button-teal">Log in</button>
                 </form>
                 <p class="form-foot"><a class="auth-link" href="/forgot-password">Forgot your password?</a></p>
-                <p class="form-foot">New to MOA? <a class="auth-link" href="/register">Create an account</a></p>
+                <p class="form-foot">New to M.O.A? <a class="auth-link" href="/register">Create an account</a></p>
             </div>
             <div class="auth-view" data-auth-view="register" hidden>
                 <div class="modal-kicker">JOIN OCULO</div>

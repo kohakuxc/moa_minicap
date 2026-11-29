@@ -6,7 +6,6 @@ use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\ClinicService;
 use App\Models\Frame;
-use App\Models\HmoProvider;
 use App\Models\LabOrder;
 use App\Models\Prescription;
 use App\Models\TryOnReservation;
@@ -69,13 +68,11 @@ class PatientController extends Controller
     {
         $services = Cache::remember('clinic_services.active', 60, fn () => ClinicService::where('is_active', true)->orderBy('name')->get());
         $doctors = Cache::remember('doctors.active', 60, fn () => User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR, User::ROLE_ADMIN])->get());
-        $hmoProviders = Cache::remember('hmo_providers.active', 60, fn () => HmoProvider::where('is_active', true)->orderBy('name')->get());
 
         return view('patient.appointments.create', [
             'user' => $request->user(),
             'services' => $services,
             'doctors' => $doctors,
-            'hmoProviders' => $hmoProviders,
             'activeAppointment' => BookingRules::activeAppointmentFor($request->user()),
         ]);
     }

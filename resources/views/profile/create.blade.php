@@ -3,7 +3,7 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width,initial-scale=1">
-	<title>{{ ($editing ?? false) ? 'My profile' : 'Create your profile' }} · MOA</title>
+	<title>{{ ($editing ?? false) ? 'My profile' : 'Create your profile' }} · M.O.A</title>
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,7 +13,7 @@
 <main class="auth-page">
 	<section class="auth-page-card profile-card">
 		<div class="profile-card-header">
-			<a class="brand" href="{{ auth()->check() ? (auth()->user()->isStaff() ? route('admin.dashboard', [], false) : route('dashboard', [], false)) : '/' }}"><span class="brand-mark"><i></i><i></i></span>MOA</a>
+			<a class="brand" href="{{ auth()->check() ? (auth()->user()->isStaff() ? route('admin.dashboard', [], false) : route('dashboard', [], false)) : '/' }}"><span class="brand-mark"><i></i><i></i></span>M.O.A</a>
 			<span class="profile-step">{{ ($editing ?? false) ? 'YOUR ACCOUNT' : 'STEP 1 OF 1' }}</span>
 		</div>
 		<h1>{{ ($editing ?? false) ? 'My profile.' : 'Complete your profile.' }}</h1>

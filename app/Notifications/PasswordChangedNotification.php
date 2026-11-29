@@ -18,9 +18,9 @@ class PasswordChangedNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Your MOA password was changed')
+            ->subject('Your M.O.A password was changed')
             ->greeting('Your password has been changed.')
-            ->line('This is a confirmation that your MOA account password was updated successfully.')
-            ->line('If you did not make this change, contact the MOA clinic team immediately.');
+            ->line('This is a confirmation that your M.O.A account password was updated successfully.')
+            ->line('If you did not make this change, contact the M.O.A clinic team immediately.');
     }
 }

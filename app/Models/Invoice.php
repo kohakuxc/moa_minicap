@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Invoice extends Model
 {
@@ -19,10 +18,8 @@ class Invoice extends Model
         'patient_id',
         'appointment_id',
         'lab_order_id',
-        'hmo_provider_id',
         'subtotal',
         'discount_amount',
-        'hmo_covered_amount',
         'patient_payable_amount',
         'total_paid',
         'payment_method',
@@ -38,7 +35,6 @@ class Invoice extends Model
         return [
             'subtotal' => 'decimal:2',
             'discount_amount' => 'decimal:2',
-            'hmo_covered_amount' => 'decimal:2',
             'patient_payable_amount' => 'decimal:2',
             'total_paid' => 'decimal:2',
             'reconciled_at' => 'datetime',
@@ -60,11 +56,6 @@ class Invoice extends Model
         return $this->belongsTo(LabOrder::class);
     }
 
-    public function hmoProvider(): BelongsTo
-    {
-        return $this->belongsTo(HmoProvider::class);
-    }
-
     public function refundApprover(): BelongsTo
     {
         return $this->belongsTo(User::class, 'refund_approved_by');
@@ -78,10 +69,5 @@ class Invoice extends Model
     public function items(): HasMany
     {
         return $this->hasMany(InvoiceItem::class);
-    }
-
-    public function hmoClaim(): HasOne
-    {
-        return $this->hasOne(HmoClaim::class);
     }
 }

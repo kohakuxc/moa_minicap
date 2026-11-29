@@ -38,7 +38,6 @@ model User {
   invoices              Invoice[]               @relation("PatientInvoices")
   createdInvoices       Invoice[]               @relation("StaffCreatedInvoices")
   approvedRefunds       Invoice[]               @relation("StaffApprovedRefunds")
-  hmoClaims             HmoClaim[]
   recallAlerts          RecallAlert[]
   auditLogs             AuditLog[]
 
@@ -147,8 +146,6 @@ model DigitalIntake {
   ocular_history      String?
   current_medications String?
   allergies           String?
-  hmo_provider_name   String?
-  hmo_member_id       String?
   preferred_eyewear   String?
   submitted_at        DateTime?
   created_at          DateTime?
@@ -338,23 +335,6 @@ model QueueTicket {
   @@map("queue_tickets")
 }
 
-model HmoProvider {
-  id             BigInt      @id @default(autoincrement())
-  name           String
-  code           String      @unique
-  contact_email  String?
-  contact_phone  String?
-  coverage_terms String?
-  is_active      Boolean     @default(true)
-  created_at     DateTime?
-  updated_at     DateTime?
-
-  invoices  Invoice[]
-  hmoClaims HmoClaim[]
-
-  @@map("hmo_providers")
-}
-
 model Invoice {
   id                     BigInt       @id @default(autoincrement())
   invoice_number         String       @unique
@@ -364,14 +344,11 @@ model Invoice {
   appointment            Appointment? @relation(fields: [appointment_id], references: [id], onDelete: SetNull)
   lab_order_id           BigInt?
   labOrder               LabOrder?    @relation(fields: [lab_order_id], references: [id], onDelete: SetNull)
-  hmo_provider_id        BigInt?
-  hmoProvider            HmoProvider? @relation(fields: [hmo_provider_id], references: [id], onDelete: SetNull)
   subtotal               Decimal      @default(0.00) @db.Decimal(10, 2)
   discount_amount        Decimal      @default(0.00) @db.Decimal(10, 2)
-  hmo_covered_amount     Decimal      @default(0.00) @db.Decimal(10, 2)
   patient_payable_amount Decimal      @default(0.00) @db.Decimal(10, 2)
   total_paid             Decimal      @default(0.00) @db.Decimal(10, 2)
-  payment_method         String       @default("cash")
+  payment_method         String       @default("card")
   payment_status         String       @default("unpaid")
   refund_reason          String?
   refund_approved_by     BigInt?
@@ -382,8 +359,7 @@ model Invoice {
   created_at             DateTime?
   updated_at             DateTime?
 
-  items     InvoiceItem[]
-  hmoClaims HmoClaim[]
+  items InvoiceItem[]
 
   @@index([patient_id, created_at])
   @@map("invoices")
@@ -403,30 +379,6 @@ model InvoiceItem {
   updated_at  DateTime?
 
   @@map("invoice_items")
-}
-
-model HmoClaim {
-  id               BigInt      @id @default(autoincrement())
-  claim_number     String      @unique
-  invoice_id       BigInt
-  invoice          Invoice     @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
-  hmo_provider_id  BigInt
-  hmoProvider      HmoProvider @relation(fields: [hmo_provider_id], references: [id], onDelete: Cascade)
-  patient_id       BigInt
-  patient          User        @relation(fields: [patient_id], references: [id], onDelete: Cascade)
-  member_id        String
-  approval_code    String?
-  claimed_amount   Decimal     @default(0.00) @db.Decimal(10, 2)
-  approved_amount  Decimal     @default(0.00) @db.Decimal(10, 2)
-  status           String      @default("pending")
-  rejection_reason String?
-  submitted_at     DateTime?
-  settled_at       DateTime?
-  created_at       DateTime?
-  updated_at       DateTime?
-
-  @@index([hmo_provider_id, status])
-  @@map("hmo_claims")
 }
 
 model RecallAlert {

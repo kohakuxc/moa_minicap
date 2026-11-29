@@ -76,9 +76,6 @@
                                 <strong>Pre-Visit Intake:</strong>
                                 <br><small>Symptoms: {{ $selectedAppointment->digitalIntake->symptoms ?: 'None recorded' }}</small>
                                 <br><small>Medical History: {{ $selectedAppointment->digitalIntake->medical_history ?: 'None' }}</small>
-                                @if($selectedAppointment->digitalIntake->hmo_provider_name)
-                                    <br><small>HMO: <strong>{{ $selectedAppointment->digitalIntake->hmo_provider_name }}</strong> (Card: {{ $selectedAppointment->digitalIntake->hmo_member_id }})</small>
-                                @endif
                             </div>
                         @endif
                     </div>

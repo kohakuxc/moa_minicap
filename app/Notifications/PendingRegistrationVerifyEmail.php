@@ -26,7 +26,7 @@ class PendingRegistrationVerifyEmail extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        $appName = config('app.name', 'MOA');
+        $appName = config('app.name', 'M.O.A');
 
         $closingLine = config('services.sms.otp_enabled', false)
             ? 'Your account will not be created until both your email and mobile number are verified.'

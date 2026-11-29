@@ -25,19 +25,11 @@ class SchedulingController extends Controller
             ->get();
         $services = ClinicService::orderBy('category')->orderBy('name')->get();
 
-        $examRooms = [
-            'Room 1 - Comprehensive Refraction Suite',
-            'Room 2 - Contact Lens Diagnostic Lab',
-            'Room 3 - Anterior & Glaucoma Diagnostics',
-            'Room 4 - Pediatric & Binocular Vision',
-        ];
-
         return view('admin.scheduling', [
             'doctors' => $doctors,
             'availabilities' => $availabilities,
             'leaveBlocks' => $leaveBlocks,
             'services' => $services,
-            'examRooms' => $examRooms,
         ]);
     }
 

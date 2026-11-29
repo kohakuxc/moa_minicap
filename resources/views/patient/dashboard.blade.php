@@ -65,7 +65,7 @@
                 <div style="text-align: center;">
                     <div style="height: 6px; border-radius: 3px; background: {{ $currentStage >= 3 ? 'var(--moa-teal)' : '#E2D9D0' }}; margin-bottom: 8px;"></div>
                     <div style="font-size: 11px; font-weight: 700; color: {{ $currentStage >= 3 ? 'var(--moa-dark)' : 'var(--moa-slate)' }};">3. Quality Check</div>
-                    <small style="font-size: 10px; color: var(--moa-slate);">Optician Audit</small>
+                    <small style="font-size: 10px; color: var(--moa-slate);">Dispensing Audit</small>
                 </div>
                 <div style="text-align: center;">
                     <div style="height: 6px; border-radius: 3px; background: {{ $currentStage >= 4 ? 'var(--moa-gold)' : '#E2D9D0' }}; margin-bottom: 8px;"></div>
@@ -96,7 +96,7 @@
             <h2>{{ $nextAppointment ? $nextAppointment->starts_at->format('l, M j') : 'Nothing scheduled yet' }}</h2>
             <p>{{ $nextAppointment ? $nextAppointment->service . ' · ' . $nextAppointment->starts_at->format('g:i A') . ($nextAppointment->specialist ? ' with '.$nextAppointment->specialist : '') : 'Choose a time when you are ready to see the doctor.' }}</p>
             @if($nextAppointment)
-                <p class="overview-next-meta"><i class="bx bx-map"></i> MOA Optical Clinic · Quezon City {{ $nextAppointment->exam_room ? "· Room ".$nextAppointment->exam_room : "" }}</p>
+                <p class="overview-next-meta"><i class="bx bx-map"></i> M.O.A Optical Clinic · Quezon City</p>
             @endif
         </div>
         @if($nextAppointment)
@@ -105,10 +105,10 @@
                 $calEnd = $calStart->copy()->addMinutes($nextAppointment->duration_minutes ?? 30);
                 $calUrl = 'https://calendar.google.com/calendar/render?'.http_build_query([
                     'action' => 'TEMPLATE',
-                    'text' => $nextAppointment->service.' at MOA Optical Clinic',
+                    'text' => $nextAppointment->service.' at M.O.A Optical Clinic',
                     'dates' => $calStart->format('Ymd\THis\Z').'/'.$calEnd->format('Ymd\THis\Z'),
-                    'details' => 'Appointment with '.($nextAppointment->specialist ?: 'the MOA care team'),
-                    'location' => 'MOA Optical Clinic, Quezon City',
+                    'details' => 'Appointment with '.($nextAppointment->specialist ?: 'the M.O.A care team'),
+                    'location' => 'M.O.A Optical Clinic, Quezon City',
                 ]);
             @endphp
             <div class="overview-next-actions">

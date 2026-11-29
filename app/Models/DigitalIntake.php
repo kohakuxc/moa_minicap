@@ -15,8 +15,6 @@ class DigitalIntake extends Model
         'ocular_history',
         'current_medications',
         'allergies',
-        'hmo_provider_name',
-        'hmo_member_id',
         'preferred_eyewear',
         'submitted_at',
     ];

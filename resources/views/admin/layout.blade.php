@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Clinic Operations') · MOA Optical Clinic</title>
+    <title>@yield('title', 'Clinic Operations') · M.O.A Optical Clinic</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -37,7 +37,7 @@
         <aside class="admin-sidebar" data-admin-sidebar>
             <div class="admin-sidebar-top">
                 <a class="brand" href="{{ route('admin.dashboard', [], false) }}"><span
-                        class="brand-mark"><i></i><i></i></span>MOA</a>
+                        class="brand-mark"><i></i><i></i></span>M.O.A</a>
                 <button class="sidebar-close" type="button" data-close-admin-sidebar
                     aria-label="Close navigation">×</button>
             </div>
@@ -85,7 +85,7 @@
                 </a>
                 <a class="patient-nav-link {{ request()->routeIs('admin.billing') ? 'active' : '' }}"
                     href="{{ route('admin.billing') }}">
-                    <span class="nav-icon"><i class="bx bx-credit-card"></i></span>Billing & HMO
+                    <span class="nav-icon"><i class="bx bx-credit-card"></i></span>Billing & Invoices
                 </a>
 
                 @if($adminUser->isAdmin())
@@ -125,7 +125,7 @@
                 <button class="sidebar-toggle" type="button" data-open-admin-sidebar aria-label="Open navigation"><i
                         class="bx bx-menu"></i></button>
                 <a class="brand" href="{{ route('admin.dashboard', [], false) }}"><span
-                        class="brand-mark"><i></i><i></i></span>MOA</a>
+                        class="brand-mark"><i></i><i></i></span>M.O.A</a>
                 <span class="patient-mobile-spacer"></span>
             </header>
             @yield('content')

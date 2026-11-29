@@ -125,7 +125,6 @@ class StaffManagementTest extends TestCase
     {
         $users = collect([
             new User(['name' => 'Des', 'email' => 'reception@moa.test', 'role' => User::ROLE_RECEPTIONIST]),
-            new User(['name' => 'Optician Bengkong', 'email' => 'optician@moa.test', 'role' => User::ROLE_OPTICIAN]),
             new User(['name' => 'Dr. Opto', 'email' => 'opto@moa.test', 'role' => User::ROLE_OPTOMETRIST]),
             new User(['name' => 'MOA Doctor', 'email' => 'doc@moa.test', 'role' => User::ROLE_DOCTOR]),
             new User(['name' => 'Dr. Admin', 'email' => 'admin@moa.test', 'role' => User::ROLE_ADMIN]),
@@ -138,9 +137,8 @@ class StaffManagementTest extends TestCase
                 User::ROLE_ADMIN => 2,
                 User::ROLE_DOCTOR => 3,
                 User::ROLE_OPTOMETRIST => 4,
-                User::ROLE_OPTICIAN => 5,
-                User::ROLE_RECEPTIONIST => 6,
-                default => 7,
+                User::ROLE_RECEPTIONIST => 5,
+                default => 6,
             };
         };
 
@@ -153,7 +151,6 @@ class StaffManagementTest extends TestCase
         $this->assertSame('Dr. Admin', $sorted[1]->name);
         $this->assertSame('MOA Doctor', $sorted[2]->name);
         $this->assertSame('Dr. Opto', $sorted[3]->name);
-        $this->assertSame('Optician Bengkong', $sorted[4]->name);
-        $this->assertSame('Des', $sorted[5]->name);
+        $this->assertSame('Des', $sorted[4]->name);
     }
 }

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta http-equiv="refresh" content="15">
-    <title>Waiting Room Queue Display · MOA Optical Clinic</title>
+    <title>Waiting Room Queue Display · M.O.A Optical Clinic</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
@@ -141,7 +141,7 @@
 <body>
     <header class="display-header">
         <a class="display-brand" href="{{ route('admin.dashboard', [], false) }}" style="text-decoration: none;">
-            MOA OPTICAL CLINIC <span>PATIENT FLOW SYSTEM</span>
+            M.O.A OPTICAL CLINIC <span>PATIENT FLOW SYSTEM</span>
         </a>
         <div class="clock-display" id="clock">
             {{ now()->format('h:i:s A') }}
@@ -164,12 +164,12 @@
                 </div>
                 <div class="calling-room">
                     <div>PROCEED TO</div>
-                    <div style="font-size: 24px; color: #FFFFFF;">{{ $c->assigned_room ?: 'Exam Room 1' }}</div>
+                    <div style="font-size: 24px; color: #FFFFFF;">Checkup Room</div>
                 </div>
             </div>
             @empty
             <div style="padding: 40px; text-align: center; color: #718096; font-size: 20px;">
-                All consultation rooms ready. Next patient ticket will appear here.
+                Checkup room ready. Next patient ticket will appear here.
             </div>
             @endforelse
 
@@ -213,7 +213,7 @@
     </div>
 
     <footer class="tv-footer">
-        <div>Please have your ticket number ready. Our clinical team will announce your token when your diagnostic suite is prepared.</div>
+        <div>Please have your ticket number ready. Our clinical team will announce your token when the checkup room is ready.</div>
         <div>Auto-refreshes every 15 seconds</div>
     </footer>
 
