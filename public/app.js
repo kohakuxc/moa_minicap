@@ -156,6 +156,18 @@ document.querySelectorAll(".heart").forEach((heart) =>
     }),
 );
 
+document.querySelectorAll('a[href="#home"], a[href="/#home"]').forEach((link) =>
+    link.addEventListener("click", (event) => {
+        if (window.location.pathname === "/") {
+            event.preventDefault();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            if (window.location.hash !== "#home") {
+                history.replaceState(null, "", "#home");
+            }
+        }
+    }),
+);
+
 let currentStep = 1;
 const updateBookingStep = () => {
     document
@@ -176,35 +188,98 @@ const updateBookingStep = () => {
     back.hidden = currentStep === 1;
     next.textContent = currentStep === 3 ? "Confirm booking" : "Continue";
 };
-document.querySelectorAll(".choice, .date, .time").forEach((choice) =>
-    choice.addEventListener("click", () => {
-        const reasonBox = document.querySelector("[data-date-reason]");
-        if (choice.classList.contains("date")) {
-            choice.parentElement
-                .querySelectorAll("button")
-                .forEach((item) => item.classList.remove("focused"));
-            if (choice.classList.contains("unavailable")) {
-                choice.classList.add("focused");
-                if (reasonBox) {
-                    reasonBox.textContent = choice.dataset.reason;
-                    reasonBox.hidden = false;
-                }
-                return;
-            }
-            if (reasonBox) reasonBox.hidden = true;
-        }
+const modalCal = document.querySelector("[data-modal-calendar]");
+const modalCalGrid = document.querySelector("[data-modal-cal-grid]");
+const modalCalTitle = document.querySelector("[data-modal-cal-title]");
+const modalCalPrev = document.querySelector("[data-modal-cal-prev]");
+const modalCalNext = document.querySelector("[data-modal-cal-next]");
+let selectedModalDate = document.querySelector(".cal-day:not(.unavailable)")?.dataset.day || "";
+
+const handleBookingOptionClick = (choice) => {
+    const reasonBox = document.querySelector("[data-date-reason]");
+    if (choice.classList.contains("cal-day")) {
         choice.parentElement
             .querySelectorAll("button")
-            .forEach((item) => item.classList.remove("selected"));
-        choice.classList.add("selected");
-    }),
+            .forEach((item) => item.classList.remove("focused"));
+        if (choice.classList.contains("unavailable")) {
+            choice.classList.add("focused");
+            if (reasonBox) {
+                reasonBox.textContent = choice.dataset.reason;
+                reasonBox.hidden = false;
+            }
+            return;
+        }
+        selectedModalDate = choice.dataset.day || "";
+        if (reasonBox) reasonBox.hidden = true;
+    }
+    choice.parentElement
+        .querySelectorAll("button")
+        .forEach((item) => item.classList.remove("selected"));
+    choice.classList.add("selected");
+};
+
+document.querySelectorAll(".choice, .time").forEach((choice) =>
+    choice.addEventListener("click", () => handleBookingOptionClick(choice)),
 );
-document.querySelector(".date:not(.unavailable)")?.classList.add("selected");
+modalCalGrid?.addEventListener("click", (event) => {
+    const choice = event.target.closest(".cal-day");
+    if (choice) handleBookingOptionClick(choice);
+});
+document.querySelector(".cal-day:not(.unavailable)")?.classList.add("selected");
+
+async function loadModalCalendar(monthStr) {
+    if (!modalCal || !modalCalGrid || !monthStr) return;
+    modalCalPrev.disabled = true;
+    modalCalNext.disabled = true;
+    try {
+        const res = await fetch(`/appointment-calendar?month=${encodeURIComponent(monthStr)}`, {
+            headers: { Accept: "application/json" },
+        });
+        const data = await res.json();
+        if (!res.ok) return;
+        modalCal.dataset.prevMonth = data.prevMonth;
+        modalCal.dataset.nextMonth = data.nextMonth;
+        modalCalTitle.textContent = data.monthLabel;
+        modalCalPrev.disabled = !data.canPrev;
+
+        const frag = document.createDocumentFragment();
+        data.days.forEach((day) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className =
+                "cal-day" +
+                (day.in_month ? "" : " outside") +
+                (day.is_today ? " is-today" : "") +
+                (day.available ? "" : " unavailable") +
+                (selectedModalDate === day.date && day.available ? " selected" : "");
+            btn.dataset.day = day.date;
+            btn.dataset.reason = day.reason || "";
+            btn.setAttribute(
+                "aria-label",
+                `${day.weekday}, ${day.month} ${day.day}${day.available ? "" : " (Unavailable)"}`,
+            );
+            const strong = document.createElement("strong");
+            strong.textContent = day.day;
+            btn.appendChild(strong);
+            if (day.is_today || !day.in_month || day.status === "full") {
+                const small = document.createElement("small");
+                small.textContent = day.is_today ? "Today" : !day.in_month ? day.month : "Full";
+                btn.appendChild(small);
+            }
+            frag.appendChild(btn);
+        });
+        modalCalGrid.replaceChildren(frag);
+    } finally {
+        modalCalNext.disabled = false;
+    }
+}
+modalCalPrev?.addEventListener("click", () => loadModalCalendar(modalCal?.dataset.prevMonth));
+modalCalNext?.addEventListener("click", () => loadModalCalendar(modalCal?.dataset.nextMonth));
 const bookingPayload = () => {
-    const form = document.querySelector("#booking-form");
+    const pickedDate = selectedModalDate || document.querySelector(".cal-day.selected")?.dataset.day;
     return {
         service: document.querySelector(".choice.selected")?.dataset.choice,
-        starts_at: `${document.querySelector(".date.selected")?.dataset.date} ${document.querySelector(".time.selected")?.dataset.time}:00`,
+        starts_at: `${pickedDate} ${document.querySelector(".time.selected")?.dataset.time}:00`,
     };
 };
 const replacePanel = document.querySelector("[data-replace-panel]");
@@ -288,7 +363,7 @@ document.querySelector("[data-replace-confirm]")?.addEventListener("click", () =
     });
 });
 document.querySelector("[data-next]")?.addEventListener("click", () => {
-    if (currentStep === 1 && !document.querySelector(".date.selected")) {
+    if (currentStep === 1 && !(selectedModalDate || document.querySelector(".cal-day.selected"))) {
         const reasonBox = document.querySelector("[data-date-reason]");
         if (reasonBox) {
             reasonBox.textContent = "Please choose an available date to continue.";
@@ -305,7 +380,8 @@ document.querySelector("[data-next]")?.addEventListener("click", () => {
     if (form.reportValidity()) submitBooking(form);
 });
 document.querySelector("[data-prev]")?.addEventListener("click", () => {
-    currentStep -= 1;
+    if (currentStep <= 1) return;
+    currentStep = Math.max(1, currentStep - 1);
     updateBookingStep();
 });
 document

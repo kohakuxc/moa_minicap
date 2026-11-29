@@ -11,18 +11,20 @@ use Carbon\CarbonInterface;
  * Central place for the clinic's appointment booking rules.
  *
  *  - Appointments must be booked at least LEAD_DAYS days in advance.
- *  - Only a WINDOW_DAYS-long window of dates is open, starting at the earliest date.
+ *  - Patients may book any open date from the earliest bookable date onward.
  *  - The clinic accepts at most DAILY_LIMIT appointments per calendar day.
+ *  - Consultations are strictly offered at ALLOWED_SLOT_TIMES (10:00 AM, 1:00 PM, 3:00 PM).
  */
 class BookingRules
 {
     public const LEAD_DAYS = 7;
 
-    public const WINDOW_DAYS = 7;
-
     public const DAILY_LIMIT = 2;
 
     public const TIMEZONE = 'Asia/Manila';
+
+    /** @var array<int, string> */
+    public const ALLOWED_SLOT_TIMES = ['10:00:00', '13:00:00', '15:00:00'];
 
     /** Statuses that occupy one of the daily appointment slots. */
     public const ACTIVE_STATUSES = ['requested', 'confirmed', 'in_progress'];
@@ -57,13 +59,37 @@ class BookingRules
         return self::today()->addDays(self::LEAD_DAYS);
     }
 
-    public static function latest(): Carbon
+    public static function isAllowedSlotTime(CarbonInterface|string $dateTime): bool
     {
-        return self::earliest()->addDays(self::WINDOW_DAYS - 1);
+        $dt = $dateTime instanceof CarbonInterface
+            ? $dateTime
+            : Carbon::parse($dateTime, self::TIMEZONE);
+
+        return in_array($dt->format('H:i:s'), self::ALLOWED_SLOT_TIMES, true);
+    }
+
+    /**
+     * @return array<int, array{time:string,value:string,label:string}>
+     */
+    public static function slotDefinitions(): array
+    {
+        return collect(self::ALLOWED_SLOT_TIMES)->map(function (string $time) {
+            $dt = Carbon::createFromFormat('H:i:s', $time, self::TIMEZONE);
+
+            return [
+                'time' => $dt->format('H:i'),
+                'value' => $time,
+                'label' => $dt->format('g:i A'),
+            ];
+        })->all();
     }
 
     public static function bookedCount(CarbonInterface|string $date): int
     {
+        if (Appointment::getConnectionResolver() === null) {
+            return 0;
+        }
+
         $day = Carbon::parse($date)->toDateString();
 
         return Appointment::whereIn('status', self::ACTIVE_STATUSES)
@@ -72,13 +98,33 @@ class BookingRules
     }
 
     /**
+     * Fetch active appointment counts keyed by YYYY-MM-DD in a single query.
+     *
+     * @return array<string, int>
+     */
+    public static function bookedCountsBetween(CarbonInterface $start, CarbonInterface $end): array
+    {
+        if (Appointment::getConnectionResolver() === null) {
+            return [];
+        }
+
+        return Appointment::whereIn('status', self::ACTIVE_STATUSES)
+            ->whereBetween('starts_at', [
+                $start->copy()->startOfDay()->toDateTimeString(),
+                $end->copy()->endOfDay()->toDateTimeString(),
+            ])
+            ->get(['starts_at'])
+            ->countBy(fn (Appointment $appointment) => Carbon::parse($appointment->starts_at)->toDateString())
+            ->all();
+    }
+
+    /**
      * Returns a human-readable reason why the date cannot be booked, or null when it can.
      */
-    public static function unavailableReason(CarbonInterface|string $date): ?string
+    public static function unavailableReason(CarbonInterface|string $date, ?int $bookedCount = null): ?string
     {
         $day = Carbon::parse($date, self::TIMEZONE)->startOfDay();
         $earliest = self::earliest();
-        $latest = self::latest();
 
         if ($day->lt(self::today())) {
             return 'This date has already passed.';
@@ -92,16 +138,8 @@ class BookingRules
             );
         }
 
-        if ($day->gt($latest)) {
-            return sprintf(
-                'Booking is only open for %d days at a time (%s to %s). Please choose a date within that window.',
-                self::WINDOW_DAYS,
-                $earliest->format('M j'),
-                $latest->format('M j'),
-            );
-        }
-
-        if (self::bookedCount($day) >= self::DAILY_LIMIT) {
+        $count = $bookedCount ?? self::bookedCount($day);
+        if ($count >= self::DAILY_LIMIT) {
             return sprintf(
                 'Fully booked. The clinic accepts only %d appointments per day and this date is already full. Please choose another date.',
                 self::DAILY_LIMIT,
@@ -112,29 +150,77 @@ class BookingRules
     }
 
     /**
-     * Day cards for the booking pickers: the lead-time days (blocked) followed by the open window.
+     * Build a Sunday-to-Saturday monthly calendar grid with availability metadata.
      *
-     * @return array<int, array{date:string,weekday:string,day:string,month:string,reason:?string,available:bool}>
+     * @return array{
+     *     month:string,
+     *     monthLabel:string,
+     *     prevMonth:string,
+     *     nextMonth:string,
+     *     canPrev:bool,
+     *     earliest:string,
+     *     days:array<int, array{date:string,weekday:string,day:string,month:string,in_month:bool,is_today:bool,reason:?string,available:bool,status:string}>
+     * }
      */
-    public static function days(): array
+    public static function monthCalendar(?string $yearMonth = null): array
     {
-        $days = [];
-        $cursor = self::today();
-        $end = self::latest();
+        $today = self::today();
+        $earliest = self::earliest();
+        $minMonth = $today->copy()->startOfMonth();
 
-        while ($cursor->lte($end)) {
-            $reason = self::unavailableReason($cursor);
+        if ($yearMonth && preg_match('/^\d{4}-\d{2}$/', $yearMonth)) {
+            $targetMonth = Carbon::createFromFormat('!Y-m', $yearMonth, self::TIMEZONE)->startOfMonth();
+            if ($targetMonth->lt($minMonth)) {
+                $targetMonth = $minMonth->copy();
+            }
+        } else {
+            $targetMonth = $earliest->copy()->startOfMonth();
+        }
+
+        $gridStart = $targetMonth->copy()->startOfMonth()->startOfWeek(Carbon::SUNDAY);
+        $gridEnd = $targetMonth->copy()->endOfMonth()->endOfWeek(Carbon::SATURDAY);
+        $bookedCounts = self::bookedCountsBetween($gridStart, $gridEnd);
+
+        $days = [];
+        $cursor = $gridStart->copy();
+
+        while ($cursor->lte($gridEnd)) {
+            $dateString = $cursor->toDateString();
+            $count = $bookedCounts[$dateString] ?? 0;
+            $reason = self::unavailableReason($cursor, $count);
+
+            $status = 'available';
+            if ($cursor->lt($today)) {
+                $status = 'past';
+            } elseif ($cursor->lt($earliest)) {
+                $status = 'lead_time';
+            } elseif ($count >= self::DAILY_LIMIT) {
+                $status = 'full';
+            }
+
             $days[] = [
-                'date' => $cursor->toDateString(),
+                'date' => $dateString,
                 'weekday' => $cursor->format('D'),
                 'day' => $cursor->format('j'),
                 'month' => $cursor->format('M'),
+                'in_month' => $cursor->month === $targetMonth->month,
+                'is_today' => $cursor->isSameDay($today),
                 'reason' => $reason,
                 'available' => $reason === null,
+                'status' => $status,
             ];
+
             $cursor = $cursor->copy()->addDay();
         }
 
-        return $days;
+        return [
+            'month' => $targetMonth->format('Y-m'),
+            'monthLabel' => $targetMonth->format('F Y'),
+            'prevMonth' => $targetMonth->copy()->subMonth()->format('Y-m'),
+            'nextMonth' => $targetMonth->copy()->addMonth()->format('Y-m'),
+            'canPrev' => $targetMonth->gt($minMonth),
+            'earliest' => $earliest->toDateString(),
+            'days' => $days,
+        ];
     }
 }

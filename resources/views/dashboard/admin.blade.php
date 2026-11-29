@@ -226,9 +226,9 @@
                         <div class="prescription-form-grid">
                             <label>Eye<select name="eye" required><option value="OD">OD · Right</option><option value="OS">OS · Left</option></select></label>
                             <label>Sphere<input type="number" step="0.25" name="sphere"></label>
-                            <label>Cylinder<input type="number" step="0.25" name="cylinder"></label>
+                            <label>Cylinder<input type="number" step="0.25" min="-30" max="0" name="cylinder"></label>
                             <label>Axis<input type="number" name="axis" min="0" max="180"></label>
-                            <label>PD<input type="number" step="0.1" name="pd"></label>
+                            <label>PD<input type="number" step="0.1" min="20" max="100" name="pd"></label>
                             <label>Issued<input type="date" name="issued_at" value="{{ now()->toDateString() }}" required></label>
                             <label>Expires<input type="date" name="expires_at" value="{{ now()->addYears(2)->toDateString() }}"></label>
                         </div>

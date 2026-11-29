@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\BookingRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class AppointmentController extends Controller
@@ -31,7 +32,7 @@ class AppointmentController extends Controller
             'medical_history' => ['nullable', 'string', 'max:1000'],
             'ocular_history' => ['nullable', 'string', 'max:1000'],
             'allergies' => ['nullable', 'string', 'max:500'],
-            'preferred_eyewear' => ['nullable', 'string', 'max:60'],
+            'glasses_wear_duration' => ['nullable', 'string', Rule::in(array_keys(DigitalIntake::GLASSES_WEAR_DURATIONS))],
             // One-appointment policy: the patient agrees to cancel the previous booking.
             'replace_existing' => ['nullable', 'boolean'],
             'cancellation_reason' => ['nullable', 'string', 'max:500'],
@@ -41,6 +42,11 @@ class AppointmentController extends Controller
         $reason = BookingRules::unavailableReason($startsAt->copy()->setTimezone(config('app.timezone'))->toDateString());
         if ($reason) {
             throw ValidationException::withMessages(['starts_at' => $reason]);
+        }
+        if (! BookingRules::isAllowedSlotTime($startsAt)) {
+            throw ValidationException::withMessages([
+                'starts_at' => 'Please choose one of the available consultation times: 10:00 AM, 1:00 PM, or 3:00 PM.',
+            ]);
         }
 
         // One active appointment per account.
@@ -141,7 +147,13 @@ class AppointmentController extends Controller
             ]);
 
             // Create Digital Intake record if patient supplied symptoms/history
-            if (! empty($validated['symptoms']) || ! empty($validated['medical_history']) || ! empty($validated['ocular_history']) || ! empty($validated['allergies'])) {
+            if (
+                ! empty($validated['symptoms'])
+                || ! empty($validated['medical_history'])
+                || ! empty($validated['ocular_history'])
+                || ! empty($validated['allergies'])
+                || ! empty($validated['glasses_wear_duration'])
+            ) {
                 DigitalIntake::create([
                     'appointment_id' => $apt->id,
                     'patient_id' => $request->user()->id,
@@ -149,7 +161,7 @@ class AppointmentController extends Controller
                     'symptoms' => $validated['symptoms'] ?? null,
                     'ocular_history' => $validated['ocular_history'] ?? null,
                     'allergies' => $validated['allergies'] ?? null,
-                    'preferred_eyewear' => $validated['preferred_eyewear'] ?? null,
+                    'glasses_wear_duration' => $validated['glasses_wear_duration'] ?? null,
                     'submitted_at' => now(),
                 ]);
             }
@@ -162,6 +174,15 @@ class AppointmentController extends Controller
         return $request->expectsJson()
             ? response()->json(['message' => 'Appointment request received.', 'id' => $appointment->id], 201)
             : redirect()->route('dashboard')->with('success', 'Appointment successfully requested! Our clinical team has received your pre-visit intake.');
+    }
+
+    public function calendar(Request $request)
+    {
+        $validated = $request->validate([
+            'month' => ['nullable', 'regex:/^\d{4}-\d{2}$/'],
+        ]);
+
+        return response()->json(BookingRules::monthCalendar($validated['month'] ?? null));
     }
 
     public function slots(Request $request)
@@ -182,37 +203,46 @@ class AppointmentController extends Controller
             ? User::find($doctorId)
             : User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR, User::ROLE_ADMIN])->first();
 
-        $slots = collect();
+        $slots = collect(BookingRules::slotDefinitions())
+            ->map(function (array $slotDef) use ($date) {
+                $dt = now()->parse("{$date} {$slotDef['value']}");
 
-        if ($doctor) {
-            $slots = DoctorAvailability::where('doctor_id', $doctor->id)
-                ->where('is_available', true)
-                ->whereDate('starts_at', $date)
-                ->orderBy('starts_at')
-                ->get()
-                ->filter(function (DoctorAvailability $availability) use ($doctor) {
-                    return ! Appointment::where('doctor_id', $doctor->id)
-                        ->where('starts_at', $availability->starts_at)
-                        ->whereNotIn('status', ['cancelled', 'rejected'])
-                        ->exists();
-                })
-                ->map(fn (DoctorAvailability $availability) => [
-                    'value' => $availability->starts_at->toDateTimeString(),
-                    'label' => $availability->starts_at->format('g:i A'),
-                ])->values();
-        }
-
-        // Fallback default slots if doctor has open schedule today (9:00 AM - 5:00 PM)
-        if ($slots->isEmpty()) {
-            $times = ['09:00:00', '10:00:00', '11:00:00', '13:00:00', '14:00:00', '15:00:00', '16:00:00'];
-            $slots = collect($times)->map(function ($time) use ($date) {
-                $dt = now()->parse("{$date} {$time}");
                 return [
+                    'dt' => $dt,
                     'value' => $dt->toDateTimeString(),
-                    'label' => $dt->format('g:i A'),
+                    'label' => $slotDef['label'],
                 ];
-            });
-        }
+            })
+            ->filter(function (array $slot) use ($doctor, $doctorId) {
+                $startsAt = $slot['dt'];
+
+                $isBooked = Appointment::whereIn('status', BookingRules::ACTIVE_STATUSES)
+                    ->where('starts_at', $startsAt->toDateTimeString())
+                    ->when($doctorId && $doctor, fn ($q) => $q->where('doctor_id', $doctor->id))
+                    ->exists();
+
+                if ($isBooked) {
+                    return false;
+                }
+
+                if ($doctor) {
+                    $onLeave = DoctorLeaveBlock::where('doctor_id', $doctor->id)
+                        ->where('starts_at', '<=', $startsAt)
+                        ->where('ends_at', '>=', $startsAt)
+                        ->exists();
+
+                    if ($onLeave) {
+                        return false;
+                    }
+                }
+
+                return true;
+            })
+            ->map(fn (array $slot) => [
+                'value' => $slot['value'],
+                'label' => $slot['label'],
+            ])
+            ->values();
 
         return response()->json(['data' => $slots]);
     }

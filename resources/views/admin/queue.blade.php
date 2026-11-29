@@ -41,13 +41,13 @@
             @csrf
             <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                  <span class="required">Patient Name</span>
-                <input type="text" name="patient_name" placeholder="Full name of walk-in patient" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                <input type="text" name="patient_name" placeholder="Full name of walk-in patient" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
             </label>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                     Existing Account (Optional)
-                    <select name="patient_id" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                    <select name="patient_id" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
                         <option value="">-- Guest Walk-in --</option>
                         @foreach($patients as $p)
                             <option value="{{ $p->id }}">{{ $p->name }}</option>
@@ -56,7 +56,7 @@
                 </label>
                 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                     Requested Service
-                    <select name="service_id" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                    <select name="service_id" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
                         <option value="">-- General Consultation --</option>
                         @foreach($services as $s)
                             <option value="{{ $s->id }}">{{ $s->name }} ({{ $s->duration_minutes }}m)</option>

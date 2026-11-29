@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Models\ClinicService;
 use App\Models\Frame;
 use App\Models\QueueTicket;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class Phase2ClinicalAndQueueTest extends TestCase
@@ -102,7 +103,10 @@ class Phase2ClinicalAndQueueTest extends TestCase
             $this->markTestSkipped('pdo_sqlite driver not loaded in CLI environment');
         }
 
-        $exitCode = $this->artisan('clinic:send-recalls', ['--dry-run' => true]);
-        $this->assertSame(0, $exitCode);
+        if (! Schema::hasTable('users')) {
+            $this->artisan('migrate')->assertExitCode(0);
+        }
+
+        $this->artisan('clinic:send-recalls', ['--dry-run' => true])->assertExitCode(0);
     }
 }

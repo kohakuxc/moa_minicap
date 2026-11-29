@@ -47,7 +47,7 @@
                     <div style="display: flex; flex-direction: column; gap: 14px;">
                         <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
                              <span class="required">Optical Service</span>
-                            <select name="service_id" id="service_select" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 14px;">
+                            <select name="service_id" id="service_select" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 14px;">
                                 @foreach($services as $svc)
                                     <option value="{{ $svc->id }}" data-duration="{{ $svc->duration_minutes }}" data-fee="{{ $svc->fee }}" {{ (string)old('service_id', request('service_id')) === (string)$svc->id ? 'selected' : '' }}>
                                         {{ $svc->name }} ({{ $svc->duration_minutes }} min · ₱{{ number_format($svc->fee, 2) }})
@@ -58,7 +58,7 @@
 
                         <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
                             Doctor / Optometrist
-                            <select name="doctor_id" id="doctor_select" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 14px;">
+                            <select name="doctor_id" id="doctor_select" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 14px;">
                                 <option value="">First Available Doctor / Optometrist</option>
                                 @foreach($doctors as $doc)
                                     <option value="{{ $doc->id }}">{{ $doc->name }} ({{ ucfirst($doc->role) }})</option>
@@ -74,36 +74,57 @@
                         <span>2.</span> CHOOSE DATE & REAL-TIME SLOT
                     </div>
 
-                    @php($bookingDays = \App\Support\BookingRules::days())
+                    @php($calendar = \App\Support\BookingRules::monthCalendar())
                     <style>
-                        .day-picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-                        .day-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border: 1px solid #D5CBC0; border-radius: 8px; background: #fff; cursor: pointer; font: inherit; color: inherit; }
-                        .day-card b { font-size: 11px; font-weight: 600; text-transform: uppercase; color: #7a7064; }
-                        .day-card strong { font-size: 18px; }
-                        .day-card small { font-size: 11px; color: #7a7064; }
-                        .day-card:hover:not(.unavailable) { border-color: var(--moa-teal, #3b6bd6); }
-                        .day-card.selected { background: var(--moa-teal, #3b6bd6); border-color: var(--moa-teal, #3b6bd6); color: #fff; }
-                        .day-card.selected b, .day-card.selected small { color: #fff; }
-                        .day-card.unavailable { background: #f3efe9; opacity: .6; }
-                        .day-card.unavailable.focused { opacity: 1; border-color: #C53030; }
-                        @media (max-width: 640px) { .day-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+                        .symptoms-textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-family: inherit; font-size: 13px; line-height: 1.45; min-height: 36px; resize: none; overflow: hidden; overflow-wrap: break-word; word-break: break-word; field-sizing: content; }
                     </style>
-                    <div style="display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 13px; margin-bottom: 14px;">
+                    <div style="display: flex; flex-direction: column; gap: 8px; font-weight: 600; font-size: 13px; margin-bottom: 14px;">
                         <span class="required">Date</span>
-                        <small style="font-weight: 400; color: #7a7064;">Appointments open {{ \App\Support\BookingRules::LEAD_DAYS }} days from today, for a {{ \App\Support\BookingRules::WINDOW_DAYS }}-day window, with a maximum of {{ \App\Support\BookingRules::DAILY_LIMIT }} appointments per day. Tap any date to see its availability.</small>
-                        <div class="day-picker" role="group" aria-label="Choose an appointment date">
-                            @foreach($bookingDays as $day)
-                                <button type="button" class="day-card {{ $day['available'] ? '' : 'unavailable' }}" data-day="{{ $day['date'] }}" data-reason="{{ $day['reason'] }}">
-                                    <b>{{ $day['weekday'] }}</b><strong>{{ $day['day'] }}</strong><small>{{ $day['month'] }}</small>
+                        <small style="font-weight: 400; color: #7a7064;">Appointments must be booked at least {{ \App\Support\BookingRules::LEAD_DAYS }} days in advance, with a maximum of {{ \App\Support\BookingRules::DAILY_LIMIT }} appointments per day. Use the calendar to browse upcoming months and tap any available date.</small>
+                        <div class="cal-shell" data-calendar data-current-month="{{ $calendar['month'] }}" data-prev-month="{{ $calendar['prevMonth'] }}" data-next-month="{{ $calendar['nextMonth'] }}">
+                            <div class="cal-header">
+                                <button type="button" class="cal-nav" data-cal-prev {{ $calendar['canPrev'] ? '' : 'disabled' }} aria-label="Previous month">
+                                    <i class="bx bx-chevron-left"></i>
                                 </button>
-                            @endforeach
+                                <h3 class="cal-title" data-cal-title>{{ $calendar['monthLabel'] }}</h3>
+                                <button type="button" class="cal-nav" data-cal-next aria-label="Next month">
+                                    <i class="bx bx-chevron-right"></i>
+                                </button>
+                            </div>
+                            <div class="cal-weekdays" aria-hidden="true">
+                                <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+                            </div>
+                            <div class="cal-grid" data-cal-grid role="group" aria-label="Choose an appointment date">
+                                @foreach($calendar['days'] as $day)
+                                    <button type="button"
+                                        class="cal-day {{ $day['in_month'] ? '' : 'outside' }} {{ $day['is_today'] ? 'is-today' : '' }} {{ $day['available'] ? '' : 'unavailable' }}"
+                                        data-day="{{ $day['date'] }}"
+                                        data-reason="{{ $day['reason'] ?? '' }}"
+                                        aria-label="{{ \Carbon\Carbon::parse($day['date'])->format('l, F j, Y') }}{{ $day['available'] ? '' : ' (Unavailable)' }}">
+                                        <strong>{{ $day['day'] }}</strong>
+                                        @if($day['is_today'])
+                                            <small>Today</small>
+                                        @elseif(!$day['in_month'])
+                                            <small>{{ $day['month'] }}</small>
+                                        @elseif($day['status'] === 'full')
+                                            <small>Full</small>
+                                        @endif
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                        <div class="cal-legend">
+                            <span class="cal-legend-item"><i class="cal-swatch avail"></i> Open</span>
+                            <span class="cal-legend-item"><i class="cal-swatch sel"></i> Selected</span>
+                            <span class="cal-legend-item"><i class="cal-swatch unavail"></i> Unavailable / Full</span>
                         </div>
                         <input type="hidden" name="appointment_date" data-slot-date>
                     </div>
 
                     <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
                         <span class="required">Available Time</span>
-                        <select name="starts_at" required data-slot-select disabled style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                        <small style="font-weight: 400; color: #7a7064;">Consultation slots are strictly scheduled at 10:00 AM, 1:00 PM, and 3:00 PM due to extended examination duration.</small>
+                        <select name="starts_at" required data-slot-select disabled style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px;">
                             <option>Select a date first</option>
                         </select>
                     </label>
@@ -111,7 +132,7 @@
                 </div>
 
                 <!-- Section 3: Digital Pre-Visit Health Intake -->
-                <div style="border-top: 1px solid #EAE4DC; padding-top: 18px; background: #FAF7F2; padding: 18px; border-radius: 8px;">
+                <div style="border-top: 1px solid #EAE4DC; padding-top: 18px; background: #FAF7F2; padding: 18px; border-radius: 12px;">
                     <div style="font-weight: 700; font-size: 14px; color: var(--moa-teal); margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
                         <span>3.</span> PRE-VISIT DIGITAL INTAKE (OPTIONAL BUT RECOMMENDED)
                     </div>
@@ -122,36 +143,46 @@
                     <div style="display: flex; flex-direction: column; gap: 12px;">
                         <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                             Current Vision Symptoms / Chief Concerns
-                            <input type="text" name="symptoms" placeholder="e.g. Blurriness when reading, eye strain at computer, headaches" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                            <textarea name="symptoms" rows="1" data-auto-grow class="symptoms-textarea" placeholder="e.g. Blurriness when reading, eye strain at computer, headaches">{{ old('symptoms') }}</textarea>
                         </label>
 
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                             <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                                 Medical / General Health History
-                                <input type="text" name="medical_history" placeholder="e.g. Hypertension, Diabetes, None" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                                <input type="text" name="medical_history" value="{{ old('medical_history') }}" placeholder="e.g. Hypertension, Diabetes, None" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
                             </label>
                             <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                                 Known Allergies / Eye Sensitivities
-                                <input type="text" name="allergies" placeholder="e.g. Latex, preservative drops, None" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                                <input type="text" name="allergies" value="{{ old('allergies') }}" placeholder="e.g. Latex, preservative drops, None" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
                             </label>
                         </div>
 
                         <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-                            Preferred Eyewear Interest
-                            <select name="preferred_eyewear" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
-                                <option value="prescription_glasses">Prescription Eyeglasses & Blue Light Protection</option>
-                                <option value="contact_lenses">Soft / Toric / Multifocal Contact Lenses</option>
-                                <option value="sunglasses">Prescription Sunglasses</option>
-                                <option value="consultation_only">Clinical Eye Health Examination Only</option>
+                            How Long Have You Been Wearing Glasses?
+                            <select name="glasses_wear_duration" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
+                                <option value="">Select duration (optional)</option>
+                                @foreach(\App\Models\DigitalIntake::GLASSES_WEAR_DURATIONS as $value => $label)
+                                    <option value="{{ $value }}" {{ old('glasses_wear_duration') === $value ? 'selected' : '' }}>{{ $label }}</option>
+                                @endforeach
                             </select>
                         </label>
                     </div>
                 </div>
 
-                <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
-                    Additional Notes for Reception Desk
-                    <textarea name="notes" rows="3" placeholder="Tell us anything else we should know ahead of your visit" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-family: inherit; font-size: 13px;"></textarea>
-                </label>
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                    <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
+                        Additional Notes for Reception Desk
+                        <textarea name="notes" rows="3" placeholder="Tell us anything else we should know ahead of your visit" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-family: inherit; font-size: 13px;">{{ old('notes') }}</textarea>
+                    </label>
+
+                    <div role="note" style="display: flex; gap: 10px; align-items: flex-start; padding: 11px 13px; border-radius: 8px; background: rgba(100, 188, 180, 0.12); border-left: 3px solid var(--moa-teal); font-size: 12.5px; line-height: 1.5; color: #1f3b3a;">
+                        <i class="bx bx-info-circle" style="font-size: 17px; color: var(--moa-teal); margin-top: 1px; flex-shrink: 0;"></i>
+                        <div>
+                            <strong>Special Disability &amp; Accessibility Reminder:</strong>
+                            If you have a special disability or require accessibility accommodations, please let us know in the notes above by specifying both the <strong>type of disability</strong> and its <strong>level or severity</strong> (e.g., mild, moderate, or severe) so our clinic team can prepare accordingly.
+                        </div>
+                    </div>
+                </div>
 
                 <button class="button button-teal button-primary" type="submit" data-submit style="padding: 12px 24px; font-size: 14px;">
                     Confirm & Submit Booking Request
@@ -163,8 +194,9 @@
             <h2 style="margin: 8px 0 12px; font-size: 20px;">What to bring on your visit.</h2>
             <ul style="padding-left: 18px; font-size: 13px; color: #4A4540; line-height: 1.6; margin: 0 0 18px;">
                 <li>Your current spectacles or contact lens packaging.</li>
-                <li>List of current systemic eye drops or oral medications.</li>
-                <li>If having retinal pupil dilation, sunglasses for light sensitivity afterwards.</li>
+                <li>A list of any current intake medications you are taking (including oral medications and eye drops).</li>
+                <li>Your medical history, if you have one and it is necessary or relevant to your visit.</li>
+                <li>Sunglasses for light sensitivity afterwards, if you are having retinal pupil dilation.</li>
             </ul>
 
             <div style="background: rgba(240, 186, 127, 0.18); border-radius: 8px; padding: 14px; font-size: 12px; color: var(--moa-bronze);">
@@ -187,7 +219,7 @@
         </p>
         <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px; text-align: left;">
             Reason for cancelling your current appointment
-            <textarea rows="3" maxlength="500" data-replace-reason placeholder="e.g. I need a different date" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font: inherit;"></textarea>
+            <textarea rows="3" maxlength="500" data-replace-reason placeholder="e.g. I need a different date" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font: inherit;"></textarea>
         </label>
         <label style="display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin-top: 12px; text-align: left;">
             <input type="checkbox" data-replace-agree style="margin-top: 3px;">
@@ -208,6 +240,20 @@ const bookingForm = document.querySelector('[data-booking-form]');
 const submitButton = document.querySelector('[data-submit]');
 const dateInput = document.querySelector('[data-slot-date]');
 const doctorSelect = document.getElementById('doctor_select');
+const calendarShell = document.querySelector('[data-calendar]');
+const calendarGrid = document.querySelector('[data-cal-grid]');
+const calendarTitle = document.querySelector('[data-cal-title]');
+const calPrevBtn = document.querySelector('[data-cal-prev]');
+const calNextBtn = document.querySelector('[data-cal-next]');
+
+const autoGrow = (el) => {
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 'px';
+};
+document.querySelectorAll('[data-auto-grow]').forEach((el) => {
+    autoGrow(el);
+    el.addEventListener('input', () => autoGrow(el));
+});
 
 async function loadSlots() {
     const dateVal = dateInput?.value;
@@ -249,10 +295,74 @@ async function loadSlots() {
     }
 }
 
-document.querySelectorAll('.day-card').forEach((card) => card.addEventListener('click', () => {
+function renderCalendarMonth(payload) {
+    if (!calendarShell || !calendarGrid) return;
+    calendarShell.dataset.currentMonth = payload.month;
+    calendarShell.dataset.prevMonth = payload.prevMonth;
+    calendarShell.dataset.nextMonth = payload.nextMonth;
+    calendarTitle.textContent = payload.monthLabel;
+    calPrevBtn.disabled = !payload.canPrev;
+
+    const fragment = document.createDocumentFragment();
+    payload.days.forEach((day) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cal-day'
+            + (day.in_month ? '' : ' outside')
+            + (day.is_today ? ' is-today' : '')
+            + (day.available ? '' : ' unavailable')
+            + (dateInput?.value === day.date && day.available ? ' selected' : '');
+        btn.dataset.day = day.date;
+        btn.dataset.reason = day.reason || '';
+        btn.setAttribute('aria-label', `${day.weekday}, ${day.month} ${day.day}${day.available ? '' : ' (Unavailable)'}`);
+
+        const strong = document.createElement('strong');
+        strong.textContent = day.day;
+        btn.appendChild(strong);
+
+        if (day.is_today || !day.in_month || day.status === 'full') {
+            const small = document.createElement('small');
+            small.textContent = day.is_today ? 'Today' : (!day.in_month ? day.month : 'Full');
+            btn.appendChild(small);
+        }
+
+        fragment.appendChild(btn);
+    });
+
+    calendarGrid.replaceChildren(fragment);
+}
+
+async function loadCalendarMonth(monthStr) {
+    if (!monthStr) return;
+    calPrevBtn.disabled = true;
+    calNextBtn.disabled = true;
+    try {
+        const url = '{{ route('appointments.calendar', [], false) }}?month=' + encodeURIComponent(monthStr);
+        const response = await fetch(url, { headers: { Accept: 'application/json' } });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.message || 'Unable to load calendar.');
+        renderCalendarMonth(payload);
+    } catch (errorValue) {
+        const error = document.querySelector('[data-slot-error]');
+        if (error) {
+            error.textContent = errorValue.message;
+            error.hidden = false;
+        }
+    } finally {
+        calNextBtn.disabled = false;
+    }
+}
+
+calPrevBtn?.addEventListener('click', () => loadCalendarMonth(calendarShell?.dataset.prevMonth));
+calNextBtn?.addEventListener('click', () => loadCalendarMonth(calendarShell?.dataset.nextMonth));
+
+calendarGrid?.addEventListener('click', (event) => {
+    const card = event.target.closest('.cal-day');
+    if (!card) return;
+
     const select = document.querySelector('[data-slot-select]');
     const error = document.querySelector('[data-slot-error]');
-    document.querySelectorAll('.day-card').forEach((item) => item.classList.remove('selected', 'focused'));
+    calendarGrid.querySelectorAll('.cal-day').forEach((item) => item.classList.remove('selected', 'focused'));
 
     if (card.dataset.reason) {
         // Blocked date: explain why instead of selecting it.
@@ -268,7 +378,7 @@ document.querySelectorAll('.day-card').forEach((card) => card.addEventListener('
     card.classList.add('selected');
     dateInput.value = card.dataset.day;
     loadSlots();
-}));
+});
 doctorSelect?.addEventListener('change', loadSlots);
 
 bookingForm?.addEventListener('submit', (event) => {

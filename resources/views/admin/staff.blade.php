@@ -141,23 +141,23 @@
             @csrf
             <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px;">
                 <span class="required">Full Name & Professional Title</span>
-                <input type="text" name="name" placeholder="e.g. Dr. Jane Smith, OD" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+                <input type="text" name="name" placeholder="e.g. Dr. Jane Smith, OD" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
             </label>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px;">
                     <span class="required">Email Address</span>
-                    <input type="email" name="email" placeholder="staff@moa.clinic" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+                    <input type="email" name="email" placeholder="staff@moa.clinic" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
                 </label>
                 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px;">
                     Phone Number
-                    <input type="text" name="phone" placeholder="e.g. 555-0199" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+                    <input type="text" name="phone" placeholder="e.g. 555-0199" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
                 </label>
             </div>
 
             <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px;">
                 <span class="required">Assigned Role & Privileges</span>
-                <select name="role" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+                <select name="role" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
                     <option value="admin">Administrator (Full System & User Control)</option>
                     <option value="optometrist">Optometrist (Clinical EHR, Examinations, Rx)</option>
                     <option value="doctor">Doctor (Consultations & Clinical Care)</option>
@@ -167,7 +167,7 @@
 
             <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px;">
                 <span class="required">Initial Password</span>
-                <input type="password" name="password" placeholder="At least 8 characters" required minlength="8" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+                <input type="password" name="password" placeholder="At least 8 characters" required minlength="8" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
             </label>
 
             <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px;">
@@ -197,24 +197,24 @@
 
             <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px;">
                 <span class="required">Full Name & Title</span>
-                <input type="text" name="name" id="edit-name" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+                <input type="text" name="name" id="edit-name" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
             </label>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px;">
                     <span class="required">Email Address</span>
-                    <input type="email" name="email" id="edit-email" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+                    <input type="email" name="email" id="edit-email" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
                     <small id="original-admin-email-note" style="color: var(--moa-bronze); font-size: 11px; display: none;">* Original Admin email cannot be modified.</small>
                 </label>
                 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px;">
                     Phone Number
-                    <input type="text" name="phone" id="edit-phone" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+                    <input type="text" name="phone" id="edit-phone" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
                 </label>
             </div>
 
             <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px;">
                 <span class="required">Assigned Role</span>
-                <select name="role" id="edit-role" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+                <select name="role" id="edit-role" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
                     <option value="admin">Administrator (Full System & User Control)</option>
                     <option value="optometrist">Optometrist (Clinical EHR, Examinations, Rx)</option>
                     <option value="doctor">Doctor (Consultations & Clinical Care)</option>
@@ -226,7 +226,7 @@
             <div style="border-top: 1px dashed #D5CBC0; padding-top: 12px; margin-top: 4px;">
                 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px;">
                     Reset Password (Optional)
-                    <input type="password" name="password" placeholder="Leave blank to keep current password" minlength="8" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+                    <input type="password" name="password" placeholder="Leave blank to keep current password" minlength="8" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
                 </label>
             </div>
 

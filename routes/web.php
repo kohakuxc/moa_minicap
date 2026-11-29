@@ -19,6 +19,9 @@ Route::get('/', function () {
     return view('welcome');
 });
 
+Route::get('/appointment-calendar', [AppointmentController::class, 'calendar'])
+    ->name('appointments.calendar');
+
 Route::get('/login', fn () => redirect('/'))->name('login');
 Route::get('/register', [AuthController::class, 'showRegister'])->middleware('guest')->name('register');
 

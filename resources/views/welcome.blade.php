@@ -16,7 +16,7 @@
 </head>
 
 <body>
-    <div class="app-shell">
+    <div class="app-shell" id="home">
         @if(auth()->check() && ! auth()->user()->isStaff())
             @include('partials.patient-topbar')
         @else
@@ -56,18 +56,17 @@
         @endif
 
         <main>
-            <section class="hero" id="home">
+            <section class="hero">
                 <div class="hero-copy">
                     <div class="eyebrow"><span class="eyebrow-line"></span> M.O.A Optical Clinic · Est. 2014</div>
                     <h1>Your Vision and<br><em>Eye Care Specialist</em></h1>
-                    <p class="hero-text">et al et al et al et al et al et al et al et al et al et al et al et al</p>
+                    <div class="hero-text"><span class="eyebrow-line"></span>See better, be more confident.</div>
                     <div class="hero-actions">
-                        <button class="button button-dark" data-open-booking>Find your frames <span>↗</span></button>
                         <a class="play-link" href="#about"><span class="play-icon">▶</span> Why M.O.A?</a>
                     </div>
                     <div class="hero-proof">
                         <div class="avatar-stack"><span>AM</span><span>JS</span><span>RK</span><b>+</b></div>
-                        <div><strong>4.9 / 5</strong><small>Loved by 6767+ patients</small></div>
+                        <div><strong>4.9 / 5</strong><small>Loved by 999+ patients</small></div>
                     </div>
                 </div>
                 <div class="hero-visual">
@@ -77,7 +76,7 @@
                             alt="Woman wearing stylish translucent glasses">
                     </div>
                     <div class="floating-card card-top"><span class="mini-icon">✦</span>
-                        <div><b>Thoughtfully<br>selected</b><small>Frames starts at ₱1</small></div>
+                        <div><b>Thoughtfully<br>selected</b><small>Frames starts at ₱1,500</small></div>
                     </div>
                     <div class="floating-card card-bottom"><span class="trend-line">↗</span>
                         <div><b>98%</b><small>Patient satisfaction</small></div>
@@ -86,71 +85,39 @@
                 </div>
             </section>
 
-            <section class="trusted-row">
-                <span>AS SEEN IN</span><b>VOGUE</b><b>GUCCI</b><b>bbq</b><b>hypebeast</b><b>OBENZA</b>
+            @php
+                $socialLinks = [
+                    [
+                        'label' => 'Facebook',
+                        'icon' => 'bx bxl-facebook-circle',
+                        'url' => 'https://www.facebook.com/MOAopticalclinic',
+                    ],
+                    [
+                        'label' => 'Instagram',
+                        'icon' => 'bx bxl-instagram',
+                        'url' => 'https://www.instagram.com/m.o.a.opticalclinic?utm_source=ig_web_button_share_sheet&gwpx=ZDNlZDc0MzIxNw==',
+                    ],
+                    [
+                        'label' => 'TikTok',
+                        'icon' => 'bx bxl-tiktok',
+                        'url' => 'https://www.tiktok.com/@m.o.a.opticalclinic?_r=1&_t=ZS-9BoHxlUUDMz',
+                    ],
+                ];
+            @endphp
+            <section class="trusted-row social-plug-row" aria-label="Follow us on social media">
+                <span>FOLLOW US</span>
+                @foreach($socialLinks as $social)
+                    <a class="social-plug-link"
+                       href="{{ $social['url'] }}"
+                       @if($social['url'] !== '#') target="_blank" rel="noopener noreferrer" @endif>
+                        <i class="{{ $social['icon'] }}" aria-hidden="true"></i>
+                        <strong>{{ $social['label'] }}</strong>
+                    </a>
+                @endforeach
             </section>
 
             <section class="section catalog-section" id="catalog">
-                <div class="section-heading">
-                    <div>
-                        <h2>Find your <em>style</em></h2>
-                    </div>
-                    <a href="#catalog" class="underlined-link">View all frames <span>↗</span></a>
-                </div>
-                <div class="filter-row" role="tablist" aria-label="Filter frames">
-                    <button class="filter active" data-filter="all">All frames <span>24</span></button>
-                    <button class="filter" data-filter="optical">Optical <span>12</span></button>
-                    <button class="filter" data-filter="sun">Sunglasses <span>8</span></button>
-                    <button class="filter" data-filter="new">New arrivals <span>4</span></button>
-                </div>
-                <div class="product-grid">
-                    <article class="product-card" data-category="optical new">
-                        <div class="product-image peach"><span class="product-badge">New</span><button
-                                aria-label="Save frame" class="heart">♡</button><img
-                                src="https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=700&q=80"
-                                alt="Clear acetate eyewear"></div>
-                        <div class="product-info">
-                            <div>
-                                <h3>Haze 01</h3>
-                                <p>Honey crystal · Optical</p>
-                            </div><strong>PHP1800</strong>
-                        </div>
-                    </article>
-                    <article class="product-card" data-category="sun">
-                        <div class="product-image sand"><button aria-label="Save frame" class="heart">♡</button><img
-                                src="https://images.unsplash.com/photo-1510172951991-856a654063f9?auto=format&fit=crop&w=700&q=80"
-                                alt="Black round sunglasses"></div>
-                        <div class="product-info">
-                            <div>
-                                <h3>Sol 02</h3>
-                                <p>Ink black · Sunglasses</p>
-                            </div><strong>PHP2100</strong>
-                        </div>
-                    </article>
-                    <article class="product-card" data-category="optical">
-                        <div class="product-image lavender"><button aria-label="Save frame" class="heart">♡</button><img
-                                src="https://images.unsplash.com/photo-1577803645773-f96470509666?auto=format&fit=crop&w=700&q=80"
-                                alt="Tortoiseshell glasses"></div>
-                        <div class="product-info">
-                            <div>
-                                <h3>Form 03</h3>
-                                <p>Dark tortoise · Optical</p>
-                            </div><strong>PHP1950</strong>
-                        </div>
-                    </article>
-                    <article class="product-card" data-category="sun new">
-                        <div class="product-image blue"><span class="product-badge">New</span><button
-                                aria-label="Save frame" class="heart">♡</button><img
-                                src="https://images.unsplash.com/photo-1508296695146-257a814070b4?auto=format&fit=crop&w=700&q=80"
-                                alt="Modern sunglasses"></div>
-                        <div class="product-info">
-                            <div>
-                                <h3>Arc 04</h3>
-                                <p>Tea green · Sunglasses</p>
-                            </div><strong>PHP2250</strong>
-                        </div>
-                    </article>
-                </div>
+                
             </section>
 
             <section class="experience-section" id="services">
@@ -195,14 +162,45 @@
                     <b>Care</b></span><span class="step">03 <b>Account</b></span></div>
             <form id="booking-form">
                 <div class="booking-step active-step" data-step="1"><label>Choose your date and time</label>
-                    @php($bookingDays = \App\Support\BookingRules::days())
-                    <p class="date-rules-note" style="font-size:12px;margin:0 0 10px;opacity:.75;">Appointments open {{ \App\Support\BookingRules::LEAD_DAYS }} days ahead for a {{ \App\Support\BookingRules::WINDOW_DAYS }}-day window, max {{ \App\Support\BookingRules::DAILY_LIMIT }} per day. Tap a date to see its availability.</p>
-                    <div class="date-options">@foreach($bookingDays as $day)<button type="button" class="date {{ $day['available'] ? '' : 'unavailable' }}" data-date="{{ $day['date'] }}" data-reason="{{ $day['reason'] }}"><b>{{ $day['weekday'] }}</b><strong>{{ $day['day'] }}</strong><small>{{ $day['month'] }}</small></button>@endforeach</div>
+                    @php($calendar = \App\Support\BookingRules::monthCalendar())
+                    <p class="date-rules-note" style="font-size:12px;margin:0 0 10px;opacity:.75;">Appointments must be booked at least {{ \App\Support\BookingRules::LEAD_DAYS }} days ahead, max {{ \App\Support\BookingRules::DAILY_LIMIT }} per day. Consultations are offered at 10:00 AM, 1:00 PM, and 3:00 PM.</p>
+                    <div class="cal-shell" data-modal-calendar data-prev-month="{{ $calendar['prevMonth'] }}" data-next-month="{{ $calendar['nextMonth'] }}">
+                        <div class="cal-header">
+                            <button type="button" class="cal-nav" data-modal-cal-prev {{ $calendar['canPrev'] ? '' : 'disabled' }} aria-label="Previous month">
+                                <i class="bx bx-chevron-left"></i>
+                            </button>
+                            <h3 class="cal-title" data-modal-cal-title>{{ $calendar['monthLabel'] }}</h3>
+                            <button type="button" class="cal-nav" data-modal-cal-next aria-label="Next month">
+                                <i class="bx bx-chevron-right"></i>
+                            </button>
+                        </div>
+                        <div class="cal-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+                        <div class="cal-grid" data-modal-cal-grid role="group" aria-label="Choose an appointment date">
+                            @foreach($calendar['days'] as $day)
+                                <button type="button"
+                                    class="cal-day {{ $day['in_month'] ? '' : 'outside' }} {{ $day['is_today'] ? 'is-today' : '' }} {{ $day['available'] ? '' : 'unavailable' }}"
+                                    data-day="{{ $day['date'] }}"
+                                    data-reason="{{ $day['reason'] ?? '' }}"
+                                    aria-label="{{ \Carbon\Carbon::parse($day['date'])->format('l, F j, Y') }}{{ $day['available'] ? '' : ' (Unavailable)' }}">
+                                    <strong>{{ $day['day'] }}</strong>
+                                    @if($day['is_today'])
+                                        <small>Today</small>
+                                    @elseif(!$day['in_month'])
+                                        <small>{{ $day['month'] }}</small>
+                                    @elseif($day['status'] === 'full')
+                                        <small>Full</small>
+                                    @endif
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+                    <div class="cal-legend">
+                        <span class="cal-legend-item"><i class="cal-swatch avail"></i> Open</span>
+                        <span class="cal-legend-item"><i class="cal-swatch sel"></i> Selected</span>
+                        <span class="cal-legend-item"><i class="cal-swatch unavail"></i> Unavailable / Full</span>
+                    </div>
                     <p class="date-reason" data-date-reason role="alert" hidden></p>
-                    <div class="times"><button type="button" class="time selected" data-time="09:00">9:00
-                            AM</button><button type="button" class="time" data-time="10:30">10:30 AM</button><button
-                            type="button" class="time" data-time="13:00">1:00 PM</button><button type="button"
-                            class="time" data-time="15:30">3:30 PM</button></div>
+                    <div class="times"><button type="button" class="time selected" data-time="10:00">10:00 AM</button><button type="button" class="time" data-time="13:00">1:00 PM</button><button type="button" class="time" data-time="15:00">3:00 PM</button></div>
                 </div>
                 <div class="booking-step" data-step="2"><label>What can we help with?</label>
                     <div class="choice-grid"><button type="button" class="choice selected"
@@ -246,8 +244,8 @@
             <button class="modal-close" data-close-modal aria-label="Close authentication dialog">×</button>
             <div class="auth-view" data-auth-view="login">
                 <div class="modal-kicker">WELCOME BACK</div>
-                <h2>Your vision<br>is our mission eme.</h2>
-                <p class="modal-intro">blah blah blah ang qt ni aya.</p>
+                <h2>Your vision<br>is also our mission.</h2>
+                <p class="modal-intro">Ready for your next appointment?</p>
                 <form data-auth-form="login">
                     <input type="email" name="email" required placeholder="Email address">
                     <input type="password" name="password" required placeholder="Password">

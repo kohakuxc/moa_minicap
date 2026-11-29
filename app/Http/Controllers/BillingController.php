@@ -50,7 +50,7 @@ class BillingController extends Controller
             ->where('payment_status', Invoice::STATUS_PAID)
             ->update(['reconciled_at' => now()]);
 
-        AuditLog::record($request->user(), 'billing.daily_reconciliation:' . $count, new Invoice());
+        AuditLog::record($request->user(), 'billing.daily_reconciliation:' . $count, $request->user());
 
         return back()->with('success', "End-of-day reconciliation complete. {$count} paid transactions balanced and closed.");
     }

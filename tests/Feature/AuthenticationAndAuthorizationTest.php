@@ -277,7 +277,7 @@ class AuthenticationAndAuthorizationTest extends TestCase
             'starts_at' => now()->addDay(),
         ]);
 
-        $this->actingAs($owner)->delete("/appointments/{$appointment->id}")->assertNotFound();
+        $this->actingAs($owner)->delete("/appointments/{$appointment->id}")->assertForbidden();
     }
 
     public function test_verified_patient_can_request_an_appointment(): void
@@ -286,7 +286,7 @@ class AuthenticationAndAuthorizationTest extends TestCase
 
         $this->actingAs($user)->postJson('/appointments', [
             'service' => 'Comprehensive eye exam',
-            'starts_at' => now()->addWeek()->toDateTimeString(),
+            'starts_at' => now()->addWeek()->setTime(10, 0)->toDateTimeString(),
         ])->assertCreated();
 
         $this->assertDatabaseHas('appointments', [
@@ -303,7 +303,7 @@ class AuthenticationAndAuthorizationTest extends TestCase
             'email_verified_at' => now(),
         ]);
         $patient = User::factory()->create(['email_verified_at' => now()]);
-        $startsAt = now()->addWeek()->nextWeekday()->setTime(9, 0);
+        $startsAt = now()->addWeek()->nextWeekday()->setTime(10, 0);
 
         $this->actingAs($doctor)->post('/admin/availability', [
             'starts_at' => $startsAt->toDateTimeString(),

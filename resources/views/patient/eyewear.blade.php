@@ -23,15 +23,15 @@
 @endif
 
 <!-- Filters Bar -->
-<form method="GET" action="{{ route('patient.eyewear') }}" style="background: #FAF7F2; border: 1px solid #EBE4DC; border-radius: 10px; padding: 16px 20px; margin-bottom: 28px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
+<form method="GET" action="{{ route('patient.eyewear') }}" style="background: #FAF7F2; border: 1px solid #EBE4DC; border-radius: 12px; padding: 16px 20px; margin-bottom: 28px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
     <label style="flex: 1.5; min-width: 180px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
         Search Brand / Model
-        <input type="text" name="q" value="{{ request('q') }}" placeholder="e.g. Titanium, Komorebi, Amber..." style="padding: 8px 12px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+        <input type="text" name="q" value="{{ request('q') }}" placeholder="e.g. Titanium, Komorebi, Amber..." style="padding: 8px 12px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
     </label>
 
     <label style="flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
         Face Shape
-        <select name="shape" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+        <select name="shape" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
             <option value="">All Shapes</option>
             <option value="round" @selected(request('shape') === 'round')>Round</option>
             <option value="rectangular" @selected(request('shape') === 'rectangular')>Rectangular</option>
@@ -43,7 +43,7 @@
 
     <label style="flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
         Category
-        <select name="category" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+        <select name="category" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
             <option value="">All Styles</option>
             <option value="spectacle" @selected(request('category') === 'spectacle')>Prescription Glasses</option>
             <option value="sunglasses" @selected(request('category') === 'sunglasses')>Sunglasses</option>
@@ -53,7 +53,7 @@
 
     <label style="flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
         Material
-        <select name="material" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+        <select name="material" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
             <option value="">All Materials</option>
             <option value="titanium" @selected(request('material') === 'titanium')>Pure Titanium</option>
             <option value="acetate" @selected(request('material') === 'acetate')>Handcrafted Acetate</option>

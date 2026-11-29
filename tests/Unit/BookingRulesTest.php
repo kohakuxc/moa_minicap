@@ -26,9 +26,10 @@ class BookingRulesTest extends TestCase
         $this->assertSame('2026-12-01', BookingRules::earliest()->toDateString());
     }
 
-    public function test_booking_window_spans_seven_days(): void
+    public function test_dates_beyond_seven_days_remain_open_into_future_months(): void
     {
-        $this->assertSame('2026-12-07', BookingRules::latest()->toDateString());
+        $this->assertNull(BookingRules::unavailableReason('2026-12-20'));
+        $this->assertNull(BookingRules::unavailableReason('2027-01-15'));
     }
 
     public function test_dates_inside_lead_time_explain_the_rule(): void
@@ -44,9 +45,48 @@ class BookingRulesTest extends TestCase
         $this->assertStringContainsString('in advance', BookingRules::unavailableReason('2026-11-24'));
     }
 
-    public function test_dates_beyond_window_explain_the_rule(): void
+    public function test_month_calendar_navigates_into_future_months(): void
     {
-        $this->assertStringContainsString('only open for 7 days', BookingRules::unavailableReason('2026-12-20'));
+        $dec = BookingRules::monthCalendar();
+        $this->assertSame('2026-12', $dec['month']);
+        $this->assertTrue($dec['canPrev']);
+        $this->assertSame('2027-01', $dec['nextMonth']);
+
+        $jan = BookingRules::monthCalendar('2027-01');
+        $this->assertSame('2027-01', $jan['month']);
+        $inMonthDays = array_filter($jan['days'], fn (array $d) => $d['in_month']);
+        $this->assertCount(31, $inMonthDays);
+        foreach ($inMonthDays as $day) {
+            $this->assertTrue($day['available']);
+        }
+    }
+
+    public function test_month_calendar_does_not_overflow_short_months_on_day_29_to_31(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-29 21:00:00', BookingRules::TIMEZONE));
+
+        $feb = BookingRules::monthCalendar('2027-02');
+        $this->assertSame('2027-02', $feb['month']);
+        $this->assertSame('February 2027', $feb['monthLabel']);
+        $this->assertSame('2027-01', $feb['prevMonth']);
+        $this->assertSame('2027-03', $feb['nextMonth']);
+
+        Carbon::setTestNow(Carbon::parse('2026-12-31 12:00:00', BookingRules::TIMEZONE));
+
+        $apr = BookingRules::monthCalendar('2027-04');
+        $this->assertSame('2027-04', $apr['month']);
+        $this->assertSame('April 2027', $apr['monthLabel']);
+    }
+
+    public function test_allowed_slot_times_are_strictly_10am_1pm_3pm(): void
+    {
+        $this->assertSame(['10:00:00', '13:00:00', '15:00:00'], BookingRules::ALLOWED_SLOT_TIMES);
+        $this->assertTrue(BookingRules::isAllowedSlotTime('2026-12-01 10:00:00'));
+        $this->assertTrue(BookingRules::isAllowedSlotTime('2026-12-01 13:00:00'));
+        $this->assertTrue(BookingRules::isAllowedSlotTime('2026-12-01 15:00:00'));
+        $this->assertFalse(BookingRules::isAllowedSlotTime('2026-12-01 09:00:00'));
+        $this->assertFalse(BookingRules::isAllowedSlotTime('2026-12-01 11:00:00'));
+        $this->assertFalse(BookingRules::isAllowedSlotTime('2026-12-01 14:00:00'));
     }
 
     public function test_past_dates_are_reported_as_passed(): void

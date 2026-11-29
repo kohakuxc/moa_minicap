@@ -145,9 +145,9 @@ model DigitalIntake {
   symptoms            String?
   ocular_history      String?
   current_medications String?
-  allergies           String?
-  preferred_eyewear   String?
-  submitted_at        DateTime?
+  allergies             String?
+  glasses_wear_duration String?
+  submitted_at          DateTime?
   created_at          DateTime?
   updated_at          DateTime?
 

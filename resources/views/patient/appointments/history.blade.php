@@ -31,7 +31,7 @@
                 <!-- Itemized Invoice Receipt Breakdown -->
                 @if($appointment->invoices && $appointment->invoices->isNotEmpty())
                     @foreach($appointment->invoices as $inv)
-                    <div style="background: #FAF7F2; border: 1px solid #EBE4DC; border-radius: 6px; padding: 10px 14px; margin-top: 10px; font-size: 12px;">
+                    <div style="background: #FAF7F2; border: 1px solid #EBE4DC; border-radius: 8px; padding: 10px 14px; margin-top: 10px; font-size: 12px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
                             <strong>Official Receipt: {{ $inv->invoice_number }}</strong>
                             <span class="record-status" style="font-size: 10px; padding: 2px 6px;">{{ ucfirst($inv->payment_status) }}</span>

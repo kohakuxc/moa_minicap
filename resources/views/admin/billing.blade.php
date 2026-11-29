@@ -5,7 +5,7 @@
 @section('content')
 <div class="admin-page-head">
     <div>
-        <h1>Clinic billing & <em>invoices.</em></h1>
+        <h1>Clinic billing & <em>payments.</em></h1>
         <p>End-of-day register reconciliation, itemized invoices, and refund authorizations.</p>
     </div>
     <div style="display: flex; gap: 10px; align-items: center;">
@@ -44,7 +44,7 @@
         <div class="kpi-sub">Balanced in register closure</div>
     </div>
     <div class="kpi-card-custom kpi-inventory">
-        <div class="kpi-header"><span>Unreconciled Invoices</span><i class="bx bx-scale"></i></div>
+        <div class="kpi-header"><span>Pending Payment</span><i class="bx bx-scale"></i></div>
         <div class="kpi-value">{{ $todayStats['unreconciled_count'] }}</div>
         <div class="kpi-sub">Awaiting end-of-day register closure</div>
     </div>
@@ -88,7 +88,7 @@
                     Issued {{ $inv->created_at->format('M d, Y · g:i A') }} by {{ $inv->creator ? $inv->creator->name : 'Clinic Staff' }} · Method: {{ ucfirst($inv->payment_method) }}
                 </div>
 
-                <div style="background: #FAF8F5; border-radius: 6px; padding: 8px 12px; font-size: 12px; display: inline-block;">
+                <div style="background: #FAF8F5; border-radius: 8px; padding: 8px 12px; font-size: 12px; display: inline-block;">
                     @foreach($inv->items as $item)
                         <div>• {{ $item->description }} (Qty: {{ $item->quantity }}) — ₱{{ number_format($item->line_total, 2) }}</div>
                     @endforeach
@@ -115,7 +115,7 @@
                         </summary>
                         <form method="POST" action="{{ route('admin.billing.refund', $inv) }}" style="margin-top: 6px; text-align: left;" onsubmit="return confirm('Authorize refund for this invoice? Physical inventory frames will be automatically restocked.');">
                             @csrf
-                            <input type="text" name="refund_reason" placeholder="Refund justification..." required style="width: 100%; padding: 4px; font-size: 11px; border: 1px solid #DDD; border-radius: 4px; box-sizing: border-box; margin-bottom: 4px;">
+                            <input type="text" name="refund_reason" placeholder="Refund justification..." required style="width: 100%; padding: 4px; font-size: 11px; border: 1px solid #DDD; border-radius: 8px; box-sizing: border-box; margin-bottom: 4px;">
                             <button type="submit" class="button" style="background: #C53030; color: #fff; font-size: 10px; padding: 4px 8px; width: 100%;">
                                 Confirm Refund
                             </button>

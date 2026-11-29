@@ -7,8 +7,7 @@
         <div>
             <h1>Scheduled <em>appointments.</em></h1>
             <p>Keep track of what is next and make changes when you need to.</p>
-        </div><a class="button button-teal" href="{{ route('patient.appointments.create', [], false) }}">Book another
-            </a>
+        </div>
     </div>
     @if(session('success'))
         <p class="portal-feedback" role="status">{{ session('success') }}</p>

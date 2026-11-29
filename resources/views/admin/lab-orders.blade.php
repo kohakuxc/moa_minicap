@@ -1,11 +1,11 @@
 @extends('admin.layout')
 
-@section('title', 'Optical Lab Pipeline')
+@section('title', 'Lens Status')
 
 @section('content')
 <div class="admin-page-head">
     <div>
-        <h1>Optical lab <em>fabrication pipeline.</em></h1>
+        <h1>Lens <em>Status.</em></h1>
         <p>Monitor prescription lens surfacing, beveling, coating, quality checks, and dispensing handoffs.</p>
     </div>
 </div>
@@ -71,7 +71,7 @@
                 </div>
 
                 @if($order->prescription)
-                <div style="background: #F8F5F0; border-radius: 6px; padding: 6px 10px; font-size: 11px; font-family: monospace; color: #555; display: inline-block; margin-top: 4px;">
+                <div style="background: #F8F5F0; border-radius: 8px; padding: 6px 10px; font-size: 11px; font-family: monospace; color: #555; display: inline-block; margin-top: 4px;">
                     Rx: SPH {{ $order->prescription->sphere ?? '0.00' }} · CYL {{ $order->prescription->cylinder ?? '0.00' }} · AXIS {{ $order->prescription->axis ?? '0' }} · PD {{ $order->prescription->pd ?? '—' }}
                 </div>
                 @endif
@@ -98,7 +98,7 @@
                 <form method="POST" action="{{ route('admin.lab-orders.status', $order) }}" style="display: flex; gap: 6px; justify-content: flex-end; align-items: center; margin: 0;">
                     @csrf
                     @method('PATCH')
-                    <select name="status" style="padding: 6px 8px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 12px;">
+                    <select name="status" style="padding: 6px 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12px;">
                         <option value="ordered" @selected($order->status === 'ordered')>1. Ordered</option>
                         <option value="in_edging_coating" @selected($order->status === 'in_edging_coating')>2. In Edging & Coating</option>
                         <option value="quality_check" @selected($order->status === 'quality_check')>3. Quality Check</option>

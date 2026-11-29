@@ -25,7 +25,7 @@
 
 <!-- Queue Patient Quick Picker -->
 @if($queuePatients->isNotEmpty())
-<div style="background: rgba(240, 186, 127, 0.18); border: 1px solid var(--moa-gold); border-radius: 10px; padding: 14px 18px; margin-bottom: 22px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+<div style="background: rgba(240, 186, 127, 0.18); border: 1px solid var(--moa-gold); border-radius: 12px; padding: 14px 18px; margin-bottom: 22px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
     <div>
         <strong style="color: var(--moa-bronze);">Patients In Queue Awaiting Exam:</strong>
         <span style="font-size: 13px; color: #555; margin-left: 6px;">Select to load patient chart into the clinical builder:</span>
@@ -56,7 +56,7 @@
             <div style="display: flex; flex-direction: column; gap: 14px;">
                 <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
                      <span class="required">Select Patient</span>
-                    <select name="patient_id" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 14px;" onchange="window.location.href='{{ route('admin.clinical') }}?patient_id=' + this.value">
+                    <select name="patient_id" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 14px;" onchange="window.location.href='{{ route('admin.clinical') }}?patient_id=' + this.value">
                         <option value="">-- Choose Patient --</option>
                         @foreach($allPatients as $pat)
                             <option value="{{ $pat->id }}" @selected($selectedPatient && $selectedPatient->id == $pat->id)>
@@ -76,6 +76,7 @@
                                 <strong>Pre-Visit Intake:</strong>
                                 <br><small>Symptoms: {{ $selectedAppointment->digitalIntake->symptoms ?: 'None recorded' }}</small>
                                 <br><small>Medical History: {{ $selectedAppointment->digitalIntake->medical_history ?: 'None' }}</small>
+                                <br><small>Glasses Wear Duration: {{ $selectedAppointment->digitalIntake->glassesWearDurationLabel() ?: 'Not specified' }}</small>
                             </div>
                         @endif
                     </div>
@@ -83,18 +84,18 @@
 
                 <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
                     Chief Complaint / History of Present Illness
-                    <textarea name="chief_complaint" rows="3" placeholder="e.g. Progressive blurriness at near distance since 6 months; asthenopia during computer usage." style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px; font-family: inherit;"></textarea>
+                    <textarea name="chief_complaint" rows="3" placeholder="e.g. Progressive blurriness at near distance since 6 months; asthenopia during computer usage." style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px; font-family: inherit;"></textarea>
                 </label>
 
                 <!-- Visual Acuity -->
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 6px;">
                     <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 12px;">
                         Visual Acuity OD (Right Eye)
-                        <input type="text" name="visual_acuity_od" placeholder="e.g. 20/40" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                        <input type="text" name="visual_acuity_od" placeholder="e.g. 20/40" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
                     </label>
                     <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 12px;">
                         Visual Acuity OS (Left Eye)
-                        <input type="text" name="visual_acuity_os" placeholder="e.g. 20/30" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                        <input type="text" name="visual_acuity_os" placeholder="e.g. 20/30" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
                     </label>
                 </div>
 
@@ -104,11 +105,11 @@
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                         <label style="font-size: 12px; display: flex; flex-direction: column; gap: 4px;">
                             IOP OD (mmHg)
-                            <input type="number" step="0.5" name="iop_od" placeholder="e.g. 15.0" style="padding: 6px 8px; border: 1px solid #D5CBC0; border-radius: 4px;">
+                            <input type="number" step="0.5" name="iop_od" placeholder="e.g. 15.0" style="padding: 6px 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
                         </label>
                         <label style="font-size: 12px; display: flex; flex-direction: column; gap: 4px;">
                             IOP OS (mmHg)
-                            <input type="number" step="0.5" name="iop_os" placeholder="e.g. 15.5" style="padding: 6px 8px; border: 1px solid #D5CBC0; border-radius: 4px;">
+                            <input type="number" step="0.5" name="iop_os" placeholder="e.g. 15.5" style="padding: 6px 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
                         </label>
                     </div>
                 </div>
@@ -117,11 +118,11 @@
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                     <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 12px;">
                         Anterior Segment / Slit Lamp
-                        <textarea name="slit_lamp_notes" rows="2" placeholder="Cornea clear, anterior chamber deep & quiet, lens clear OU" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 12px; font-family: inherit;"></textarea>
+                        <textarea name="slit_lamp_notes" rows="2" placeholder="Cornea clear, anterior chamber deep & quiet, lens clear OU" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12px; font-family: inherit;"></textarea>
                     </label>
                     <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 12px;">
                         Fundus / Posterior Segment
-                        <textarea name="fundus_notes" rows="2" placeholder="Optic disc pink, distinct margins, C/D 0.3 OU, macula intact" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 12px; font-family: inherit;"></textarea>
+                        <textarea name="fundus_notes" rows="2" placeholder="Optic disc pink, distinct margins, C/D 0.3 OU, macula intact" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12px; font-family: inherit;"></textarea>
                     </label>
                 </div>
             </div>
@@ -149,16 +150,16 @@
                     <tr>
                         <td><strong style="color: var(--moa-bronze);">OD (Right)</strong></td>
                         <td><input type="number" step="0.25" name="sph_od" placeholder="-1.50"></td>
-                        <td><input type="number" step="0.25" name="cyl_od" placeholder="-0.75"></td>
+                        <td><input type="number" step="0.25" min="-30" max="0" name="cyl_od" placeholder="-0.75"></td>
                         <td><input type="number" name="axis_od" min="0" max="180" placeholder="90"></td>
-                        <td><input type="number" step="0.25" name="add_od" placeholder="+1.25"></td>
+                        <td><input type="number" step="0.25" min="0" max="10" name="add_od" placeholder="+1.25"></td>
                     </tr>
                     <tr>
                         <td><strong style="color: var(--moa-bronze);">OS (Left)</strong></td>
                         <td><input type="number" step="0.25" name="sph_os" placeholder="-1.75"></td>
-                        <td><input type="number" step="0.25" name="cyl_os" placeholder="-0.50"></td>
+                        <td><input type="number" step="0.25" min="-30" max="0" name="cyl_os" placeholder="-0.50"></td>
                         <td><input type="number" name="axis_os" min="0" max="180" placeholder="85"></td>
-                        <td><input type="number" step="0.25" name="add_os" placeholder="+1.25"></td>
+                        <td><input type="number" step="0.25" min="0" max="10" name="add_os" placeholder="+1.25"></td>
                     </tr>
                 </tbody>
             </table>
@@ -166,11 +167,11 @@
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px;">
                 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 12px;">
                     Pupillary Distance (PD mm)
-                    <input type="number" step="0.5" name="pd" placeholder="e.g. 63.5" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                    <input type="number" step="0.5" min="20" max="100" name="pd" placeholder="e.g. 63.5" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
                 </label>
                 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 12px;">
                     Rx Prescription Modality
-                    <select name="rx_type" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                    <select name="rx_type" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
                         <option value="spectacle">Spectacle / Eyeglass Lenses</option>
                         <option value="contact_lens">Contact Lens Fitting</option>
                     </select>
@@ -181,11 +182,11 @@
             <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 16px;">
                 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 12px;">
                     Clinical Assessment & Diagnosis
-                    <input type="text" name="diagnosis" placeholder="e.g. Compound Myopic Astigmatism OU, Presbyopia" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                    <input type="text" name="diagnosis" placeholder="e.g. Compound Myopic Astigmatism OU, Presbyopia" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
                 </label>
                 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 12px;">
                     Clinical Management & Dispensing Instructions
-                    <textarea name="management_plan" rows="2" placeholder="Prescribe progressive lenses with anti-reflective coating. Annual recall recommended in 12 months." style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 12px; font-family: inherit;"></textarea>
+                    <textarea name="management_plan" rows="2" placeholder="Prescribe progressive lenses with anti-reflective coating. Annual recall recommended in 12 months." style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12px; font-family: inherit;"></textarea>
                 </label>
             </div>
 

@@ -81,11 +81,11 @@
                 </a>
                 <a class="patient-nav-link {{ request()->routeIs('admin.lab-orders') ? 'active' : '' }}"
                     href="{{ route('admin.lab-orders') }}">
-                    <span class="nav-icon"><i class="bx bx-cog"></i></span>Lab Order Pipeline
+                    <span class="nav-icon"><i class="bx bx-notification"></i></span>Lens Status
                 </a>
                 <a class="patient-nav-link {{ request()->routeIs('admin.billing') ? 'active' : '' }}"
                     href="{{ route('admin.billing') }}">
-                    <span class="nav-icon"><i class="bx bx-credit-card"></i></span>Billing & Invoices
+                    <span class="nav-icon"><i class="bx bx-credit-card"></i></span>Billing & Payments
                 </a>
 
                 @if($adminUser->isAdmin())

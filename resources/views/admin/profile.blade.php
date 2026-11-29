@@ -44,23 +44,23 @@
 
             <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
                 <span class="required">Full Name</span>
-                <input type="text" name="name" value="{{ old('name', $adminUser->name) }}" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+                <input type="text" name="name" value="{{ old('name', $adminUser->name) }}" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
             </label>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
                 <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
                     <span class="required">Email Address</span>
                     @if($adminUser->isOriginalAdmin())
-                        <input type="email" value="{{ $adminUser->email }}" readonly style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px; background-color: #f5f0ea; color: #555;">
+                        <input type="email" value="{{ $adminUser->email }}" readonly style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px; background-color: #f5f0ea; color: #555;">
                         <small style="color: var(--moa-bronze); font-size: 11px;">* Original administrator primary email cannot be modified.</small>
                     @else
-                        <input type="email" name="email" value="{{ old('email', $adminUser->email) }}" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+                        <input type="email" name="email" value="{{ old('email', $adminUser->email) }}" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
                     @endif
                 </label>
 
                 <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
                     Phone Number
-                    <input type="text" name="phone" value="{{ old('phone', $adminUser->phone) }}" placeholder="e.g. 555-0199" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+                    <input type="text" name="phone" value="{{ old('phone', $adminUser->phone) }}" placeholder="e.g. 555-0199" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
                 </label>
             </div>
 
@@ -85,18 +85,18 @@
                 <div style="display: flex; flex-direction: column; gap: 12px;">
                     <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                         Current Password
-                        <input type="password" name="current_password" placeholder="Verify your current password" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+                        <input type="password" name="current_password" placeholder="Verify your current password" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
                     </label>
 
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                         <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                             New Password
-                            <input type="password" name="new_password" placeholder="Minimum 8 characters" minlength="8" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+                            <input type="password" name="new_password" placeholder="Minimum 8 characters" minlength="8" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
                         </label>
 
                         <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                             Confirm New Password
-                            <input type="password" name="new_password_confirmation" placeholder="Repeat new password" minlength="8" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;">
+                            <input type="password" name="new_password_confirmation" placeholder="Repeat new password" minlength="8" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
                         </label>
                     </div>
                 </div>
@@ -128,7 +128,7 @@
                 <li>Provision and manage other administrator and doctor accounts.</li>
                 <li>Access the live EHR clinical suite and sign digital refraction certificates.</li>
                 <li>Reconcile daily billing transactions and authorize optical refunds.</li>
-                <li>Oversee optical lab order pipeline, queue boards, and doctor scheduling.</li>
+                <li>Oversee lens status, queue boards, and doctor scheduling.</li>
             </ul>
 
             <div style="background: rgba(100, 188, 180, 0.12); border-radius: 8px; padding: 12px 14px; font-size: 12px; color: #164e63;">

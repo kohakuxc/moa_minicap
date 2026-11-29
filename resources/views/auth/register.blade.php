@@ -11,7 +11,7 @@
     </div>
 
     @error('duplicate_account')
-        <div class="auth-form-note" role="alert" style="margin: 0 0 16px; padding: 12px 14px; border: 1px solid #d59b8d; border-radius: 4px; background: #fff6f4; color: #7a2d23;">
+        <div class="auth-form-note" role="alert" style="margin: 0 0 16px; padding: 12px 14px; border: 1px solid #d59b8d; border-radius: 8px; background: #fff6f4; color: #7a2d23;">
             <strong>Possible existing account:</strong> {{ $message }}
             <div style="margin-top: 8px; display: flex; gap: 14px; flex-wrap: wrap;">
                 <a href="{{ route('password.request') }}" style="color: #7a2d23; font-weight: 600; text-decoration: underline;">Reset your password</a>

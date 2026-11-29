@@ -38,7 +38,7 @@
             <!-- Patient Selector -->
             <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
                  <span class="required">Select Patient</span>
-                <select name="patient_id" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 14px;" onchange="window.location.href='{{ route('admin.dispensing') }}?patient_id=' + this.value">
+                <select name="patient_id" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 14px;" onchange="window.location.href='{{ route('admin.dispensing') }}?patient_id=' + this.value">
                     <option value="">-- Choose Patient --</option>
                     @foreach($patients as $pat)
                         <option value="{{ $pat->id }}" @selected($selectedPatient && $selectedPatient->id == $pat->id)>
@@ -75,7 +75,7 @@
             <!-- Frame Selector -->
             <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
                  <span class="required">Eyewear Frame</span>
-                <select name="frame_id" id="frame_select" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;" onchange="updateCartTotal()">
+                <select name="frame_id" id="frame_select" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;" onchange="updateCartTotal()">
                     <option value="" data-price="0">-- Choose Frame from Stock --</option>
                     @foreach($frames as $fr)
                         <option value="{{ $fr->id }}" data-price="{{ $fr->retail_price }}" @disabled($fr->stock_quantity <= 0)>
@@ -88,7 +88,7 @@
             <!-- Lens Catalog Selector -->
             <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
                  <span class="required">Ophthalmic Lens Package</span>
-                <select name="lens_catalog_id" id="lens_select" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 13px;" onchange="updateCartTotal()">
+                <select name="lens_catalog_id" id="lens_select" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;" onchange="updateCartTotal()">
                     <option value="" data-price="0">-- Choose Lens Package --</option>
                     @foreach($lenses as $ln)
                         <option value="{{ $ln->id }}" data-price="{{ $ln->price }}">
@@ -98,20 +98,20 @@
                 </select>
             </label>
 
-            <!-- Optical Lab Pipeline Option -->
+            <!-- Lens Status Option -->
             <div style="background: rgba(100, 188, 180, 0.08); border: 1px dashed var(--moa-teal); border-radius: 8px; padding: 14px;">
                 <label style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #164e63; font-size: 13px; cursor: pointer;">
                     <input type="checkbox" name="send_to_lab" value="1" checked id="send_to_lab_check">
-                    Route Job to Optical Lab Pipeline (Edging & Surfacing)
+                    Route Job to Lens Status (Edging & Surfacing)
                 </label>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px;">
                     <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                         Optical Lab Facility
-                        <input type="text" name="lab_vendor" value="In-House Optical Edging Lab" style="padding: 7px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                        <input type="text" name="lab_vendor" value="In-House Optical Edging Lab" style="padding: 7px; border: 1px solid #D5CBC0; border-radius: 8px;">
                     </label>
                     <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                         Fabrication Notes
-                        <input type="text" name="lab_notes" placeholder="e.g. Drill-mount rimless, bevel groove" style="padding: 7px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                        <input type="text" name="lab_notes" placeholder="e.g. Drill-mount rimless, bevel groove" style="padding: 7px; border: 1px solid #D5CBC0; border-radius: 8px;">
                     </label>
                 </div>
             </div>
@@ -120,7 +120,7 @@
             <div style="display: flex; justify-content: space-between; align-items: center; border-top: 2px solid #EAE4DC; padding-top: 14px;">
                 <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600;">
                     Payment Method:
-                    <select name="payment_method" style="padding: 6px 10px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                    <select name="payment_method" style="padding: 6px 10px; border: 1px solid #D5CBC0; border-radius: 8px;">
                         <option value="card">Credit / Debit Card</option>
                         <option value="online">Online / GCash</option>
                         <option value="split">Split Payment</option>
@@ -147,22 +147,22 @@
             </div>
             <details style="position: relative;">
                 <summary class="button button-quiet" style="font-size: 12px; cursor: pointer;"><i class="bx bx-plus"></i> New Frame SKU</summary>
-                <div style="position: absolute; right: 0; top: 100%; width: 360px; background: #fff; border: 1px solid #E5DFD7; border-radius: 8px; padding: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); z-index: 20; margin-top: 6px;">
+                <div style="position: absolute; right: 0; top: 100%; width: 360px; background: #fff; border: 1px solid #E5DFD7; border-radius: 12px; padding: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); z-index: 20; margin-top: 6px;">
                     <form method="POST" action="{{ route('admin.dispensing.frames.store') }}" style="display: flex; flex-direction: column; gap: 8px;">
                         @csrf
                         <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">Register Eyewear Frame</div>
-                        <input type="text" name="sku" placeholder="SKU (e.g. MOA-AT-009)" required style="padding: 6px; border: 1px solid #DDD; border-radius: 4px; font-size: 12px;">
+                        <input type="text" name="sku" placeholder="SKU (e.g. MOA-AT-009)" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                            <input type="text" name="brand" placeholder="Brand" required style="padding: 6px; border: 1px solid #DDD; border-radius: 4px; font-size: 12px;">
-                            <input type="text" name="model_name" placeholder="Model Name" required style="padding: 6px; border: 1px solid #DDD; border-radius: 4px; font-size: 12px;">
+                            <input type="text" name="brand" placeholder="Brand" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                            <input type="text" name="model_name" placeholder="Model Name" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                         </div>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                            <select name="category" style="padding: 6px; border: 1px solid #DDD; border-radius: 4px; font-size: 12px;">
+                            <select name="category" style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                                 <option value="spectacle">Spectacle</option>
                                 <option value="sunglasses">Sunglasses</option>
                                 <option value="reading">Reading</option>
                             </select>
-                            <select name="shape" style="padding: 6px; border: 1px solid #DDD; border-radius: 4px; font-size: 12px;">
+                            <select name="shape" style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                                 <option value="rectangular">Rectangular</option>
                                 <option value="round">Round</option>
                                 <option value="cat-eye">Cat-Eye</option>
@@ -171,23 +171,23 @@
                             </select>
                         </div>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                            <input type="text" name="material" placeholder="Material (e.g. titanium)" value="acetate" required style="padding: 6px; border: 1px solid #DDD; border-radius: 4px; font-size: 12px;">
-                            <input type="text" name="color" placeholder="Color" value="Black" required style="padding: 6px; border: 1px solid #DDD; border-radius: 4px; font-size: 12px;">
+                            <input type="text" name="material" placeholder="Material (e.g. titanium)" value="acetate" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                            <input type="text" name="color" placeholder="Color" value="Black" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                         </div>
                         <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
-                            <input type="number" name="eye_size" placeholder="Eye mm" value="52" required style="padding: 6px; border: 1px solid #DDD; border-radius: 4px; font-size: 12px;">
-                            <input type="number" name="bridge_size" placeholder="Bridge mm" value="18" required style="padding: 6px; border: 1px solid #DDD; border-radius: 4px; font-size: 12px;">
-                            <input type="number" name="temple_length" placeholder="Temple mm" value="140" required style="padding: 6px; border: 1px solid #DDD; border-radius: 4px; font-size: 12px;">
+                            <input type="number" name="eye_size" placeholder="Eye mm" value="52" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                            <input type="number" name="bridge_size" placeholder="Bridge mm" value="18" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                            <input type="number" name="temple_length" placeholder="Temple mm" value="140" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                         </div>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                            <input type="number" step="0.01" name="retail_price" placeholder="Retail (PHP)" required style="padding: 6px; border: 1px solid #DDD; border-radius: 4px; font-size: 12px;">
-                            <input type="number" step="0.01" name="cost_price" placeholder="Cost (PHP)" style="padding: 6px; border: 1px solid #DDD; border-radius: 4px; font-size: 12px;">
+                            <input type="number" step="0.01" name="retail_price" placeholder="Retail (PHP)" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                            <input type="number" step="0.01" name="cost_price" placeholder="Cost (PHP)" style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                         </div>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                            <input type="number" name="stock_quantity" placeholder="Initial Stock" value="10" required style="padding: 6px; border: 1px solid #DDD; border-radius: 4px; font-size: 12px;">
-                            <input type="number" name="reorder_threshold" placeholder="Safe Threshold" value="4" required style="padding: 6px; border: 1px solid #DDD; border-radius: 4px; font-size: 12px;">
+                            <input type="number" name="stock_quantity" placeholder="Initial Stock" value="10" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                            <input type="number" name="reorder_threshold" placeholder="Safe Threshold" value="4" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                         </div>
-                        <input type="text" name="supplier_name" placeholder="Supplier / Artisan Vendor" style="padding: 6px; border: 1px solid #DDD; border-radius: 4px; font-size: 12px;">
+                        <input type="text" name="supplier_name" placeholder="Supplier / Artisan Vendor" style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                         <input type="hidden" name="gender" value="unisex">
                         <button type="submit" class="button button-teal" style="font-size: 12px; margin-top: 4px;">Save Frame SKU</button>
                     </form>
@@ -233,7 +233,7 @@
             <h2>Recent optical sales & dispensing receipts</h2>
             <p>Itemized invoices with frame, lens breakdown, and lab job linkages.</p>
         </div>
-        <a href="{{ route('admin.billing') }}" class="button button-quiet">View Billing & Invoices <i class="bx bx-right-arrow-alt"></i></a>
+        <a href="{{ route('admin.billing') }}" class="button button-quiet">View Billing & Payments <i class="bx bx-right-arrow-alt"></i></a>
     </div>
 
     <div class="admin-record-list">

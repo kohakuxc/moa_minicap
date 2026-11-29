@@ -134,7 +134,7 @@ class AdminController extends Controller
             'eye' => ['required', 'in:OD,OS'],
             'rx_type' => ['nullable', 'string', 'in:spectacle,contact_lens'],
             'sphere' => ['nullable', 'numeric', 'between:-30,30'],
-            'cylinder' => ['nullable', 'numeric', 'between:-30,30'],
+            'cylinder' => ['nullable', 'numeric', 'between:-30,0'],
             'axis' => ['nullable', 'integer', 'between:0,180'],
             'add' => ['nullable', 'numeric', 'between:0,10'],
             'pd' => ['nullable', 'numeric', 'between:20,100'],

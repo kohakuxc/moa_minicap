@@ -15,7 +15,7 @@
     </div>
 
     @if(session('success'))
-        <p class="success-message" style="padding: 10px 12px; border-radius: 4px; margin-bottom: 14px;">{{ session('success') }}</p>
+        <p class="success-message" style="padding: 10px 12px; border-radius: 8px; margin-bottom: 14px;">{{ session('success') }}</p>
     @endif
     @if(session('warning'))
         @php
@@ -31,7 +31,7 @@
     @endif
 
     <div style="display: grid; gap: 12px; margin-bottom: 20px;">
-        <div style="padding: 12px 14px; border: 1px solid #d5e0fa; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+        <div style="padding: 12px 14px; border: 1px solid #d5e0fa; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
             <div>
                 <div style="font-weight: 600; font-size: 13px; color: #1b2b73;">{{ !empty($smsOtpEnabled) ? '1. Email verification' : 'Email verification' }}</div>
                 <div style="font-size: 12px; color: #5b6b8c;">Verification link sent to {{ $maskedEmail }}</div>
@@ -42,7 +42,7 @@
         </div>
 
         @if(!empty($smsOtpEnabled))
-            <div style="padding: 12px 14px; border: 1px solid #d5e0fa; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+            <div style="padding: 12px 14px; border: 1px solid #d5e0fa; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
                 <div>
                     <div style="font-weight: 600; font-size: 13px; color: #1b2b73;">2. Mobile SMS OTP</div>
                     <div style="font-size: 12px; color: #5b6b8c;">6-digit code sent to {{ $maskedPhone }}</div>

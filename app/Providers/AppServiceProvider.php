@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Mail\Transport\BrevoTransport;
 use App\Models\Appointment;
 use App\Models\ClinicalExamination;
+use App\Models\Frame;
 use App\Models\Invoice;
 use App\Models\LabOrder;
 use App\Models\Prescription;
@@ -58,6 +59,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Appointment::class, AppointmentPolicy::class);
         Gate::policy(Prescription::class, PrescriptionPolicy::class);
         Gate::policy(ClinicalExamination::class, ClinicalExaminationPolicy::class);
+        Gate::policy(Frame::class, InventoryPolicy::class);
         Gate::policy(LabOrder::class, LabOrderPolicy::class);
         Gate::policy(QueueTicket::class, QueuePolicy::class);
         Gate::policy(Invoice::class, BillingPolicy::class);

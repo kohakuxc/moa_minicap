@@ -2,7 +2,7 @@
 <header class="site-header patient-topbar" data-topbar>
     <a class="brand" href="/" aria-label="M.O.A home"><span class="brand-mark"><i></i><i></i></span><span>M.O.A</span></a>
     <nav class="main-nav patient-topnav" id="patient-navigation" aria-label="Main navigation">
-        <a class="{{ request()->is('/#home') ? 'active' : '' }}" href="/#home">Home</a>
+        <a class="{{ request()->is('/') ? 'active' : '' }}" href="/#home">Home</a>
         <a class="{{ request()->routeIs('patient.eyewear') ? 'active' : '' }}"
             href="{{ route('patient.eyewear', [], false) }}">Catalog</a>
         <a class="{{ request()->routeIs('patient.care-services') ? 'active' : '' }}"

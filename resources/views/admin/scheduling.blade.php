@@ -37,11 +37,11 @@
             @csrf
             <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                 Shift Starts
-                <input type="datetime-local" name="starts_at" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                <input type="datetime-local" name="starts_at" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
             </label>
             <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                 Shift Ends
-                <input type="datetime-local" name="ends_at" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                <input type="datetime-local" name="ends_at" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
             </label>
             <button class="button button-teal" type="submit" style="grid-column: 1 / -1; justify-self: start;">
                 Publish Shift
@@ -80,7 +80,7 @@
             @csrf
             <label style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                 Doctor
-                <select name="doctor_id" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                <select name="doctor_id" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
                     @foreach($doctors as $doc)
                         <option value="{{ $doc->id }}">{{ $doc->name }} ({{ ucfirst($doc->role) }})</option>
                     @endforeach
@@ -88,15 +88,15 @@
             </label>
             <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                 Leave Starts
-                <input type="datetime-local" name="starts_at" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                <input type="datetime-local" name="starts_at" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
             </label>
             <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                 Leave Ends
-                <input type="datetime-local" name="ends_at" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                <input type="datetime-local" name="ends_at" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
             </label>
             <label style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                 Reason
-                <input type="text" name="reason" placeholder="e.g. Annual Medical Leave, Ophthalmology Conference" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+                <input type="text" name="reason" placeholder="e.g. Annual Medical Leave, Ophthalmology Conference" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
             </label>
             <button class="button button-quiet" type="submit" style="grid-column: 1 / -1; justify-self: start;">
                 Register Leave Block
@@ -137,15 +137,15 @@
         </div>
     </div>
 
-    <form method="POST" action="{{ route('admin.services.store') }}" style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 12px; align-items: end; background: #FAF7F2; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
+    <form method="POST" action="{{ route('admin.services.store') }}" style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 12px; align-items: end; background: #FAF7F2; padding: 16px; border-radius: 12px; margin-bottom: 20px;">
         @csrf
         <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
             Service Name
-            <input type="text" name="name" placeholder="e.g. Scleral Lens Assessment" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+            <input type="text" name="name" placeholder="e.g. Scleral Lens Assessment" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
         </label>
         <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
             Category
-            <select name="category" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+            <select name="category" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
                 <option value="clinical">Clinical Exam</option>
                 <option value="optical">Optical / Dispensing</option>
                 <option value="consultation">Consultation</option>
@@ -153,11 +153,11 @@
         </label>
         <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
             Duration (min)
-            <input type="number" name="duration_minutes" value="30" min="10" max="180" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+            <input type="number" name="duration_minutes" value="30" min="10" max="180" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
         </label>
         <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
             Fee (PHP)
-            <input type="number" step="0.01" name="fee" value="850.00" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 6px;">
+            <input type="number" step="0.01" name="fee" value="850.00" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
         </label>
         <button class="button button-dark" type="submit" style="padding: 9px 18px;">
             Add Service <i class="bx bx-plus"></i>
