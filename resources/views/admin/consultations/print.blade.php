@@ -1,12 +1,16 @@
 <!doctype html>
 <html lang="en">
+
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Consultation Form {{ $consultation->record_number }} · {{ $consultation->patient_name }} · M.O.A Optical Clinic</title>
+    <title>Consultation Form {{ $consultation->record_number }} · {{ $consultation->patient_name }} · M.O.A Optical
+        Clinic</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=DM+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
     <style>
         :root {
             --moa-blue: #1C74A3;
@@ -14,7 +18,11 @@
             --moa-ink: #1C1B1A;
             --moa-muted: #5A544F;
         }
-        * { box-sizing: border-box; }
+
+        * {
+            box-sizing: border-box;
+        }
+
         body {
             font-family: "DM Sans", Arial, sans-serif;
             background: #F4F1EA;
@@ -25,6 +33,7 @@
             flex-direction: column;
             align-items: center;
         }
+
         .toolbar {
             width: 100%;
             max-width: 880px;
@@ -33,6 +42,7 @@
             gap: 10px;
             margin-bottom: 14px;
         }
+
         .btn {
             padding: 8px 16px;
             border-radius: 8px;
@@ -44,19 +54,22 @@
             color: var(--moa-ink);
             text-decoration: none;
         }
+
         .btn-primary {
             background: #1C74A3;
             color: #fff;
             border-color: #1C74A3;
         }
+
         .form-sheet {
             background: #fff;
             width: 100%;
             max-width: 880px;
             padding: 28px 34px;
             border: 1px solid #D5CBC0;
-            box-shadow: 0 4px 18px rgba(0,0,0,0.06);
+            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
         }
+
         .sheet-header {
             display: grid;
             grid-template-columns: 1fr auto 1fr;
@@ -64,20 +77,24 @@
             gap: 12px;
             margin-bottom: 14px;
         }
+
         .clinic-logo-block {
             text-align: center;
         }
+
         .clinic-title {
             font: 700 28px/1 "Alegreya SC", serif;
             color: var(--moa-blue);
             letter-spacing: 0.5px;
         }
+
         .clinic-tagline {
             font-size: 10.5px;
             font-style: italic;
             color: var(--moa-blue);
             margin-top: 2px;
         }
+
         .form-title {
             font-size: 16px;
             font-weight: 800;
@@ -86,10 +103,12 @@
             margin-top: 6px;
             text-transform: uppercase;
         }
+
         .header-right {
             text-align: right;
             font-size: 12.5px;
         }
+
         .checkbox-row {
             display: flex;
             justify-content: flex-end;
@@ -97,11 +116,13 @@
             margin-bottom: 10px;
             font-weight: 600;
         }
+
         .check-box {
             display: inline-flex;
             align-items: center;
             gap: 5px;
         }
+
         .check-square {
             display: inline-flex;
             align-items: center;
@@ -113,10 +134,12 @@
             font-weight: 700;
             line-height: 1;
         }
+
         .meta-line {
             margin-bottom: 4px;
             font-weight: 700;
         }
+
         .meta-val {
             display: inline-block;
             min-width: 115px;
@@ -125,6 +148,7 @@
             padding: 0 4px;
             font-weight: 500;
         }
+
         .info-grid {
             display: grid;
             grid-template-columns: 1.25fr 1fr;
@@ -132,18 +156,21 @@
             margin-bottom: 14px;
             font-size: 12px;
         }
+
         .line-row {
             display: flex;
             align-items: baseline;
             gap: 6px;
             margin-bottom: 6px;
         }
+
         .line-label {
             font-weight: 700;
             white-space: nowrap;
             text-transform: uppercase;
             font-size: 11px;
         }
+
         .line-value {
             flex: 1;
             border-bottom: 1px solid #999;
@@ -151,18 +178,22 @@
             padding: 0 4px;
             font-size: 12.5px;
         }
+
         .optical-box {
             border: 1.5px solid #1C1B1A;
             display: grid;
             grid-template-columns: 1fr 1.25fr;
         }
+
         .optical-col {
             padding: 10px 14px;
             font-size: 12px;
         }
+
         .optical-col-left {
             border-right: 1.5px solid #1C1B1A;
         }
+
         .section-heading {
             text-align: center;
             font-weight: 800;
@@ -171,6 +202,7 @@
             margin: 2px 0 8px;
             letter-spacing: 0.4px;
         }
+
         .rx-grid-head {
             display: grid;
             grid-template-columns: 36px 1fr 68px 54px;
@@ -180,6 +212,7 @@
             text-align: center;
             margin-bottom: 4px;
         }
+
         .rx-grid-row {
             display: grid;
             grid-template-columns: 36px 1fr 68px 54px;
@@ -187,13 +220,18 @@
             align-items: baseline;
             margin-bottom: 6px;
         }
+
         .rx-cell-val {
             border-bottom: 1px solid #999;
             min-height: 16px;
             padding: 0 4px;
             text-align: center;
         }
-        .rx-cell-val.left { text-align: left; }
+
+        .rx-cell-val.left {
+            text-align: left;
+        }
+
         .sheet-footer {
             display: flex;
             justify-content: space-between;
@@ -201,14 +239,32 @@
             font-size: 10.5px;
             color: var(--moa-muted);
         }
+
         @media print {
-            body { background: #fff; padding: 0; }
-            .no-print { display: none !important; }
-            .form-sheet { border: none; box-shadow: none; padding: 10mm; max-width: 100%; }
-            @page { size: A4 portrait; margin: 8mm; }
+            body {
+                background: #fff;
+                padding: 0;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            .form-sheet {
+                border: none;
+                box-shadow: none;
+                padding: 10mm;
+                max-width: 100%;
+            }
+
+            @page {
+                size: A4 portrait;
+                margin: 8mm;
+            }
         }
     </style>
 </head>
+
 <body>
     <div class="toolbar no-print">
         <a href="{{ route('admin.consultations.show', $consultation) }}" class="btn">Back to Consultation</a>
@@ -232,8 +288,10 @@
                         <span class="check-square">{{ $consultation->patient_type === 'new' ? '✓' : '' }}</span> New
                     </span>
                 </div>
-                <div class="meta-line">DATE: <span class="meta-val">{{ $consultation->consultation_date?->format('m/d/Y') }}</span></div>
-                <div class="meta-line">RECORD NO.: <span class="meta-val">{{ $consultation->record_number }}</span></div>
+                <div class="meta-line">DATE: <span
+                        class="meta-val">{{ $consultation->consultation_date?->format('m/d/Y') }}</span></div>
+                <div class="meta-line">RECORD NO.: <span class="meta-val">{{ $consultation->record_number }}</span>
+                </div>
             </div>
         </header>
 
@@ -251,7 +309,8 @@
                     <span class="line-label">Birthday:</span>
                     <span class="line-value">{{ $consultation->birthday?->format('F d, Y') }}</span>
                     <span class="line-label" style="margin-left: 8px;">Age:</span>
-                    <span class="line-value" style="max-width: 70px;">{{ $consultation->age ? $consultation->age . ' yrs' : '' }}</span>
+                    <span class="line-value"
+                        style="max-width: 70px;">{{ $consultation->age ? $consultation->age . ' yrs' : '' }}</span>
                 </div>
                 <div class="line-row">
                     <span class="line-label">Reason for Visit:</span>
@@ -342,19 +401,23 @@
                     <span class="line-label">OD:</span>
                     <span class="rx-cell-val left">
                         {{ $consultation->formatEyeRx('habitual', 'od') }}
-                        @if($consultation->habitual_od_add) (ADD +{{ number_format((float) $consultation->habitual_od_add, 2) }}) @endif
+                        @if($consultation->habitual_od_add) (ADD
+                        +{{ number_format((float) $consultation->habitual_od_add, 2) }}) @endif
                     </span>
                     <span class="rx-cell-val">{{ $consultation->habitual_od_va }}</span>
-                    <span class="rx-cell-val">{{ $consultation->habitual_od_pd !== null ? rtrim(rtrim(number_format((float) $consultation->habitual_od_pd, 2), '0'), '.') : '' }}</span>
+                    <span
+                        class="rx-cell-val">{{ $consultation->habitual_od_pd !== null ? rtrim(rtrim(number_format((float) $consultation->habitual_od_pd, 2), '0'), '.') : '' }}</span>
                 </div>
                 <div class="rx-grid-row">
                     <span class="line-label">OS:</span>
                     <span class="rx-cell-val left">
                         {{ $consultation->formatEyeRx('habitual', 'os') }}
-                        @if($consultation->habitual_os_add) (ADD +{{ number_format((float) $consultation->habitual_os_add, 2) }}) @endif
+                        @if($consultation->habitual_os_add) (ADD
+                        +{{ number_format((float) $consultation->habitual_os_add, 2) }}) @endif
                     </span>
                     <span class="rx-cell-val">{{ $consultation->habitual_os_va }}</span>
-                    <span class="rx-cell-val">{{ $consultation->habitual_os_pd !== null ? rtrim(rtrim(number_format((float) $consultation->habitual_os_pd, 2), '0'), '.') : '' }}</span>
+                    <span
+                        class="rx-cell-val">{{ $consultation->habitual_os_pd !== null ? rtrim(rtrim(number_format((float) $consultation->habitual_os_pd, 2), '0'), '.') : '' }}</span>
                 </div>
 
                 <div class="rx-grid-head" style="margin-top: 14px;">
@@ -367,19 +430,23 @@
                     <span class="line-label">OD:</span>
                     <span class="rx-cell-val left">
                         {{ $consultation->formatEyeRx('manifest', 'od') }}
-                        @if($consultation->manifest_od_add) (ADD +{{ number_format((float) $consultation->manifest_od_add, 2) }}) @endif
+                        @if($consultation->manifest_od_add) (ADD
+                        +{{ number_format((float) $consultation->manifest_od_add, 2) }}) @endif
                     </span>
                     <span class="rx-cell-val">{{ $consultation->manifest_od_va }}</span>
-                    <span class="rx-cell-val">{{ $consultation->manifest_od_pd !== null ? rtrim(rtrim(number_format((float) $consultation->manifest_od_pd, 2), '0'), '.') : '' }}</span>
+                    <span
+                        class="rx-cell-val">{{ $consultation->manifest_od_pd !== null ? rtrim(rtrim(number_format((float) $consultation->manifest_od_pd, 2), '0'), '.') : '' }}</span>
                 </div>
                 <div class="rx-grid-row">
                     <span class="line-label">OS:</span>
                     <span class="rx-cell-val left">
                         {{ $consultation->formatEyeRx('manifest', 'os') }}
-                        @if($consultation->manifest_os_add) (ADD +{{ number_format((float) $consultation->manifest_os_add, 2) }}) @endif
+                        @if($consultation->manifest_os_add) (ADD
+                        +{{ number_format((float) $consultation->manifest_os_add, 2) }}) @endif
                     </span>
                     <span class="rx-cell-val">{{ $consultation->manifest_os_va }}</span>
-                    <span class="rx-cell-val">{{ $consultation->manifest_os_pd !== null ? rtrim(rtrim(number_format((float) $consultation->manifest_os_pd, 2), '0'), '.') : '' }}</span>
+                    <span
+                        class="rx-cell-val">{{ $consultation->manifest_os_pd !== null ? rtrim(rtrim(number_format((float) $consultation->manifest_os_pd, 2), '0'), '.') : '' }}</span>
                 </div>
                 <div class="line-row" style="margin-top: 8px;">
                     <span class="line-label">ADD:</span>
@@ -396,4 +463,5 @@
         </footer>
     </article>
 </body>
+
 </html>

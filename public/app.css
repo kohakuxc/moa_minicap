@@ -228,6 +228,7 @@ h2 {
         serif;
     letter-spacing: -3px;
     margin: 26px 0 22px;
+    font-style: italic;
 }
 .hero h1 em,
 h2 em,
@@ -1401,7 +1402,7 @@ h2,
 .quote-section blockquote,
 .modal h2 {
     font-family: "Alegreya SC", cursive, serif;
-    font-weight: 400;
+    font-weight: 500;
     letter-spacing: 0;
 }
 .auth-link {

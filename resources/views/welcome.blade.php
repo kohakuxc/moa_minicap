@@ -61,7 +61,7 @@
             <section class="hero">
                 <div class="hero-copy">
                     <div class="eyebrow"><span class="eyebrow-line"></span> M.O.A Optical Clinic · Est. 2014</div>
-                    <h1>Your Vision and<br><em>Eye Care Specialist</em></h1>
+                    <h1 font-style="italic">Your Vision and<br><em>Eye Care Specialist</em></h1>
                     <div class="hero-text"><span class="eyebrow-line"></span>See better, be more confident.</div>
                     <div class="hero-actions">
                         <a class="play-link" href="#mission-vission"><span class="play-icon">▶</span> Why M.O.A?</a>
