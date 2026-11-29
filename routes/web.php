@@ -35,14 +35,17 @@ Route::get('/register/verify', [AuthController::class, 'showPendingVerification'
 Route::get('/register/verify-email/{token}/{emailToken}', [AuthController::class, 'verifyPendingEmail'])
     ->middleware(['guest', 'signed', 'throttle:10,1'])
     ->name('registration.verify-email');
+Route::post('/register/verify-email-otp', [AuthController::class, 'verifyPendingEmailOtp'])
+    ->middleware(['guest', 'throttle:10,1,verify-email-otp'])
+    ->name('registration.verify-email-otp');
 Route::post('/register/verify-otp', [AuthController::class, 'verifyPendingOtp'])
-    ->middleware(['guest', 'throttle:10,1'])
+    ->middleware(['guest', 'throttle:10,1,verify-sms-otp'])
     ->name('registration.verify-otp');
 Route::post('/register/resend-otp', [AuthController::class, 'resendPendingOtp'])
-    ->middleware(['guest', 'throttle:6,1'])
+    ->middleware(['guest', 'throttle:6,1,resend-sms-otp'])
     ->name('registration.resend-otp');
 Route::post('/register/resend-email', [AuthController::class, 'resendPendingEmail'])
-    ->middleware(['guest', 'throttle:6,1'])
+    ->middleware(['guest', 'throttle:6,1,resend-email'])
     ->name('registration.resend-email');
 Route::post('/register/cancel', [AuthController::class, 'cancelPendingRegistration'])
     ->middleware('guest')
@@ -68,6 +71,8 @@ Route::get('/email/verify', fn () => view('auth.verify-email'))
     ->middleware('auth')->name('verification.notice');
 Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
     ->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
+Route::post('/email/verify-otp', [AuthController::class, 'verifyEmailOtp'])
+    ->middleware(['auth', 'throttle:10,1,verify-user-email-otp'])->name('verification.verify-otp');
 Route::post('/email/verification-notification', [AuthController::class, 'sendVerification'])
     ->middleware(['auth', 'throttle:6,1'])->name('verification.send');
 

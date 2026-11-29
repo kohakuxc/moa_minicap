@@ -133,6 +133,7 @@ class AuthController extends Controller
         }
 
         $plainEmailToken = Str::random(40);
+        $emailOtp = (string) random_int(100000, 999999);
         $smsOtpEnabled = (bool) config('services.sms.otp_enabled', false);
         $otp = $smsOtpEnabled ? (string) random_int(100000, 999999) : null;
         $now = now();
@@ -149,6 +150,9 @@ class AuthController extends Controller
                 'date_of_birth' => $dob,
                 'password' => Hash::make($validated['password']),
                 'email_token_hash' => hash('sha256', $plainEmailToken),
+                'email_otp_hash' => Hash::make($emailOtp),
+                'email_otp_expires_at' => $now->copy()->addMinutes(15),
+                'email_otp_attempts' => 0,
                 'email_verified_at' => null,
                 'phone_otp_hash' => $otp !== null ? Hash::make($otp) : '',
                 'phone_otp_expires_at' => $smsOtpEnabled ? $now->copy()->addMinutes(10) : $now,
@@ -170,7 +174,7 @@ class AuthController extends Controller
 
         $mailSent = $this->attemptMail(
             fn () => Notification::route('mail', $pending->email)
-                ->notify(new PendingRegistrationVerifyEmail($pending->name, $verificationUrl, 60)),
+                ->notify(new PendingRegistrationVerifyEmail($pending->name, $verificationUrl, 60, $emailOtp, 15)),
             'Failed to send pending registration verification email.',
             ['pending_registration_id' => $pending->id],
             warning: true,
@@ -187,7 +191,7 @@ class AuthController extends Controller
 
         if ($smsOtpEnabled) {
             $message = match (true) {
-                $mailSent && $smsSent => 'Verification steps sent! Please verify both your email link and the 6-digit SMS code sent to your mobile number.',
+                $mailSent && $smsSent => 'Verification steps sent! Please enter the 6-digit email code (or click the link) and the 6-digit SMS code sent to your mobile number.',
                 ! $mailSent && $smsSent => 'SMS verification code sent, but we could not send the verification email yet. Try resending the email below.',
                 $mailSent && ! $smsSent => 'Verification email sent, but we could not send the SMS code right now. Try resending the SMS code below.',
                 default => 'Pending registration saved, but we could not send your verification email or SMS code yet. Try resending below.',
@@ -195,7 +199,7 @@ class AuthController extends Controller
             $allSent = $mailSent && $smsSent;
         } else {
             $message = $mailSent
-                ? 'Verification link sent! Please check your email and click the verification link to activate your account.'
+                ? 'Verification code sent! Please check your email and enter the 6-digit code to activate your account.'
                 : 'Pending registration saved, but we could not send the verification email yet. Try resending below.';
             $allSent = $mailSent;
         }
@@ -263,6 +267,68 @@ class AuthController extends Controller
             ->with('success', 'Email verified! Now enter the 6-digit SMS code sent to your mobile number to create your account.');
     }
 
+    public function verifyPendingEmailOtp(Request $request)
+    {
+        $validated = $request->validate([
+            'email_otp' => ['required', 'digits:6'],
+            'token' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        $pending = $this->resolvePendingRegistration($request, $validated['token'] ?? null);
+
+        if (! $pending) {
+            $msg = 'Your registration session has expired. Please register again.';
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $msg], 410)
+                : redirect()->route('register')->withErrors(['email' => $msg]);
+        }
+
+        if ($pending->hasVerifiedEmail()) {
+            if ($pending->isFullyVerified()) {
+                return $this->finalizePendingRegistration($pending, $request);
+            }
+
+            $msg = 'Email is already verified. Now enter the 6-digit SMS code sent to your mobile number.';
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $msg, 'completed' => false])
+                : redirect()->route('registration.verify.notice')->with('success', $msg);
+        }
+
+        if ($pending->email_otp_attempts >= 5) {
+            throw ValidationException::withMessages([
+                'email_otp' => 'Too many incorrect email verification attempts. Please request a new verification email.',
+            ]);
+        }
+
+        if ($pending->isEmailOtpExpired() || empty($pending->email_otp_hash)) {
+            throw ValidationException::withMessages([
+                'email_otp' => 'This email verification code has expired. Please request a new verification email.',
+            ]);
+        }
+
+        if (! Hash::check($validated['email_otp'], (string) $pending->email_otp_hash)) {
+            $pending->increment('email_otp_attempts');
+
+            throw ValidationException::withMessages([
+                'email_otp' => 'The email verification code is incorrect.',
+            ]);
+        }
+
+        $pending->forceFill(['email_verified_at' => now()])->save();
+
+        if ($pending->isFullyVerified()) {
+            return $this->finalizePendingRegistration($pending, $request);
+        }
+
+        $msg = 'Email verified! Now enter the 6-digit SMS code sent to your mobile number to create your account.';
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $msg, 'completed' => false, 'email_verified' => true, 'phone_verified' => false])
+            : redirect()->route('registration.verify.notice')->with('success', $msg);
+    }
+
     public function verifyPendingOtp(Request $request)
     {
         $validated = $request->validate([
@@ -285,7 +351,7 @@ class AuthController extends Controller
                 return $this->finalizePendingRegistration($pending, $request);
             }
 
-            $msg = 'Mobile number is already verified. Please click the verification link sent to your email.';
+            $msg = 'Mobile number is already verified. Please enter the 6-digit verification code sent to your email.';
 
             return $request->expectsJson()
                 ? response()->json(['message' => $msg, 'completed' => false])
@@ -318,7 +384,7 @@ class AuthController extends Controller
             return $this->finalizePendingRegistration($pending, $request);
         }
 
-        $msg = 'Mobile number verified! Please click the verification link sent to your email to finish creating your account.';
+        $msg = 'Mobile number verified! Please enter the 6-digit verification code sent to your email to finish creating your account.';
 
         return $request->expectsJson()
             ? response()->json(['message' => $msg, 'completed' => false, 'phone_verified' => true, 'email_verified' => false])
@@ -405,8 +471,12 @@ class AuthController extends Controller
         }
 
         $plainEmailToken = Str::random(40);
+        $emailOtp = (string) random_int(100000, 999999);
         $pending->forceFill([
             'email_token_hash' => hash('sha256', $plainEmailToken),
+            'email_otp_hash' => Hash::make($emailOtp),
+            'email_otp_expires_at' => now()->addMinutes(15),
+            'email_otp_attempts' => 0,
             'last_email_sent_at' => now(),
         ])->save();
 
@@ -414,7 +484,7 @@ class AuthController extends Controller
 
         if (! $this->attemptMail(
             fn () => Notification::route('mail', $pending->email)
-                ->notify(new PendingRegistrationVerifyEmail($pending->name, $verificationUrl, 60)),
+                ->notify(new PendingRegistrationVerifyEmail($pending->name, $verificationUrl, 60, $emailOtp, 15)),
             'Failed to resend pending registration verification email.',
             ['pending_registration_id' => $pending->id],
         )) {
@@ -425,7 +495,7 @@ class AuthController extends Controller
                 : back()->with('warning', $msg);
         }
 
-        $msg = 'A new verification link has been sent to your email address.';
+        $msg = 'A new 6-digit verification code has been sent to your email address.';
 
         return $request->expectsJson()
             ? response()->json(['message' => $msg])
@@ -581,7 +651,55 @@ class AuthController extends Controller
             ], 503);
         }
 
-        return response()->json(['message' => 'Verification email sent.']);
+        return response()->json(['message' => 'Verification code sent to your email address.']);
+    }
+
+    public function verifyEmailOtp(Request $request)
+    {
+        $validated = $request->validate([
+            'otp' => ['required', 'digits:6'],
+        ]);
+
+        $user = $request->user();
+
+        if ($user->hasVerifiedEmail()) {
+            return $this->verifiedUserResponse($user, $request, 'Email is already verified.');
+        }
+
+        $cacheKey = $user->emailOtpCacheKey();
+        $cached = Cache::get($cacheKey);
+
+        if (
+            ! is_array($cached)
+            || ($cached['email'] ?? null) !== $user->getEmailForVerification()
+            || empty($cached['hash'])
+        ) {
+            throw ValidationException::withMessages([
+                'otp' => 'This verification code has expired or is invalid. Please request a new code.',
+            ]);
+        }
+
+        $attempts = (int) ($cached['attempts'] ?? 0);
+        if ($attempts >= 5) {
+            throw ValidationException::withMessages([
+                'otp' => 'Too many incorrect verification attempts. Please request a new code.',
+            ]);
+        }
+
+        if (! Hash::check($validated['otp'], (string) $cached['hash'])) {
+            $cached['attempts'] = $attempts + 1;
+            Cache::put($cacheKey, $cached, now()->addMinutes(15));
+
+            throw ValidationException::withMessages([
+                'otp' => 'The verification code is incorrect.',
+            ]);
+        }
+
+        Cache::forget($cacheKey);
+        $user->markEmailAsVerified();
+        event(new Verified($user));
+
+        return $this->verifiedUserResponse($user, $request);
     }
 
     public function verifyEmail(Request $request, string $id, string $hash)
@@ -597,6 +715,7 @@ class AuthController extends Controller
         }
 
         if (! $user->hasVerifiedEmail()) {
+            Cache::forget($user->emailOtpCacheKey());
             $user->markEmailAsVerified();
             event(new Verified($user));
         }
@@ -606,15 +725,28 @@ class AuthController extends Controller
             $request->session()->regenerate();
         }
 
+        return $this->verifiedUserResponse($user, $request);
+    }
+
+    private function verifiedUserResponse(User $user, Request $request, ?string $customMessage = null)
+    {
         if ($user->isStaff()) {
-            return redirect()->route('admin.dashboard')
-                ->with('success', 'Email verified.');
+            $message = $customMessage ?? 'Email verified.';
+            $target = route('admin.dashboard', [], false);
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message, 'redirect' => $target])
+                : redirect()->route('admin.dashboard')->with('success', $message);
         }
 
-        return redirect()->route($user->profile_completed_at ? 'dashboard' : 'profile.create')
-            ->with('success', $user->profile_completed_at
-                ? 'Email verified.'
-                : 'Email verified. Please complete your profile.');
+        $targetRoute = $user->profile_completed_at ? 'dashboard' : 'profile.create';
+        $message = $customMessage ?? ($user->profile_completed_at
+            ? 'Email verified.'
+            : 'Email verified. Please complete your profile.');
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message, 'redirect' => route($targetRoute, [], false)])
+            : redirect()->route($targetRoute)->with('success', $message);
     }
 
     public function forgotPassword(Request $request)

@@ -2,18 +2,22 @@
 
 namespace App\Notifications;
 
+use App\Notifications\Concerns\BuildsOtpVerificationMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 class PendingRegistrationVerifyEmail extends Notification
 {
+    use BuildsOtpVerificationMail;
     use Queueable;
 
     public function __construct(
         public string $name,
         public string $verificationUrl,
         public int $expiresInMinutes = 60,
+        public ?string $emailOtp = null,
+        public int $otpExpiresInMinutes = 15,
     ) {}
 
     /**
@@ -32,12 +36,15 @@ class PendingRegistrationVerifyEmail extends Notification
             ? 'Your account will not be created until both your email and mobile number are verified.'
             : 'Your account will not be created until you verify your email address.';
 
-        return (new MailMessage)
-            ->subject("Verify your {$appName} registration email")
-            ->greeting("Hello {$this->name},")
-            ->line("Please verify your email address to continue setting up your {$appName} patient account.")
-            ->action('Verify Email Address', $this->verificationUrl)
-            ->line("This link will expire in {$this->expiresInMinutes} minutes.")
-            ->line($closingLine);
+        return $this->buildOtpVerificationMail(
+            subject: "Verify your {$appName} registration email",
+            name: $this->name,
+            introLine: "Please verify your email address to continue setting up your {$appName} patient account.",
+            verificationUrl: $this->verificationUrl,
+            linkExpiresInMinutes: $this->expiresInMinutes,
+            emailOtp: $this->emailOtp,
+            otpExpiresInMinutes: $this->otpExpiresInMinutes,
+            closingLine: $closingLine,
+        );
     }
 }

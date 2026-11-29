@@ -6,6 +6,7 @@ use App\Models\PendingRegistration;
 use App\Models\User;
 use App\Models\DoctorAvailability;
 use App\Notifications\PendingRegistrationVerifyEmail;
+use App\Notifications\VerifyEmailWithCode;
 use App\Support\BookingRules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -135,6 +136,44 @@ class AuthenticationAndAuthorizationTest extends TestCase
 
         $this->assertAuthenticatedAs($otherUser);
         $this->assertFalse($targetUser->fresh()->hasVerifiedEmail());
+    }
+
+    public function test_authenticated_unverified_user_can_verify_email_with_six_digit_otp(): void
+    {
+        Notification::fake();
+        $capturedOtp = null;
+
+        $user = User::factory()->unverified()->create([
+            'profile_completed_at' => null,
+        ]);
+
+        $this->actingAs($user)
+            ->postJson('/email/verification-notification')
+            ->assertOk();
+
+        Notification::assertSentTo(
+            $user,
+            VerifyEmailWithCode::class,
+            function (VerifyEmailWithCode $notification) use (&$capturedOtp): bool {
+                $capturedOtp = $notification->emailOtp;
+
+                return true;
+            }
+        );
+
+        $this->assertMatchesRegularExpression('/^\d{6}$/', (string) $capturedOtp);
+
+        $this->actingAs($user)
+            ->post('/email/verify-otp', ['otp' => '000000'])
+            ->assertSessionHasErrors(['otp']);
+
+        $this->assertFalse($user->fresh()->hasVerifiedEmail());
+
+        $this->actingAs($user)
+            ->post('/email/verify-otp', ['otp' => $capturedOtp])
+            ->assertRedirect(route('profile.create'));
+
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
     }
 
     public function test_resend_mailer_transport_can_be_resolved(): void

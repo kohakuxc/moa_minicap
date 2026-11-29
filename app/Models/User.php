@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Notifications\VerifyEmailWithCode;
 use App\Support\IdentityNormalizer;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
@@ -9,6 +10,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\URL;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -152,6 +156,44 @@ class User extends Authenticatable implements MustVerifyEmail
     public function auditLogs(): HasMany
     {
         return $this->hasMany(AuditLog::class, 'actor_id');
+    }
+
+    public function emailOtpCacheKey(): string
+    {
+        return "email_otp:user:{$this->id}";
+    }
+
+    /**
+     * Send the email verification notification with both a 6-digit OTP and a signed fallback link.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        $otp = (string) random_int(100000, 999999);
+        $linkExpireMinutes = (int) config('auth.verification.expire', 60);
+        $otpExpireMinutes = 15;
+
+        Cache::put($this->emailOtpCacheKey(), [
+            'hash' => Hash::make($otp),
+            'email' => $this->getEmailForVerification(),
+            'attempts' => 0,
+        ], now()->addMinutes($otpExpireMinutes));
+
+        $verificationUrl = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes($linkExpireMinutes),
+            [
+                'id' => $this->getKey(),
+                'hash' => sha1($this->getEmailForVerification()),
+            ]
+        );
+
+        $this->notify(new VerifyEmailWithCode(
+            $this->name,
+            $verificationUrl,
+            $otp,
+            $otpExpireMinutes,
+            $linkExpireMinutes,
+        ));
     }
 
     public function isAdmin(): bool

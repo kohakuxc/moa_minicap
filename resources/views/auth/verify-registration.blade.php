@@ -34,7 +34,7 @@
         <div style="padding: 12px 14px; border: 1px solid #d5e0fa; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
             <div>
                 <div style="font-weight: 600; font-size: 13px; color: #1b2b73;">{{ !empty($smsOtpEnabled) ? '1. Email verification' : 'Email verification' }}</div>
-                <div style="font-size: 12px; color: #5b6b8c;">Verification link sent to {{ $maskedEmail }}</div>
+                <div style="font-size: 12px; color: #5b6b8c;">6-digit code sent to {{ $maskedEmail }}</div>
             </div>
             <span data-email-status-badge style="font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; {{ $pending->hasVerifiedEmail() ? 'background:#e6f4f1; color:#1c6b5d;' : 'background:#eef2ff; color:#2446a8;' }}">
                 {{ $pending->hasVerifiedEmail() ? 'Verified' : 'Pending' }}
@@ -55,8 +55,34 @@
     </div>
 
     <p data-live-status-text style="font-size: 12px; color: #5b6b8c; margin: -6px 0 16px;" aria-live="polite">
-        Waiting for verification… this page will continue automatically once verified.
+        {{ !empty($smsOtpEnabled)
+            ? 'Complete the verification checks below — this page will continue automatically once verified.'
+            : 'Enter the 6-digit verification code sent to your email address to activate your account.' }}
     </p>
+
+    @if(!$pending->hasVerifiedEmail())
+        <form class="auth-flow-form" method="POST" action="{{ route('registration.verify-email-otp') }}" style="margin-bottom: 14px;" data-verify-email-otp-form>
+            @csrf
+            <input type="hidden" name="token" value="{{ $pending->token }}">
+            <label>Enter 6-digit email code<span class="required"></span>
+                <input type="text" name="email_otp" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="123456" autocomplete="one-time-code" required>
+                @error('email_otp')<span class="auth-error">{{ $message }}</span>@enderror
+            </label>
+            <button class="button button-teal auth-submit" type="submit">Verify email code</button>
+        </form>
+
+        <form method="POST" action="{{ route('registration.resend-email') }}" style="margin-bottom: 14px;" data-resend-email-form>
+            @csrf
+            <input type="hidden" name="token" value="{{ $pending->token }}">
+            <button
+                class="text-button"
+                type="submit"
+                data-resend-countdown="{{ $emailCooldown ?? 0 }}"
+                data-base-label="Resend verification email"
+                @disabled(($emailCooldown ?? 0) > 0)
+            >{{ ($emailCooldown ?? 0) > 0 ? "Resend verification email ({$emailCooldown}s)" : 'Resend verification email' }}</button>
+        </form>
+    @endif
 
     @if(!empty($smsOtpEnabled) && !$pending->hasVerifiedPhone())
         <form class="auth-flow-form" method="POST" action="{{ route('registration.verify-otp') }}" style="margin-bottom: 14px;">
@@ -79,20 +105,6 @@
                 data-base-label="Resend SMS code"
                 @disabled(($smsCooldown ?? 0) > 0)
             >{{ ($smsCooldown ?? 0) > 0 ? "Resend SMS code ({$smsCooldown}s)" : 'Resend SMS code' }}</button>
-        </form>
-    @endif
-
-    @if(!$pending->hasVerifiedEmail())
-        <form method="POST" action="{{ route('registration.resend-email') }}" style="margin-bottom: 10px;" data-resend-email-form>
-            @csrf
-            <input type="hidden" name="token" value="{{ $pending->token }}">
-            <button
-                class="text-button"
-                type="submit"
-                data-resend-countdown="{{ $emailCooldown ?? 0 }}"
-                data-base-label="Resend email verification link"
-                @disabled(($emailCooldown ?? 0) > 0)
-            >{{ ($emailCooldown ?? 0) > 0 ? "Resend email verification link ({$emailCooldown}s)" : 'Resend email verification link' }}</button>
         </form>
     @endif
 
@@ -168,6 +180,7 @@
     const statusUrl = @json(route('registration.status', ['token' => $pending->token], false));
     const emailBadge = document.querySelector('[data-email-status-badge]');
     const phoneBadge = document.querySelector('[data-phone-status-badge]');
+    const verifyEmailOtpForm = document.querySelector('[data-verify-email-otp-form]');
     const resendEmailForm = document.querySelector('[data-resend-email-form]');
     const liveStatusText = document.querySelector('[data-live-status-text]');
     let pollTimer = null;
@@ -212,6 +225,7 @@
             if (data.status === 'pending') {
                 if (data.email_verified) {
                     markBadgeVerified(emailBadge);
+                    if (verifyEmailOtpForm) verifyEmailOtpForm.hidden = true;
                     if (resendEmailForm) resendEmailForm.hidden = true;
                 }
                 if (data.phone_verified) {

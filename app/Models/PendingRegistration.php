@@ -15,6 +15,9 @@ class PendingRegistration extends Model
         'date_of_birth',
         'password',
         'email_token_hash',
+        'email_otp_hash',
+        'email_otp_expires_at',
+        'email_otp_attempts',
         'email_verified_at',
         'phone_otp_hash',
         'phone_otp_expires_at',
@@ -28,6 +31,7 @@ class PendingRegistration extends Model
     protected $hidden = [
         'password',
         'email_token_hash',
+        'email_otp_hash',
         'phone_otp_hash',
     ];
 
@@ -35,6 +39,7 @@ class PendingRegistration extends Model
     {
         return [
             'date_of_birth' => 'date',
+            'email_otp_expires_at' => 'datetime',
             'email_verified_at' => 'datetime',
             'phone_otp_expires_at' => 'datetime',
             'phone_verified_at' => 'datetime',
@@ -70,6 +75,11 @@ class PendingRegistration extends Model
         }
 
         return true;
+    }
+
+    public function isEmailOtpExpired(): bool
+    {
+        return $this->email_otp_expires_at === null || $this->email_otp_expires_at->isPast();
     }
 
     public function isPhoneOtpExpired(): bool

@@ -49,11 +49,12 @@ class RegistrationAntiSpamTest extends TestCase
 
         $pending = PendingRegistration::firstOrFail();
 
-        // Notice page should not display SMS OTP section when SMS_OTP_ENABLED=false
+        // Notice page should display email OTP form and hide SMS OTP section when SMS_OTP_ENABLED=false
         $this->get('/register/verify?token='.$pending->token)
             ->assertOk()
             ->assertDontSee('Enter 6-digit SMS code')
-            ->assertSee('Resend email verification link');
+            ->assertSee('Enter 6-digit email code')
+            ->assertSee('Resend verification email');
 
         // Clicking email link immediately creates User and logs in
         $this->get($capturedUrl)->assertRedirect(route('profile.create'));
@@ -504,5 +505,113 @@ class RegistrationAntiSpamTest extends TestCase
 
         $this->assertAuthenticated();
         $this->assertSame('crossdevice@example.com', auth()->user()->email);
+    }
+
+    public function test_patient_can_verify_registration_with_six_digit_email_otp(): void
+    {
+        Notification::fake();
+        $capturedEmailOtp = null;
+
+        $this->post('/auth/register', [
+            'name' => 'Marco Lim',
+            'date_of_birth' => '1992-05-14',
+            'email' => 'marco.lim@example.com',
+            'phone' => '0917 666 7788',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+            'terms' => '1',
+        ])->assertRedirect(route('registration.verify.notice'));
+
+        Notification::assertSentTo(
+            new AnonymousNotifiable,
+            PendingRegistrationVerifyEmail::class,
+            function (PendingRegistrationVerifyEmail $notification) use (&$capturedEmailOtp): bool {
+                $capturedEmailOtp = $notification->emailOtp;
+
+                return true;
+            }
+        );
+
+        $this->assertMatchesRegularExpression('/^\d{6}$/', (string) $capturedEmailOtp);
+        $pending = PendingRegistration::firstOrFail();
+
+        $this->post('/register/verify-email-otp', [
+            'token' => $pending->token,
+            'email_otp' => $capturedEmailOtp,
+        ])->assertRedirect(route('profile.create'));
+
+        $this->assertAuthenticated();
+        $this->assertDatabaseCount('pending_registrations', 0);
+
+        $user = User::where('email', 'marco.lim@example.com')->firstOrFail();
+        $this->assertNotNull($user->email_verified_at);
+    }
+
+    public function test_wrong_email_otp_locks_after_five_attempts_until_resend_and_rejects_expired_code(): void
+    {
+        Notification::fake();
+        $resentEmailOtp = null;
+
+        $pending = PendingRegistration::create([
+            'token' => str_repeat('b', 64),
+            'name' => 'Email Lock User',
+            'email' => 'lock@example.com',
+            'canonical_email' => 'lock@example.com',
+            'phone' => '+639171230099',
+            'date_of_birth' => '1995-01-01',
+            'password' => Hash::make('Password123!'),
+            'email_token_hash' => hash('sha256', 'email-token'),
+            'email_otp_hash' => Hash::make('123456'),
+            'email_otp_expires_at' => now()->addMinutes(15),
+            'email_otp_attempts' => 0,
+            'phone_otp_hash' => '',
+            'phone_otp_expires_at' => now(),
+            'last_email_sent_at' => now()->subMinutes(2),
+            'expires_at' => now()->addMinutes(60),
+        ]);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/register/verify-email-otp', [
+                'token' => $pending->token,
+                'email_otp' => '999999',
+            ])->assertUnprocessable()->assertJsonValidationErrors(['email_otp']);
+        }
+
+        // Even the correct code is locked until a new verification email is sent
+        $this->postJson('/register/verify-email-otp', [
+            'token' => $pending->token,
+            'email_otp' => '123456',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['email_otp']);
+
+        $this->postJson('/register/resend-email', ['token' => $pending->token])->assertOk();
+
+        Notification::assertSentTo(
+            new AnonymousNotifiable,
+            PendingRegistrationVerifyEmail::class,
+            function (PendingRegistrationVerifyEmail $notification) use (&$resentEmailOtp): bool {
+                $resentEmailOtp = $notification->emailOtp;
+
+                return true;
+            }
+        );
+
+        $this->assertMatchesRegularExpression('/^\d{6}$/', (string) $resentEmailOtp);
+
+        // Expired OTP is rejected even if attempts were reset
+        $pending->forceFill(['email_otp_expires_at' => now()->subMinute()])->save();
+        $this->postJson('/register/verify-email-otp', [
+            'token' => $pending->token,
+            'email_otp' => $resentEmailOtp,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['email_otp']);
+
+        // Valid expiry + fresh code succeeds
+        $pending->forceFill(['email_otp_expires_at' => now()->addMinutes(15)])->save();
+        $this->post('/register/verify-email-otp', [
+            'token' => $pending->token,
+            'email_otp' => $resentEmailOtp,
+        ])->assertRedirect(route('profile.create'));
+
+        $this->assertAuthenticated();
+        $this->assertDatabaseHas('users', ['email' => 'lock@example.com']);
     }
 }
