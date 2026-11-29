@@ -17,42 +17,44 @@
 
 <body>
     <div class="app-shell" id="home">
-        @if(auth()->check() && ! auth()->user()->isStaff())
+        @if(auth()->check() && !auth()->user()->isStaff())
             @include('partials.patient-topbar')
         @else
-        <div class="site-header">
-            <a class="brand"
-                href="{{ auth()->check() ? (auth()->user()->isStaff() ? route('admin.dashboard', [], false) : '#home') : '#home' }}"
-                aria-label="M.O.A home">
-                <span class="brand-mark"><i></i><i></i></span>
-                <span>M.O.A</span>
-            </a>
-            <nav class="main-nav" id="main-navigation" aria-label="Main navigation">
-                <a class="active" href="#home">Home</a>
-                <a href="#catalog">Catalog</a>
-                <a href="#services">Services</a>
-                <a href="#about">Our story</a>
-            </nav>
-            <div class="header-actions">
-                @auth
-                    <a class="text-button" href="{{ auth()->user()->isStaff() ? route('admin.dashboard', [], false) : route('dashboard', [], false) }}">{{ auth()->user()->isStaff() ? 'Dashboard' : 'My Account' }}</a>
-                    @if(auth()->user()->isStaff())
+            <div class="site-header">
+                <a class="brand"
+                    href="{{ auth()->check() ? (auth()->user()->isStaff() ? route('admin.dashboard', [], false) : '#home') : '#home' }}"
+                    aria-label="M.O.A home">
+                    <span class="brand-mark"><i></i><i></i></span>
+                    <span>M.O.A</span>
+                </a>
+                <nav class="main-nav" id="main-navigation" aria-label="Main navigation">
+                    <a class="active" href="#home">Home</a>
+                    <a href="#catalog">Catalog</a>
+                    <a href="#services">Services</a>
+                    <a href="#about">Our story</a>
+                </nav>
+                <div class="header-actions">
+                    @auth
+                        <a class="text-button"
+                            href="{{ auth()->user()->isStaff() ? route('admin.dashboard', [], false) : route('dashboard', [], false) }}">{{ auth()->user()->isStaff() ? 'Dashboard' : 'My Account' }}</a>
+                        @if(auth()->user()->isStaff())
+                            <button class="button button-teal button-small" data-open-booking>Book an appointment
+                                <span>↗</span></button>
+                        @else
+                            <a class="button button-teal button-small"
+                                href="{{ route('patient.appointments.create', [], false) }}">Book an appointment
+                                <span>↗</span></a>
+                        @endif
+                    @else
+                        <button class="text-button" data-open-auth>Log in</button>
                         <button class="button button-teal button-small" data-open-booking>Book an appointment
                             <span>↗</span></button>
-                    @else
-                        <a class="button button-teal button-small" href="{{ route('patient.appointments.create', [], false) }}">Book an appointment
-                            <span>↗</span></a>
-                    @endif
-                @else
-                    <button class="text-button" data-open-auth>Log in</button>
-                    <button class="button button-teal button-small" data-open-booking>Book an appointment
-                        <span>↗</span></button>
-                @endauth
+                    @endauth
+                </div>
+                <button class="menu-button" type="button" data-menu-toggle aria-expanded="false"
+                    aria-controls="main-navigation" aria-label="Open menu"><span class="menu-icon"
+                        aria-hidden="true"><i></i><i></i><i></i></span></button>
             </div>
-            <button class="menu-button" type="button" data-menu-toggle aria-expanded="false"
-                aria-controls="main-navigation" aria-label="Open menu"><span class="menu-icon"
-                    aria-hidden="true"><i></i><i></i><i></i></span></button>
-        </div>
         @endif
 
         <main>
@@ -62,7 +64,7 @@
                     <h1>Your Vision and<br><em>Eye Care Specialist</em></h1>
                     <div class="hero-text"><span class="eyebrow-line"></span>See better, be more confident.</div>
                     <div class="hero-actions">
-                        <a class="play-link" href="#about"><span class="play-icon">▶</span> Why M.O.A?</a>
+                        <a class="play-link" href="#mission-vission"><span class="play-icon">▶</span> Why M.O.A?</a>
                     </div>
                     <div class="hero-proof">
                         <div class="avatar-stack"><span>AM</span><span>JS</span><span>RK</span><b>+</b></div>
@@ -107,35 +109,30 @@
             <section class="trusted-row social-plug-row" aria-label="Follow us on social media">
                 <span>FOLLOW US</span>
                 @foreach($socialLinks as $social)
-                    <a class="social-plug-link"
-                       href="{{ $social['url'] }}"
-                       @if($social['url'] !== '#') target="_blank" rel="noopener noreferrer" @endif>
+                    <a class="social-plug-link" href="{{ $social['url'] }}" @if($social['url'] !== '#') target="_blank"
+                    rel="noopener noreferrer" @endif>
                         <i class="{{ $social['icon'] }}" aria-hidden="true"></i>
                         <strong>{{ $social['label'] }}</strong>
                     </a>
                 @endforeach
             </section>
 
-            <section class="section catalog-section" id="catalog">
+            <section class="quote-section">
                 
             </section>
 
-            <section class="experience-section" id="services">
-                <div class="experience-image"><img src="asset\img\876960831_1675222044216492_3835854621836991119_n.jpg"
+            <section class="experience-section" id="mission-vission">
+                <div class="experience-image"><img src="asset\img\doc_moa.jpg"
                         alt="Eye examination at M.O.A"></div>
                 <div class="experience-copy">
-                    <h2>Clarity is a<br><em>beautiful thing.</em></h2>
-                    <p>From your first eye exam to the frame you never want to take off, we make every part of your eye
-                        care feel effortless.</p>
-                    <div class="service-list">
-                        <div><span>01</span><strong>Comprehensive eye exams</strong><small>Clear answers, not just a
-                                prescription.</small></div>
-                        <div><span>02</span><strong>Personal styling</strong><small>Find frames that feel like
-                                you.</small></div>
-                        <div><span>03</span><strong>Contact lens fitting</strong><small>Comfortable vision, all day
-                                long.</small></div>
-                    </div><button class="button button-outline" data-open-booking>Explore our services
-                        <span>↗</span></button>
+                    <h2>Our <em>Vision</em></h2>
+                    <p class="justified-text">A world without vision problem.</p>
+                    <h2>Our <em>Mission</em></h2>
+                    <p class="justified-text">M.O.A Optical Clinic is a top choice in optometric industry committed to provide excellent
+                        customer service through efficient services of our dedicated, competent and God-fearing
+                        managers, doctors, and staff.<br><br>We are committed to provide the best and affordable eye care
+                        products and optometric services to the community being equipped with state of the art
+                        equipments and technologies.</p>
                 </div>
             </section>
 
@@ -146,6 +143,11 @@
                     <div><strong>Johnmar Manalo</strong><small>M.O.A patient since 2019</small></div>
                 </div>
             </section>
+
+            <section class="experience-section" id="services">
+
+            </section>
+
         </main>
         <footer><a class="brand"
                 href="{{ auth()->check() ? (auth()->user()->isStaff() ? route('admin.dashboard', [], false) : '#home') : '#home' }}"><span
@@ -163,8 +165,12 @@
             <form id="booking-form">
                 <div class="booking-step active-step" data-step="1"><label>Choose your date and time</label>
                     @php($calendar = \App\Support\BookingRules::monthCalendar())
-                    <p class="date-rules-note" style="font-size:12px;margin:0 0 10px;opacity:.75;">Appointments must be booked at least {{ \App\Support\BookingRules::LEAD_DAYS }} days ahead, max {{ \App\Support\BookingRules::DAILY_LIMIT }} per day. Consultations are offered at 10:00 AM, 1:00 PM, and 3:00 PM.</p>
-                    <div class="cal-shell" data-modal-calendar data-prev-month="{{ $calendar['prevMonth'] }}" data-next-month="{{ $calendar['nextMonth'] }}">
+                    <p class="date-rules-note" style="font-size:12px;margin:0 0 10px;opacity:.75;">Appointments must be
+                        booked at least {{ \App\Support\BookingRules::LEAD_DAYS }} days ahead, max
+                        {{ \App\Support\BookingRules::DAILY_LIMIT }} per day. Consultations are offered at 10:00 AM,
+                        1:00 PM, and 3:00 PM.</p>
+                    <div class="cal-shell" data-modal-calendar data-prev-month="{{ $calendar['prevMonth'] }}"
+                        data-next-month="{{ $calendar['nextMonth'] }}">
                         <div class="cal-header">
                             <button type="button" class="cal-nav" data-modal-cal-prev {{ $calendar['canPrev'] ? '' : 'disabled' }} aria-label="Previous month">
                                 <i class="bx bx-chevron-left"></i>
@@ -174,13 +180,14 @@
                                 <i class="bx bx-chevron-right"></i>
                             </button>
                         </div>
-                        <div class="cal-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+                        <div class="cal-weekdays" aria-hidden="true">
+                            <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+                        </div>
                         <div class="cal-grid" data-modal-cal-grid role="group" aria-label="Choose an appointment date">
                             @foreach($calendar['days'] as $day)
                                 <button type="button"
                                     class="cal-day {{ $day['in_month'] ? '' : 'outside' }} {{ $day['is_today'] ? 'is-today' : '' }} {{ $day['available'] ? '' : 'unavailable' }}"
-                                    data-day="{{ $day['date'] }}"
-                                    data-reason="{{ $day['reason'] ?? '' }}"
+                                    data-day="{{ $day['date'] }}" data-reason="{{ $day['reason'] ?? '' }}"
                                     aria-label="{{ \Carbon\Carbon::parse($day['date'])->format('l, F j, Y') }}{{ $day['available'] ? '' : ' (Unavailable)' }}">
                                     <strong>{{ $day['day'] }}</strong>
                                     @if($day['is_today'])
@@ -200,7 +207,9 @@
                         <span class="cal-legend-item"><i class="cal-swatch unavail"></i> Unavailable / Full</span>
                     </div>
                     <p class="date-reason" data-date-reason role="alert" hidden></p>
-                    <div class="times"><button type="button" class="time selected" data-time="10:00">10:00 AM</button><button type="button" class="time" data-time="13:00">1:00 PM</button><button type="button" class="time" data-time="15:00">3:00 PM</button></div>
+                    <div class="times"><button type="button" class="time selected" data-time="10:00">10:00
+                            AM</button><button type="button" class="time" data-time="13:00">1:00 PM</button><button
+                            type="button" class="time" data-time="15:00">3:00 PM</button></div>
                 </div>
                 <div class="booking-step" data-step="2"><label>What can we help with?</label>
                     <div class="choice-grid"><button type="button" class="choice selected"
@@ -223,13 +232,18 @@
             <div class="replace-panel" data-replace-panel hidden>
                 <h3>One appointment per account</h3>
                 <p data-replace-policy></p>
-                <p class="replace-current"><strong>Your current appointment:</strong><br><span data-replace-current></span></p>
+                <p class="replace-current"><strong>Your current appointment:</strong><br><span
+                        data-replace-current></span></p>
                 <label>Reason for cancelling your current appointment
-                    <textarea rows="3" maxlength="500" data-replace-reason placeholder="e.g. I need a different date"></textarea>
+                    <textarea rows="3" maxlength="500" data-replace-reason
+                        placeholder="e.g. I need a different date"></textarea>
                 </label>
-                <label class="check-row"><input type="checkbox" data-replace-agree> I understand the policy and agree to cancel my previous appointment to book this new one.</label>
+                <label class="check-row"><input type="checkbox" data-replace-agree> I understand the policy and agree to
+                    cancel my previous appointment to book this new one.</label>
                 <p class="date-reason" data-replace-error role="alert" hidden></p>
-                <div class="form-actions"><button type="button" class="button button-quiet" data-replace-keep>Keep my current appointment</button><button type="button" class="button button-teal" data-replace-confirm>Cancel previous &amp; book new</button></div>
+                <div class="form-actions"><button type="button" class="button button-quiet" data-replace-keep>Keep my
+                        current appointment</button><button type="button" class="button button-teal"
+                        data-replace-confirm>Cancel previous &amp; book new</button></div>
             </div>
             <div class="booking-success" hidden>
                 <div class="success-icon">✓</div>
@@ -276,7 +290,7 @@
             </div>
         </div>
     </div>
-    @if(auth()->check() && ! auth()->user()->isStaff())@include('partials.patient-logout', ['bindMenu' => false])@endif
+    @if(auth()->check() && !auth()->user()->isStaff())@include('partials.patient-logout', ['bindMenu' => false])@endif
 </body>
 
 </html>

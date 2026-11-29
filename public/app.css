@@ -203,6 +203,9 @@ a {
     padding-top: 27px;
     z-index: 1;
 }
+.hero section {
+    min-height: 100px;
+}
 .eyebrow,
 .modal-kicker {
     font-size: 10px;
@@ -560,7 +563,7 @@ blockquote em {
 .experience-copy p {
     color: #77716c;
     line-height: 1.8;
-    max-width: 330px;
+    max-width: 450px;
 }
 .service-list {
     margin-top: 40px;
@@ -4129,4 +4132,9 @@ pre,
 .patient-content .admin-validation {
     margin: 0 0 22px;
     font-size: 13px;
+}
+
+.justified-text {
+    text-align: justify;
+    hyphens: auto;
 }

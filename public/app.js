@@ -168,6 +168,30 @@ document.querySelectorAll('a[href="#home"], a[href="/#home"]').forEach((link) =>
     }),
 );
 
+document.querySelectorAll('a[href="#about"], a[href="/#about"]').forEach((link) =>
+    link.addEventListener("click", (event) => {
+        if (window.location.pathname === "/") {
+            event.preventDefault();
+            window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+            if (window.location.hash !== "#about") {
+                history.replaceState(null, "", "#about");
+            }
+        }
+    }),
+);
+
+document.querySelectorAll('a[href="#mission-vission"], a[href="/#mission-vission"]').forEach((link) =>
+    link.addEventListener("click", (event) => {
+        if (window.location.pathname === "/") {
+            event.preventDefault();
+            window.scrollTo({ top: 825, behavior: "smooth" });
+            if (window.location.hash !== "#mission-vission") {
+                history.replaceState(null, "", "#mission-vission");
+            }
+        }
+    }),
+);
+
 let currentStep = 1;
 const updateBookingStep = () => {
     document
