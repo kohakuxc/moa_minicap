@@ -42,7 +42,7 @@ class InventoryBatch extends Model
 
     public function isExpired(): bool
     {
-        return $this->expiration_date !== null && $this->expiration_date->isPast();
+        return $this->expiration_date !== null && $this->expiration_date->lt(now()->startOfDay());
     }
 
     public function isExpiringSoon(int $days = 60): bool

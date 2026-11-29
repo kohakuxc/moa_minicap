@@ -130,7 +130,7 @@
                     </label>
                     <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                         Fabrication Notes
-                        <input type="text" name="lab_notes" placeholder="e.g. Drill-mount rimless, bevel groove" style="padding: 7px; border: 1px solid #D5CBC0; border-radius: 8px;">
+                        <textarea name="lab_notes" rows="1" data-auto-grow class="auto-grow-textarea" placeholder="e.g. Drill-mount rimless, bevel groove" style="padding: 7px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;"></textarea>
                     </label>
                 </div>
             </div>
@@ -159,34 +159,34 @@
 
     <!-- 2. Eyewear Inventory Manager (Frames & Stock) -->
     <section class="admin-panel" style="margin-top: 0;">
-        <div class="admin-section-head">
+        <div class="admin-section-head" style="flex-direction: column; align-items: stretch; gap: 14px;">
             <div>
                 <h2>Optical frames inventory</h2>
                 <p>Quick stock lookup. Manage batches, suppliers, &amp; monthly sheets in the dedicated Inventory module.</p>
             </div>
-            <div style="display: flex; gap: 8px; align-items: center;">
-                <a href="{{ route('admin.inventory.index') }}" class="button button-quiet" style="font-size: 12px;">
+            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                <a href="{{ route('admin.inventory.index') }}" class="button button-quiet" style="font-size: 12px; padding: 9px 14px; gap: 6px; border-radius: 8px; white-space: nowrap; background: #FAF7F2; color: var(--ink); border: 1px solid #D5CBC0;">
                     <i class="bx bx-package"></i> Open Inventory
                 </a>
                 @can('manageCatalog', \App\Models\Frame::class)
                 <details style="position: relative;">
-                <summary class="button button-quiet" style="font-size: 12px; cursor: pointer;"><i class="bx bx-plus"></i> New Frame SKU</summary>
-                <div style="position: absolute; right: 0; top: 100%; width: 360px; background: #fff; border: 1px solid #E5DFD7; border-radius: 12px; padding: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); z-index: 20; margin-top: 6px;">
+                <summary class="button button-teal" style="font-size: 12px; padding: 9px 14px; gap: 6px; border-radius: 8px; white-space: nowrap; cursor: pointer; list-style: none;"><i class="bx bx-plus"></i> New Frame SKU</summary>
+                <div style="position: absolute; left: 0; top: 100%; width: min(380px, calc(100vw - 32px)); background: #fff; border: 1px solid #E5DFD7; border-radius: 12px; padding: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); z-index: 20; margin-top: 6px; box-sizing: border-box;">
                     <form method="POST" action="{{ route('admin.dispensing.frames.store') }}" style="display: flex; flex-direction: column; gap: 8px;">
                         @csrf
                         <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">Register Eyewear Frame</div>
-                        <input type="text" name="sku" placeholder="SKU (e.g. MOA-AT-009)" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                            <input type="text" name="brand" placeholder="Brand" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                            <input type="text" name="model_name" placeholder="Model Name" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                        <input type="text" name="sku" placeholder="SKU (e.g. MOA-AT-009)" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
+                            <input type="text" name="brand" placeholder="Brand" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                            <input type="text" name="model_name" placeholder="Model Name" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                         </div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                            <select name="category" style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
+                            <select name="category" style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                                 <option value="spectacle">Spectacle</option>
                                 <option value="sunglasses">Sunglasses</option>
                                 <option value="reading">Reading</option>
                             </select>
-                            <select name="shape" style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                            <select name="shape" style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                                 <option value="rectangular">Rectangular</option>
                                 <option value="round">Round</option>
                                 <option value="cat-eye">Cat-Eye</option>
@@ -194,24 +194,24 @@
                                 <option value="geometric">Geometric</option>
                             </select>
                         </div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                            <input type="text" name="material" placeholder="Material (e.g. titanium)" value="acetate" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                            <input type="text" name="color" placeholder="Color" value="Black" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
+                            <input type="text" name="material" placeholder="Material (e.g. titanium)" value="acetate" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                            <input type="text" name="color" placeholder="Color" value="Black" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                         </div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
-                            <input type="number" name="eye_size" placeholder="Eye mm" value="52" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                            <input type="number" name="bridge_size" placeholder="Bridge mm" value="18" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                            <input type="number" name="temple_length" placeholder="Temple mm" value="140" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;">
+                            <input type="number" name="eye_size" placeholder="Eye mm" value="52" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                            <input type="number" name="bridge_size" placeholder="Bridge mm" value="18" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                            <input type="number" name="temple_length" placeholder="Temple mm" value="140" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                         </div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                            <input type="number" step="0.01" name="retail_price" placeholder="Retail (PHP)" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                            <input type="number" step="0.01" name="cost_price" placeholder="Cost (PHP)" style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
+                            <input type="number" step="0.01" name="retail_price" placeholder="Retail (PHP)" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                            <input type="number" step="0.01" name="cost_price" placeholder="Cost (PHP)" style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                         </div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                            <input type="number" name="stock_quantity" placeholder="Initial Stock" value="10" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                            <input type="number" name="reorder_threshold" placeholder="Safe Threshold" value="4" required style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
+                            <input type="number" name="stock_quantity" placeholder="Initial Stock" value="10" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                            <input type="number" name="reorder_threshold" placeholder="Safe Threshold" value="4" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                         </div>
-                        <input type="text" name="supplier_name" placeholder="Supplier / Artisan Vendor" style="padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
+                        <input type="text" name="supplier_name" placeholder="Supplier / Artisan Vendor" style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
                         <input type="hidden" name="gender" value="unisex">
                         <button type="submit" class="button button-teal" style="font-size: 12px; margin-top: 4px;">Save Frame SKU</button>
                     </form>

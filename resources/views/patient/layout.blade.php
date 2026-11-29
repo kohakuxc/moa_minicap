@@ -23,6 +23,11 @@
         </main>
     </div>
     @include('partials.patient-logout')
+    <script>
+        const autoGrowTextarea = (el) => { el.style.height = ''; if (!el.value) return; el.style.height = 'auto'; if (el.scrollHeight > 0) el.style.height = el.scrollHeight + 'px'; };
+        document.querySelectorAll('[data-auto-grow]').forEach(autoGrowTextarea);
+        document.addEventListener('input', (event) => { if (event.target.matches('[data-auto-grow]')) autoGrowTextarea(event.target); });
+    </script>
     @stack('modals')
     @stack('scripts')
 </body>

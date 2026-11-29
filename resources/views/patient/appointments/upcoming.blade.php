@@ -36,8 +36,8 @@
                     <details class="cancel-details">
                         <summary>Cancel</summary>
                         <form method="POST" action="{{ route('appointments.cancel', $appointment, false) }}">@csrf
-                            @method('DELETE')<input name="reason" required minlength="5" maxlength="500" placeholder="Reason for cancelling"
-                                aria-label="Cancellation reason"><button class="text-button" type="submit">Confirm
+                            @method('DELETE')<textarea name="reason" rows="1" data-auto-grow class="auto-grow-textarea" required minlength="5" maxlength="500" placeholder="Reason for cancelling"
+                                aria-label="Cancellation reason"></textarea><button class="text-button" type="submit">Confirm
                                 cancellation</button></form>
                 </details>@endif
     </article>@empty<div class="records-empty"><span><i class="bx bx-calendar-x"></i></span>

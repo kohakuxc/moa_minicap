@@ -6,6 +6,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\ClinicalController;
+use App\Http\Controllers\ConsultationController;
 use App\Http\Controllers\DispensingController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\LabOrderController;
@@ -36,10 +37,10 @@ Route::get('/register/verify-email/{token}/{emailToken}', [AuthController::class
     ->middleware(['guest', 'signed', 'throttle:10,1'])
     ->name('registration.verify-email');
 Route::post('/register/verify-email-otp', [AuthController::class, 'verifyPendingEmailOtp'])
-    ->middleware(['guest', 'throttle:10,1,verify-email-otp'])
+    ->middleware(['guest', 'throttle:20,1,verify-email-otp'])
     ->name('registration.verify-email-otp');
 Route::post('/register/verify-otp', [AuthController::class, 'verifyPendingOtp'])
-    ->middleware(['guest', 'throttle:10,1,verify-sms-otp'])
+    ->middleware(['guest', 'throttle:20,1,verify-sms-otp'])
     ->name('registration.verify-otp');
 Route::post('/register/resend-otp', [AuthController::class, 'resendPendingOtp'])
     ->middleware(['guest', 'throttle:6,1,resend-sms-otp'])
@@ -51,7 +52,7 @@ Route::post('/register/cancel', [AuthController::class, 'cancelPendingRegistrati
     ->middleware('guest')
     ->name('registration.cancel');
 Route::get('/register/status', [AuthController::class, 'registrationStatus'])
-    ->middleware('throttle:60,1')
+    ->middleware('throttle:120,1,registration-status')
     ->name('registration.status');
 Route::post('/auth/login', [AuthController::class, 'login'])
     ->middleware('guest')
@@ -113,6 +114,15 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     // 3. Clinical EHR & Digital Prescription Builder (Optometrist)
     Route::get('/clinical', [ClinicalController::class, 'index'])->name('clinical');
     Route::post('/clinical/examinations', [ClinicalController::class, 'storeExamination'])->name('examinations.store');
+
+    // 3b. Optometry Consultation Form Module (All Clinic Staff)
+    Route::prefix('consultations')->name('consultations.')->group(function (): void {
+        Route::get('/', [ConsultationController::class, 'index'])->name('index');
+        Route::post('/', [ConsultationController::class, 'store'])->name('store');
+        Route::get('/{consultation}', [ConsultationController::class, 'show'])->name('show');
+        Route::patch('/{consultation}', [ConsultationController::class, 'update'])->name('update');
+        Route::get('/{consultation}/print', [ConsultationController::class, 'print'])->name('print');
+    });
 
     // 4. Front-Desk & Queue Management (Receptionist)
     Route::get('/queue', [QueueController::class, 'index'])->name('queue');

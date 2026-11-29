@@ -23,7 +23,7 @@ class StockMovement extends Model
 
     public const TYPES = [
         self::TYPE_OPENING => 'Opening Balance',
-        self::TYPE_RECEIVE => 'Stock Received (PO)',
+        self::TYPE_RECEIVE => 'Stock Received',
         self::TYPE_SALE => 'POS Sale / Dispensed',
         self::TYPE_RETURN => 'Customer Return / Refund',
         self::TYPE_ADJUSTMENT => 'Manual Adjustment',

@@ -10,6 +10,12 @@
     </div>
     </div>
 
+    @error('rate_limit')
+        <div class="auth-form-note" role="alert" style="margin: 0 0 16px; padding: 12px 14px; border: 1px solid #d59b8d; border-radius: 8px; background: #fff6f4; color: #7a2d23;">
+            {{ $message }}
+        </div>
+    @enderror
+
     @error('duplicate_account')
         <div class="auth-form-note" role="alert" style="margin: 0 0 16px; padding: 12px 14px; border: 1px solid #d59b8d; border-radius: 8px; background: #fff6f4; color: #7a2d23;">
             <strong>Possible existing account:</strong> {{ $message }}

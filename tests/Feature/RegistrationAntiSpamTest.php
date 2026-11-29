@@ -614,4 +614,34 @@ class RegistrationAntiSpamTest extends TestCase
         $this->assertAuthenticated();
         $this->assertDatabaseHas('users', ['email' => 'lock@example.com']);
     }
+
+    public function test_registration_rate_limit_shows_friendly_error_on_form_and_429_on_json(): void
+    {
+        Notification::fake();
+
+        $key = 'registration|127.0.0.1';
+        for ($i = 0; $i < 15; $i++) {
+            \Illuminate\Support\Facades\RateLimiter::hit($key, 600);
+        }
+
+        $this->post('/auth/register', [
+            'name' => 'Rate Limited User',
+            'date_of_birth' => '1995-01-01',
+            'email' => 'ratelimited@example.com',
+            'phone' => '09175551234',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+            'terms' => '1',
+        ])->assertRedirect()->assertSessionHasErrors(['rate_limit']);
+
+        $this->postJson('/auth/register', [
+            'name' => 'Rate Limited User',
+            'date_of_birth' => '1995-01-01',
+            'email' => 'ratelimited@example.com',
+            'phone' => '09175551234',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+            'terms' => '1',
+        ])->assertStatus(429);
+    }
 }

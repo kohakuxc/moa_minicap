@@ -215,7 +215,7 @@
                     <option value="no_show" @selected($appointment->status === 'no_show')>No-Show</option>
                 </select>
                 <input type="datetime-local" name="starts_at" value="{{ $appointment->starts_at->format('Y-m-d\TH:i') }}" aria-label="Appointment time">
-                <input name="reason" placeholder="Reason if status change" aria-label="Reason">
+                <textarea name="reason" rows="1" data-auto-grow class="auto-grow-textarea" placeholder="Reason if status change" aria-label="Reason"></textarea>
                 <button class="button button-quiet" type="submit" data-admin-submit>Update</button>
             </form>
         </article>

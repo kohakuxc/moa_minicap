@@ -50,8 +50,19 @@ class AuthController extends Controller
     public function register(Request $request, TurnstileService $turnstile, SmsService $sms)
     {
         $registrationKey = 'registration|'.$request->ip();
-        abort_if(RateLimiter::tooManyAttempts($registrationKey, 5), 429, 'Too many registration attempts. Please try again later.');
-        RateLimiter::hit($registrationKey, 900);
+        if (RateLimiter::tooManyAttempts($registrationKey, 15)) {
+            $seconds = RateLimiter::availableIn($registrationKey);
+            $msg = "Too many registration attempts. Please try again in {$seconds} seconds.";
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $msg, 'retry_after' => $seconds], 429);
+            }
+
+            return back()
+                ->withInput($request->except(['password', 'password_confirmation']))
+                ->withErrors(['rate_limit' => $msg]);
+        }
+        RateLimiter::hit($registrationKey, 600);
 
         if (! $turnstile->verify($request->input('cf-turnstile-response'), $request->ip())) {
             throw ValidationException::withMessages([

@@ -2536,9 +2536,11 @@ h2,
     background: #fff;
     box-shadow: 0 8px 20px #5e442315;
 }
-.cancel-details input {
+.cancel-details input,
+.cancel-details textarea {
     width: 125px;
     border: 1px solid var(--line);
+    border-radius: 8px;
     padding: 7px;
     font: inherit;
     font-size: 10px;
@@ -2783,8 +2785,9 @@ body {
     border-color: #9aabe4;
 }
 .button-quiet {
-    background: #8fe9e4;
-    color: #ffffff;
+    background: #dff6f4;
+    color: #0e3a46;
+    border: 1px solid #9bdad6;
 }
 .hero-orb {
     background: #4cc9f0;
@@ -3118,6 +3121,7 @@ body {
 .admin-availability-form input,
 .admin-update-form input,
 .admin-update-form select,
+.admin-update-form textarea,
 .prescription-form input,
 .prescription-form select {
     width: 100%;
@@ -3391,7 +3395,7 @@ nav[aria-label*="Pagination"] svg {
         grid-column: 1 / -1;
         grid-template-columns: 1fr 1fr;
     }
-    .admin-update-form input[name="reason"] {
+    .admin-update-form [name="reason"] {
         grid-column: 1 / -1;
     }
     .admin-update-form .button {
@@ -4132,6 +4136,25 @@ pre,
 .patient-content .admin-validation {
     margin: 0 0 22px;
     font-size: 13px;
+}
+.auto-grow-textarea {
+    box-sizing: border-box;
+    font-family: inherit;
+    line-height: 1.45;
+    resize: none !important;
+    overflow: hidden !important;
+    overflow-wrap: break-word;
+    word-break: break-word;
+}
+.admin-portal input:not([type="checkbox"]):not([type="radio"]),
+.admin-portal select,
+.admin-portal textarea,
+.patient-portal input:not([type="checkbox"]):not([type="radio"]),
+.patient-portal select,
+.patient-portal textarea {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 .justified-text {

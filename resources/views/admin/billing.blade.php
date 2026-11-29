@@ -115,7 +115,7 @@
                         </summary>
                         <form method="POST" action="{{ route('admin.billing.refund', $inv) }}" style="margin-top: 6px; text-align: left;" onsubmit="return confirm('Authorize refund for this invoice? Physical inventory frames will be automatically restocked.');">
                             @csrf
-                            <input type="text" name="refund_reason" placeholder="Refund justification..." required style="width: 100%; padding: 4px; font-size: 11px; border: 1px solid #DDD; border-radius: 8px; box-sizing: border-box; margin-bottom: 4px;">
+                            <textarea name="refund_reason" rows="1" data-auto-grow class="auto-grow-textarea" placeholder="Refund justification..." required style="width: 100%; padding: 6px; font-size: 11px; border: 1px solid #DDD; border-radius: 8px; box-sizing: border-box; margin-bottom: 4px;"></textarea>
                             <button type="submit" class="button" style="background: #C53030; color: #fff; font-size: 10px; padding: 4px 8px; width: 100%;">
                                 Confirm Refund
                             </button>

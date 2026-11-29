@@ -96,7 +96,7 @@
             </label>
             <label style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                 Reason
-                <input type="text" name="reason" placeholder="e.g. Annual Medical Leave, Ophthalmology Conference" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
+                <textarea name="reason" rows="1" data-auto-grow class="auto-grow-textarea" placeholder="e.g. Annual Medical Leave, Ophthalmology Conference" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;"></textarea>
             </label>
             <button class="button button-quiet" type="submit" style="grid-column: 1 / -1; justify-self: start;">
                 Register Leave Block

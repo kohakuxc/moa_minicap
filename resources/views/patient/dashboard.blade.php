@@ -143,7 +143,7 @@
                 <form method="POST" action="{{ route('appointments.cancel', $nextAppointment, false) }}" class="cancel-form">@csrf
                     @method('DELETE')
                     <label for="cancel-reason">Reason for cancelling</label>
-                    <textarea id="cancel-reason" name="reason" required minlength="5" maxlength="500" rows="3" placeholder="At least 5 characters"></textarea>
+                    <textarea id="cancel-reason" name="reason" required minlength="5" maxlength="500" rows="3" data-auto-grow class="auto-grow-textarea" placeholder="At least 5 characters"></textarea>
                     <div class="logout-actions">
                         <button class="button button-quiet" type="button" data-close-cancel>Keep appointment</button>
                         <button class="button button-dark" type="submit">Confirm cancellation</button>

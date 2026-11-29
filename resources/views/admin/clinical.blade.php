@@ -82,20 +82,50 @@
                     </div>
                 @endif
 
+                <?php $selectedConsultation = $selectedConsultation ?? null; ?>
+                @if($selectedConsultation)
+                    <div style="background: rgba(100, 188, 180, 0.1); border: 1px solid var(--moa-teal); border-radius: 8px; padding: 12px 14px; font-size: 13px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                            <strong>Loaded from Consultation {{ $selectedConsultation->record_number }}</strong>
+                            <a href="{{ route('admin.consultations.show', $selectedConsultation) }}" style="font-size: 12px; font-weight: 600; color: #164e63;">View Form</a>
+                        </div>
+                        <small style="color: #3D342C;">
+                            Patient: {{ $selectedConsultation->patient_name }} ({{ ucfirst($selectedConsultation->patient_type) }})
+                            @if(! $selectedConsultation->patient_id)
+                                · <em>Walk-in without portal account — select/create patient above to save EHR exam.</em>
+                            @endif
+                        </small>
+                        <div style="margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(22,78,99,0.25); font-size: 12px;">
+                            <div><strong>AR Reading:</strong> OD {{ $selectedConsultation->formatEyeRx('ar', 'od') }} | OS {{ $selectedConsultation->formatEyeRx('ar', 'os') }}</div>
+                            <div><strong>VA (Uncorrected):</strong> PH {{ $selectedConsultation->va_uncorrected_ph ?: '—' }} | OD {{ $selectedConsultation->va_uncorrected_od ?: '—' }} | OS {{ $selectedConsultation->va_uncorrected_os ?: '—' }}</div>
+                            <div><strong>Habitual Rx:</strong> OD {{ $selectedConsultation->formatEyeRx('habitual', 'od') }} | OS {{ $selectedConsultation->formatEyeRx('habitual', 'os') }}</div>
+                            @if($selectedConsultation->ocular_history || $selectedConsultation->medical_history)
+                                <div><strong>History:</strong> {{ $selectedConsultation->ocular_history ?: '—' }} · Medical: {{ $selectedConsultation->medical_history ?: '—' }}</div>
+                            @endif
+                            @if($selectedConsultation->remarks)
+                                <div><strong>Remarks:</strong> {{ $selectedConsultation->remarks }}</div>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+
+                @php($prefillComplaint = old('chief_complaint', $selectedConsultation?->chief_complaint ?? $selectedConsultation?->reason_for_visit ?? ''))
                 <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
                     Chief Complaint / History of Present Illness
-                    <textarea name="chief_complaint" rows="3" placeholder="e.g. Progressive blurriness at near distance since 6 months; asthenopia during computer usage." style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px; font-family: inherit;"></textarea>
+                    <textarea name="chief_complaint" rows="3" data-auto-grow class="auto-grow-textarea" placeholder="e.g. Progressive blurriness at near distance since 6 months; asthenopia during computer usage." style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px; font-family: inherit;">{{ $prefillComplaint }}</textarea>
                 </label>
 
                 <!-- Visual Acuity -->
+                @php($prefillVaOd = old('visual_acuity_od', $selectedConsultation?->manifest_od_va ?? $selectedConsultation?->va_uncorrected_od))
+                @php($prefillVaOs = old('visual_acuity_os', $selectedConsultation?->manifest_os_va ?? $selectedConsultation?->va_uncorrected_os))
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 6px;">
                     <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 12px;">
                         Visual Acuity OD (Right Eye)
-                        <input type="text" name="visual_acuity_od" placeholder="e.g. 20/40" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
+                        <input type="text" name="visual_acuity_od" placeholder="e.g. 20/40"@if($prefillVaOd !== null && $prefillVaOd !== '') value="{{ $prefillVaOd }}"@endif style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
                     </label>
                     <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 12px;">
                         Visual Acuity OS (Left Eye)
-                        <input type="text" name="visual_acuity_os" placeholder="e.g. 20/30" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
+                        <input type="text" name="visual_acuity_os" placeholder="e.g. 20/30"@if($prefillVaOs !== null && $prefillVaOs !== '') value="{{ $prefillVaOs }}"@endif style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
                     </label>
                 </div>
 
@@ -115,14 +145,14 @@
                 </div>
 
                 <!-- Biomicroscopy / Slit Lamp & Fundus Notes -->
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start;">
                     <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 12px;">
                         Anterior Segment / Slit Lamp
-                        <textarea name="slit_lamp_notes" rows="2" placeholder="Cornea clear, anterior chamber deep & quiet, lens clear OU" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12px; font-family: inherit;"></textarea>
+                        <textarea name="slit_lamp_notes" rows="2" data-auto-grow class="auto-grow-textarea" placeholder="Cornea clear, anterior chamber deep & quiet, lens clear OU" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12px; font-family: inherit;"></textarea>
                     </label>
                     <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 12px;">
                         Fundus / Posterior Segment
-                        <textarea name="fundus_notes" rows="2" placeholder="Optic disc pink, distinct margins, C/D 0.3 OU, macula intact" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12px; font-family: inherit;"></textarea>
+                        <textarea name="fundus_notes" rows="2" data-auto-grow class="auto-grow-textarea" placeholder="Optic disc pink, distinct margins, C/D 0.3 OU, macula intact" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12px; font-family: inherit;"></textarea>
                     </label>
                 </div>
             </div>
@@ -136,6 +166,18 @@
                 </div>
             </div>
 
+            <?php
+                $selectedConsultation = $selectedConsultation ?? null;
+                $cSphOd = old('sph_od', $selectedConsultation?->manifest_od_sph);
+                $cCylOd = old('cyl_od', $selectedConsultation?->manifest_od_cyl);
+                $cAxisOd = old('axis_od', $selectedConsultation?->manifest_od_axis);
+                $cAddOd = old('add_od', $selectedConsultation?->manifest_od_add ?? $selectedConsultation?->manifest_add);
+                $cSphOs = old('sph_os', $selectedConsultation?->manifest_os_sph);
+                $cCylOs = old('cyl_os', $selectedConsultation?->manifest_os_cyl);
+                $cAxisOs = old('axis_os', $selectedConsultation?->manifest_os_axis);
+                $cAddOs = old('add_os', $selectedConsultation?->manifest_os_add ?? $selectedConsultation?->manifest_add);
+                $cPd = old('pd', $selectedConsultation?->effectiveBinocularPd());
+            ?>
             <table class="ehr-table">
                 <thead>
                     <tr>
@@ -149,17 +191,17 @@
                 <tbody>
                     <tr>
                         <td><strong style="color: var(--moa-bronze);">OD (Right)</strong></td>
-                        <td><input type="number" step="0.25" name="sph_od" placeholder="-1.50"></td>
-                        <td><input type="number" step="0.25" min="-30" max="0" name="cyl_od" placeholder="-0.75"></td>
-                        <td><input type="number" name="axis_od" min="0" max="180" placeholder="90"></td>
-                        <td><input type="number" step="0.25" min="0" max="10" name="add_od" placeholder="+1.25"></td>
+                        <td><input type="number" step="0.25" name="sph_od" placeholder="-1.50"@if($cSphOd !== null) value="{{ $cSphOd }}"@endif></td>
+                        <td><input type="number" step="0.25" min="-30" max="0" name="cyl_od" placeholder="-0.75"@if($cCylOd !== null) value="{{ $cCylOd }}"@endif></td>
+                        <td><input type="number" name="axis_od" min="0" max="180" placeholder="90"@if($cAxisOd !== null) value="{{ $cAxisOd }}"@endif></td>
+                        <td><input type="number" step="0.25" min="0" max="10" name="add_od" placeholder="+1.25"@if($cAddOd !== null) value="{{ $cAddOd }}"@endif></td>
                     </tr>
                     <tr>
                         <td><strong style="color: var(--moa-bronze);">OS (Left)</strong></td>
-                        <td><input type="number" step="0.25" name="sph_os" placeholder="-1.75"></td>
-                        <td><input type="number" step="0.25" min="-30" max="0" name="cyl_os" placeholder="-0.50"></td>
-                        <td><input type="number" name="axis_os" min="0" max="180" placeholder="85"></td>
-                        <td><input type="number" step="0.25" min="0" max="10" name="add_os" placeholder="+1.25"></td>
+                        <td><input type="number" step="0.25" name="sph_os" placeholder="-1.75"@if($cSphOs !== null) value="{{ $cSphOs }}"@endif></td>
+                        <td><input type="number" step="0.25" min="-30" max="0" name="cyl_os" placeholder="-0.50"@if($cCylOs !== null) value="{{ $cCylOs }}"@endif></td>
+                        <td><input type="number" name="axis_os" min="0" max="180" placeholder="85"@if($cAxisOs !== null) value="{{ $cAxisOs }}"@endif></td>
+                        <td><input type="number" step="0.25" min="0" max="10" name="add_os" placeholder="+1.25"@if($cAddOs !== null) value="{{ $cAddOs }}"@endif></td>
                     </tr>
                 </tbody>
             </table>
@@ -167,7 +209,7 @@
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px;">
                 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 12px;">
                     Pupillary Distance (PD mm)
-                    <input type="number" step="0.5" min="20" max="100" name="pd" placeholder="e.g. 63.5" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
+                    <input type="number" step="0.5" min="20" max="100" name="pd" placeholder="e.g. 63.5"@if($cPd !== null) value="{{ $cPd }}"@endif style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
                 </label>
                 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 12px;">
                     Rx Prescription Modality
@@ -182,11 +224,11 @@
             <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 16px;">
                 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 12px;">
                     Clinical Assessment & Diagnosis
-                    <input type="text" name="diagnosis" placeholder="e.g. Compound Myopic Astigmatism OU, Presbyopia" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
+                    <textarea name="diagnosis" rows="1" data-auto-grow class="auto-grow-textarea" placeholder="e.g. Compound Myopic Astigmatism OU, Presbyopia" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;"></textarea>
                 </label>
                 <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 12px;">
                     Clinical Management & Dispensing Instructions
-                    <textarea name="management_plan" rows="2" placeholder="Prescribe progressive lenses with anti-reflective coating. Annual recall recommended in 12 months." style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12px; font-family: inherit;"></textarea>
+                    <textarea name="management_plan" rows="2" data-auto-grow class="auto-grow-textarea" placeholder="Prescribe progressive lenses with anti-reflective coating. Annual recall recommended in 12 months." style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12px; font-family: inherit;"></textarea>
                 </label>
             </div>
 

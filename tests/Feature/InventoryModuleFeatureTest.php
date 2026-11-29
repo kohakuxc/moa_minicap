@@ -48,6 +48,9 @@ class InventoryModuleFeatureTest extends TestCase
         $adminPage->assertOk();
         $adminPage->assertSee('Stock Valuation');
         $adminPage->assertSee('New Retail / CL Item');
+        $adminPage->assertSee('Annual Stock Sheet');
+        $adminPage->assertSee('<th colspan="2" title="December">12</th>', false);
+        $adminPage->assertDontSee('>13<', false);
     }
 
     public function test_admin_can_create_item_with_batch_and_receptionist_cannot(): void
@@ -221,9 +224,13 @@ class InventoryModuleFeatureTest extends TestCase
         $this->assertSame(PurchaseOrder::STATUS_PARTIALLY_RECEIVED, $po->fresh()->status);
         $this->assertSame(6, $item->fresh()->stock_quantity);
 
-        $csv = $this->actingAs($admin)->get('/admin/inventory/export-monthly?month=' . now()->format('Y-m'));
+        $csv = $this->actingAs($admin)->get('/admin/inventory/export-monthly?year=' . now()->year);
         $csv->assertOk();
         $this->assertStringContainsString('text/csv', (string) $csv->headers->get('Content-Type'));
-        $this->assertStringContainsString("'=Opti Free", $csv->streamedContent());
+        $content = $csv->streamedContent();
+        $this->assertStringContainsString("'=Opti Free", $content);
+        $this->assertStringContainsString('Month 1 m/pl', $content);
+        $this->assertStringContainsString('Month 12 F', $content);
+        $this->assertStringNotContainsString('Month 13', $content);
     }
 }

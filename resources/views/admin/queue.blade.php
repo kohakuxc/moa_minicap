@@ -138,14 +138,19 @@
                 <div style="font-size: 12px; color: #666; margin: 4px 0 10px;">
                     {{ $t->clinicService ? $t->clinicService->name : 'General Care' }}
                 </div>
-                <form method="POST" action="{{ route('admin.queue.ticket.update', $t) }}" style="margin: 0; display: flex; gap: 6px;">
-                    @csrf
-                    @method('PATCH')
-                    <input type="hidden" name="status" value="in_consultation">
-                    <button type="submit" class="button button-teal" style="font-size: 11px; padding: 5px 10px; width: 100%;">
-                        Call Next
-                    </button>
-                </form>
+                <div style="display: flex; gap: 6px;">
+                    <a href="{{ route('admin.consultations.index', ['patient_id' => $t->patient_id, 'appointment_id' => $t->appointment_id, 'queue_ticket_id' => $t->id, 'patient_name' => $t->patient_name]) }}" class="button button-quiet" style="font-size: 11px; padding: 5px 8px; flex: 1; text-align: center;">
+                        Consult Form
+                    </a>
+                    <form method="POST" action="{{ route('admin.queue.ticket.update', $t) }}" style="margin: 0; flex: 1; display: flex; gap: 6px;">
+                        @csrf
+                        @method('PATCH')
+                        <input type="hidden" name="status" value="in_consultation">
+                        <button type="submit" class="button button-teal" style="font-size: 11px; padding: 5px 10px; width: 100%;">
+                            Call Next
+                        </button>
+                    </form>
+                </div>
             </div>
             @empty
             <div style="text-align: center; color: var(--moa-slate); font-size: 13px; padding: 20px;">No patients waiting.</div>
@@ -165,7 +170,10 @@
                     <small style="color: var(--moa-teal); font-weight: 600;">Called {{ $t->called_at ? $t->called_at->format('g:i A') : 'now' }}</small>
                 </div>
                 <div style="font-weight: 700; font-size: 14px; margin-bottom: 10px;">{{ $t->patient_name }}</div>
-                <div style="display: flex; gap: 6px;">
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <a href="{{ route('admin.consultations.index', ['patient_id' => $t->patient_id, 'appointment_id' => $t->appointment_id, 'queue_ticket_id' => $t->id, 'patient_name' => $t->patient_name]) }}" class="button button-quiet" style="font-size: 11px; padding: 5px 8px; flex: 1; text-align: center;">
+                        Consult Form
+                    </a>
                     <a href="{{ route('admin.clinical', ['patient_id' => $t->patient_id, 'appointment_id' => $t->appointment_id]) }}" class="button button-quiet" style="font-size: 11px; padding: 5px 8px; flex: 1; text-align: center;">
                         EHR Exam <i class="bx bx-right-arrow-alt"></i>
                     </a>

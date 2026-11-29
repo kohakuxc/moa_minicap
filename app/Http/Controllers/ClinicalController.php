@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\ClinicalExamination;
+use App\Models\Consultation;
 use App\Models\Prescription;
 use App\Models\QueueTicket;
 use App\Models\User;
@@ -23,6 +24,18 @@ class ClinicalController extends Controller
 
         $selectedAppointmentId = $request->query('appointment_id');
         $selectedAppointment = $selectedAppointmentId ? Appointment::with(['user', 'digitalIntake'])->find($selectedAppointmentId) : null;
+
+        $selectedConsultationId = $request->query('consultation_id');
+        $selectedConsultation = $selectedConsultationId ? Consultation::with(['patient', 'appointment'])->find($selectedConsultationId) : null;
+
+        if ($selectedConsultation) {
+            if (! $selectedPatient && $selectedConsultation->patient) {
+                $selectedPatient = $selectedConsultation->patient;
+            }
+            if (! $selectedAppointment && $selectedConsultation->appointment) {
+                $selectedAppointment = $selectedConsultation->appointment->load(['user', 'digitalIntake']);
+            }
+        }
 
         if ($selectedAppointment && ! $selectedPatient) {
             $selectedPatient = $selectedAppointment->user;
@@ -44,6 +57,7 @@ class ClinicalController extends Controller
         return view('admin.clinical', [
             'selectedPatient' => $selectedPatient,
             'selectedAppointment' => $selectedAppointment,
+            'selectedConsultation' => $selectedConsultation,
             'queuePatients' => $queuePatients,
             'allPatients' => $allPatients,
             'recentExaminations' => $recentExaminations,

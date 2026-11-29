@@ -35,10 +35,7 @@ class InventoryController extends Controller
     {
         Gate::authorize('viewAny', Frame::class);
 
-        $monthInput = (string) $request->query('month', now()->format('Y-m'));
-        $month = preg_match('/^\d{4}-\d{2}$/', $monthInput)
-            ? Carbon::createFromFormat('Y-m', $monthInput)->startOfMonth()
-            : now()->startOfMonth();
+        $year = $this->resolveRequestedYear($request);
 
         $search = trim((string) $request->query('q', ''));
         $categoryFilter = trim((string) $request->query('category', ''));
@@ -104,7 +101,7 @@ class InventoryController extends Controller
             ->take(40)
             ->get();
 
-        $matrix = $this->inventoryService->buildMonthlyMatrix($month);
+        $matrix = $this->inventoryService->buildAnnualMatrix($year);
 
         $canViewCosts = $request->user()->can('viewCosts', Frame::class);
         $valuation = $canViewCosts ? [
@@ -114,8 +111,13 @@ class InventoryController extends Controller
                 + $items->sum(fn (InventoryItem $i): float => (float) ($i->cost_price ?? 0) * $i->stock_quantity),
         ] : null;
 
+        $activeTab = (string) $request->query('tab', 'matrix');
+        if (! in_array($activeTab, ['matrix', 'catalog', 'batches', 'ledger', 'suppliers'], true)) {
+            $activeTab = 'matrix';
+        }
+
         return view('admin.inventory', [
-            'month' => $month,
+            'year' => $year,
             'search' => $search,
             'categoryFilter' => $categoryFilter,
             'frames' => $frames,
@@ -132,7 +134,7 @@ class InventoryController extends Controller
             'canManageCatalog' => $request->user()->can('manageCatalog', Frame::class),
             'canApproveAdjustments' => $request->user()->can('approveAdjustment', Frame::class),
             'valuation' => $valuation,
-            'activeTab' => $request->query('tab', 'matrix'),
+            'activeTab' => $activeTab,
         ]);
     }
 
@@ -189,7 +191,7 @@ class InventoryController extends Controller
             return $frame->fresh();
         });
 
-        return back()->with('success', "Frame '{$frame->brand} {$frame->model_name}' (SKU: {$frame->sku}) registered.");
+        return $this->redirectToTab($request, 'catalog', "Frame '{$frame->brand} {$frame->model_name}' (SKU: {$frame->sku}) registered.");
     }
 
     public function updateFramePricing(Request $request, Frame $frame)
@@ -206,7 +208,7 @@ class InventoryController extends Controller
         $frame->update($validated);
         AuditLog::record($request->user(), 'frame.pricing_updated', $frame);
 
-        return back()->with('success', "Updated pricing & threshold for {$frame->sku}.");
+        return $this->redirectToTab($request, 'catalog', "Updated pricing & threshold for {$frame->sku}.");
     }
 
     public function archiveFrame(Request $request, Frame $frame)
@@ -217,7 +219,7 @@ class InventoryController extends Controller
         $frame->delete();
         AuditLog::record($request->user(), 'frame.archived', $frame);
 
-        return back()->with('success', "Frame SKU {$frame->sku} archived.");
+        return $this->redirectToTab($request, 'catalog', "Frame SKU {$frame->sku} archived.");
     }
 
     public function storeItem(StoreInventoryItemRequest $request)
@@ -256,7 +258,7 @@ class InventoryController extends Controller
             return $item->fresh();
         });
 
-        return back()->with('success', "Inventory item '{$item->name}' (SKU: {$item->sku}) added.");
+        return $this->redirectToTab($request, 'catalog', "Inventory item '{$item->name}' (SKU: {$item->sku}) added.");
     }
 
     public function updateItemPricing(Request $request, InventoryItem $inventoryItem)
@@ -272,7 +274,7 @@ class InventoryController extends Controller
         $inventoryItem->update($validated);
         AuditLog::record($request->user(), 'inventory_item.pricing_updated', $inventoryItem);
 
-        return back()->with('success', "Updated pricing & threshold for {$inventoryItem->name}.");
+        return $this->redirectToTab($request, 'catalog', "Updated pricing & threshold for {$inventoryItem->name}.");
     }
 
     public function archiveItem(Request $request, InventoryItem $inventoryItem)
@@ -283,7 +285,7 @@ class InventoryController extends Controller
         $inventoryItem->delete();
         AuditLog::record($request->user(), 'inventory_item.archived', $inventoryItem);
 
-        return back()->with('success', "Item '{$inventoryItem->name}' archived.");
+        return $this->redirectToTab($request, 'catalog', "Item '{$inventoryItem->name}' archived.");
     }
 
     public function storeMovement(AdjustInventoryStockRequest $request)
@@ -329,7 +331,7 @@ class InventoryController extends Controller
 
         $label = $stockable instanceof Frame ? "{$stockable->brand} {$stockable->model_name}" : $stockable->name;
 
-        return back()->with('success', sprintf('Recorded %+d movement for %s.', $delta, $label));
+        return $this->redirectToTab($request, 'catalog', sprintf('Recorded %+d movement for %s.', $delta, $label));
     }
 
     public function recordCycleCount(Request $request)
@@ -357,10 +359,10 @@ class InventoryController extends Controller
 
         $label = $stockable instanceof Frame ? "{$stockable->brand} {$stockable->model_name}" : $stockable->name;
         if (! $movement) {
-            return back()->with('success', "Cycle count matched system balance for {$label}.");
+            return $this->redirectToTab($request, 'catalog', "Cycle count matched system balance for {$label}.");
         }
 
-        return back()->with('success', "Cycle count reconciled for {$label} ({$movement->quantity_delta} variance; new balance: {$movement->balance_after}).");
+        return $this->redirectToTab($request, 'catalog', "Cycle count reconciled for {$label} ({$movement->quantity_delta} variance; new balance: {$movement->balance_after}).");
     }
 
     public function storeSupplier(StoreSupplierRequest $request)
@@ -368,7 +370,7 @@ class InventoryController extends Controller
         $supplier = Supplier::create($request->validated());
         AuditLog::record($request->user(), 'supplier.created', $supplier);
 
-        return back()->with('success', "Supplier '{$supplier->name}' added.");
+        return $this->redirectToTab($request, 'suppliers', "Supplier '{$supplier->name}' added.");
     }
 
     public function storePurchaseOrder(StorePurchaseOrderRequest $request)
@@ -403,7 +405,7 @@ class InventoryController extends Controller
             return $po;
         });
 
-        return back()->with('success', "Purchase order {$po->po_number} created.");
+        return $this->redirectToTab($request, 'suppliers', "Purchase order {$po->po_number} created.");
     }
 
     public function receivePurchaseOrder(ReceivePurchaseOrderRequest $request, PurchaseOrder $purchaseOrder)
@@ -414,30 +416,26 @@ class InventoryController extends Controller
             $request->user()
         );
 
-        return back()->with('success', "Purchase order {$po->po_number} updated ({$po->status}).");
+        return $this->redirectToTab($request, 'suppliers', "Purchase order {$po->po_number} updated ({$po->status}).");
     }
 
     public function exportMonthlyCsv(Request $request): StreamedResponse
     {
         Gate::authorize('viewAny', Frame::class);
 
-        $monthInput = (string) $request->query('month', now()->format('Y-m'));
-        $month = preg_match('/^\d{4}-\d{2}$/', $monthInput)
-            ? Carbon::createFromFormat('Y-m', $monthInput)->startOfMonth()
-            : now()->startOfMonth();
+        $year = $this->resolveRequestedYear($request);
+        $matrix = $this->inventoryService->buildAnnualMatrix($year);
+        $monthsInYear = $matrix['months_in_year'];
 
-        $matrix = $this->inventoryService->buildMonthlyMatrix($month);
-        $daysInMonth = $matrix['days_in_month'];
+        $filename = "moa-inventory-{$year}.csv";
 
-        $filename = 'moa-inventory-' . $month->format('Y-m') . '.csv';
-
-        return response()->streamDownload(function () use ($matrix, $daysInMonth, $month): void {
+        return response()->streamDownload(function () use ($matrix, $monthsInYear, $year): void {
             $out = fopen('php://output', 'w');
 
-            $header = ['Sheet', 'Item / Price Tier', 'Current Stock (Start of ' . $month->format('M Y') . ')'];
-            for ($d = 1; $d <= $daysInMonth; $d++) {
-                $header[] = "Day {$d} m/pl";
-                $header[] = "Day {$d} F";
+            $header = ['Sheet', 'Item / Price Tier', "Current Stock (Start of {$year})"];
+            for ($m = 1; $m <= $monthsInYear; $m++) {
+                $header[] = "Month {$m} m/pl";
+                $header[] = "Month {$m} F";
             }
             fputcsv($out, $header);
 
@@ -447,8 +445,8 @@ class InventoryController extends Controller
                     $this->inventoryService->sanitizeCsvCell($row['label']),
                     $row['opening_stock'],
                 ];
-                for ($d = 1; $d <= $daysInMonth; $d++) {
-                    $cell = $row['days'][$d];
+                for ($m = 1; $m <= $monthsInYear; $m++) {
+                    $cell = $row['months'][$m];
                     $line[] = $cell['mpl'] === null ? '' : $this->inventoryService->sanitizeCsvCell($cell['mpl'] > 0 ? '+' . $cell['mpl'] : (string) $cell['mpl']);
                     $line[] = $cell['final'] ?? '';
                 }
@@ -461,8 +459,8 @@ class InventoryController extends Controller
                     $this->inventoryService->sanitizeCsvCell($row['label']),
                     $row['opening_stock'],
                 ];
-                for ($d = 1; $d <= $daysInMonth; $d++) {
-                    $cell = $row['days'][$d];
+                for ($m = 1; $m <= $monthsInYear; $m++) {
+                    $cell = $row['months'][$m];
                     $line[] = $cell['mpl'] === null ? '' : $this->inventoryService->sanitizeCsvCell($cell['mpl'] > 0 ? '+' . $cell['mpl'] : (string) $cell['mpl']);
                     $line[] = $cell['final'] ?? '';
                 }
@@ -473,5 +471,37 @@ class InventoryController extends Controller
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    protected function resolveRequestedYear(Request $request): int
+    {
+        $yearParam = $request->query('year');
+        if (is_numeric($yearParam)) {
+            return max(2020, min(2099, (int) $yearParam));
+        }
+
+        $monthParam = (string) $request->query('month', '');
+        if (preg_match('/^(\d{4})-\d{2}$/', $monthParam, $matches)) {
+            return max(2020, min(2099, (int) $matches[1]));
+        }
+
+        return (int) now()->year;
+    }
+
+    protected function redirectToTab(Request $request, string $defaultTab, string $message)
+    {
+        $allowedTabs = ['matrix', 'catalog', 'batches', 'ledger', 'suppliers'];
+        $tab = (string) $request->input('_tab', $defaultTab);
+        if (! in_array($tab, $allowedTabs, true)) {
+            $tab = $defaultTab;
+        }
+
+        $params = ['tab' => $tab];
+        $year = $request->input('_year');
+        if (is_numeric($year)) {
+            $params['year'] = max(2020, min(2099, (int) $year));
+        }
+
+        return redirect()->route('admin.inventory.index', $params)->with('success', $message);
     }
 }

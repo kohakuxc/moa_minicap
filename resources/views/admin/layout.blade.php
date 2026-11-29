@@ -65,6 +65,10 @@
                 </a>
 
                 <span class="patient-nav-label patient-nav-label-spaced">Clinical Modules</span>
+                <a class="patient-nav-link {{ request()->routeIs('admin.consultations.*') ? 'active' : '' }}"
+                    href="{{ route('admin.consultations.index') }}">
+                    <span class="nav-icon"><i class="bx bx-clipboard"></i></span>Consultations
+                </a>
                 <a class="patient-nav-link {{ request()->routeIs('admin.clinical') ? 'active' : '' }}"
                     href="{{ route('admin.clinical') }}">
                     <span class="nav-icon"><i class="bx bx-pulse"></i></span>EHR & Refraction
@@ -152,6 +156,9 @@
     <script>
         const adminSidebar = document.querySelector('[data-admin-sidebar]'); const openAdminSidebar = () => { adminSidebar?.classList.add('is-open'); document.body.classList.add('admin-sidebar-open'); }; const closeAdminSidebar = () => { adminSidebar?.classList.remove('is-open'); document.body.classList.remove('admin-sidebar-open'); }; document.querySelector('[data-open-admin-sidebar]')?.addEventListener('click', openAdminSidebar); document.querySelectorAll('[data-close-admin-sidebar]').forEach((button) => button.addEventListener('click', closeAdminSidebar));
         const adminLogoutModal = document.querySelector('[data-admin-logout-modal]'); const adminLogoutTrigger = document.querySelector('[data-open-admin-logout]'); const closeAdminLogout = () => { adminLogoutModal.hidden = true; adminLogoutTrigger?.focus(); }; adminLogoutTrigger?.addEventListener('click', () => { adminLogoutModal.hidden = false; adminLogoutModal.querySelector('[data-close-admin-logout]')?.focus(); }); adminLogoutModal?.querySelectorAll('[data-close-admin-logout]').forEach((button) => button.addEventListener('click', closeAdminLogout)); adminLogoutModal?.addEventListener('click', (event) => { if (event.target === adminLogoutModal) closeAdminLogout(); }); document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { if (adminLogoutModal && !adminLogoutModal.hidden) closeAdminLogout(); else closeAdminSidebar(); } });
+        const autoGrowTextarea = (el) => { el.style.height = ''; if (!el.value) return; el.style.height = 'auto'; if (el.scrollHeight > 0) el.style.height = el.scrollHeight + 'px'; };
+        document.querySelectorAll('[data-auto-grow]').forEach(autoGrowTextarea);
+        document.addEventListener('input', (event) => { if (event.target.matches('[data-auto-grow]')) autoGrowTextarea(event.target); });
     </script>
     @stack('modals')
     @stack('scripts')

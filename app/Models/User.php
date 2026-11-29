@@ -108,6 +108,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(ClinicalExamination::class, 'patient_id');
     }
 
+    public function consultations(): HasMany
+    {
+        return $this->hasMany(Consultation::class, 'patient_id');
+    }
+
     public function performedExaminations(): HasMany
     {
         return $this->hasMany(ClinicalExamination::class, 'optometrist_id');

@@ -76,7 +76,7 @@
 
                     @php($calendar = \App\Support\BookingRules::monthCalendar())
                     <style>
-                        .symptoms-textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-family: inherit; font-size: 13px; line-height: 1.45; min-height: 36px; resize: none; overflow: hidden; overflow-wrap: break-word; word-break: break-word; field-sizing: content; }
+                        .symptoms-textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-family: inherit; font-size: 13px; line-height: 1.45; resize: none; overflow: hidden; overflow-wrap: break-word; word-break: break-word; }
                     </style>
                     <div style="display: flex; flex-direction: column; gap: 8px; font-weight: 600; font-size: 13px; margin-bottom: 14px;">
                         <span class="required">Date</span>
@@ -146,14 +146,14 @@
                             <textarea name="symptoms" rows="1" data-auto-grow class="symptoms-textarea" placeholder="e.g. Blurriness when reading, eye strain at computer, headaches">{{ old('symptoms') }}</textarea>
                         </label>
 
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start;">
                             <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                                 Medical / General Health History
-                                <input type="text" name="medical_history" value="{{ old('medical_history') }}" placeholder="e.g. Hypertension, Diabetes, None" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
+                                <textarea name="medical_history" rows="1" data-auto-grow class="symptoms-textarea auto-grow-textarea" placeholder="e.g. Hypertension, Diabetes, None">{{ old('medical_history') }}</textarea>
                             </label>
                             <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                                 Known Allergies / Eye Sensitivities
-                                <input type="text" name="allergies" value="{{ old('allergies') }}" placeholder="e.g. Latex, preservative drops, None" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
+                                <textarea name="allergies" rows="1" data-auto-grow class="symptoms-textarea auto-grow-textarea" placeholder="e.g. Latex, preservative drops, None">{{ old('allergies') }}</textarea>
                             </label>
                         </div>
 
@@ -172,7 +172,7 @@
                 <div style="display: flex; flex-direction: column; gap: 8px;">
                     <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
                         Additional Notes for Reception Desk
-                        <textarea name="notes" rows="3" placeholder="Tell us anything else we should know ahead of your visit" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-family: inherit; font-size: 13px;">{{ old('notes') }}</textarea>
+                        <textarea name="notes" rows="3" data-auto-grow class="auto-grow-textarea" placeholder="Tell us anything else we should know ahead of your visit" style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-family: inherit; font-size: 13px;">{{ old('notes') }}</textarea>
                     </label>
 
                     <div role="note" style="display: flex; gap: 10px; align-items: flex-start; padding: 11px 13px; border-radius: 8px; background: rgba(100, 188, 180, 0.12); border-left: 3px solid var(--moa-teal); font-size: 12.5px; line-height: 1.5; color: #1f3b3a;">
@@ -245,15 +245,6 @@ const calendarGrid = document.querySelector('[data-cal-grid]');
 const calendarTitle = document.querySelector('[data-cal-title]');
 const calPrevBtn = document.querySelector('[data-cal-prev]');
 const calNextBtn = document.querySelector('[data-cal-next]');
-
-const autoGrow = (el) => {
-    el.style.height = 'auto';
-    el.style.height = el.scrollHeight + 'px';
-};
-document.querySelectorAll('[data-auto-grow]').forEach((el) => {
-    autoGrow(el);
-    el.addEventListener('input', () => autoGrow(el));
-});
 
 async function loadSlots() {
     const dateVal = dateInput?.value;

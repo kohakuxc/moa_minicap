@@ -50,7 +50,7 @@
                             time<select name="starts_at" required data-slot-select disabled>
                                 <option>Select a date first</option>
                             </select></label></div>
-                    <label>Notes<textarea name="notes" rows="3"
+                    <label>Notes<textarea name="notes" rows="3" data-auto-grow class="auto-grow-textarea"
                             placeholder="Tell us anything we should know"></textarea></label>
                     <button class="button button-teal" type="submit">Request appointment <i class="bx bx-right-arrow-alt"></i></button>
                 </form>
@@ -132,6 +132,7 @@
         </section>
     </div>
     <script>document.querySelector('[data-slot-date]')?.addEventListener('change', async (event) => { const select = document.querySelector('[data-slot-select]'), error = document.querySelector('[data-slot-error]'); select.disabled = true; select.innerHTML = '<option>Loading times...</option>'; error.hidden = true; try { const response = await fetch('{{ route('appointments.slots', [], false) }}?date=' + encodeURIComponent(event.target.value), { headers: { Accept: 'application/json' } }); const data = await response.json(); if (!response.ok) throw new Error(data.message || 'Unable to load times.'); select.innerHTML = data.data.length ? '<option value="">Choose a time</option>' + data.data.map(slot => `<option value="${slot.value}">${slot.label}</option>`).join('') : '<option>No times available</option>'; select.disabled = !data.data.length; } catch (errorValue) { select.innerHTML = '<option>Unable to load times</option>'; error.textContent = errorValue.message; error.hidden = false; } });</script>
+    <script>const autoGrowTextarea = (el) => { el.style.height = ''; if (!el.value) return; el.style.height = 'auto'; if (el.scrollHeight > 0) el.style.height = el.scrollHeight + 'px'; }; document.querySelectorAll('[data-auto-grow]').forEach(autoGrowTextarea); document.addEventListener('input', (event) => { if (event.target.matches('[data-auto-grow]')) autoGrowTextarea(event.target); });</script>
     <script>const logoutModal = document.querySelector('[data-logout-modal]'); const logoutTrigger = document.querySelector('[data-open-logout]'); const closeLogout = () => { logoutModal.hidden = true; logoutTrigger?.focus(); }; logoutTrigger?.addEventListener('click', () => { logoutModal.hidden = false; logoutModal.querySelector('[data-close-logout]')?.focus(); }); logoutModal?.querySelectorAll('[data-close-logout]').forEach((button) => button.addEventListener('click', closeLogout)); logoutModal?.addEventListener('click', (event) => { if (event.target === logoutModal) closeLogout(); }); document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && logoutModal && !logoutModal.hidden) closeLogout(); });</script>
 </body>
 

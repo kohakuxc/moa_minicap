@@ -11,6 +11,7 @@ use App\Models\PurchaseOrderItem;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Policies\InventoryPolicy;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -442,46 +443,46 @@ class InventoryService
     }
 
     /**
-     * Build the paper-style Monthly Daily Stock Matrix (Beginning Stock + Day 1..N m/pl and F).
+     * Build the paper-style Annual 12-Month Stock Matrix (Current Stock + Months 1..12 m/pl and F).
      *
      * @return array{
-     *     month: CarbonInterface,
-     *     days_in_month: int,
-     *     visible_through_day: int,
+     *     year: int,
+     *     months_in_year: int,
+     *     visible_through_month: int,
      *     frame_tier_rows: list<array<string, mixed>>,
      *     item_rows: list<array<string, mixed>>
      * }
      */
-    public function buildMonthlyMatrix(CarbonInterface $month): array
+    public function buildAnnualMatrix(int $year): array
     {
-        $monthStart = $month->copy()->startOfMonth();
-        $monthEnd = $month->copy()->endOfMonth();
-        $daysInMonth = $monthStart->daysInMonth;
+        $yearStart = Carbon::create($year, 1, 1)->startOfDay();
+        $yearEnd = Carbon::create($year, 12, 31)->endOfDay();
+        $monthsInYear = 12;
 
         $today = now();
-        $visibleThroughDay = $monthStart->isSameMonth($today)
-            ? min($daysInMonth, $today->day)
-            : ($monthStart->gt($today) ? 0 : $daysInMonth);
+        $visibleThroughMonth = $year === (int) $today->year
+            ? (int) $today->month
+            : ($year > (int) $today->year ? 0 : 12);
 
-        // Fetch all movements from monthStart onward so we can accurately roll back from current stock
-        $allFromMonthStart = StockMovement::query()
-            ->where('occurred_at', '>=', $monthStart)
+        // Fetch all movements from Jan 1 of $year onward so we can accurately roll back from current stock
+        $allFromYearStart = StockMovement::query()
+            ->where('occurred_at', '>=', $yearStart)
             ->whereNotIn('movement_type', [
                 StockMovement::TYPE_RESERVATION_HOLD,
                 StockMovement::TYPE_RESERVATION_RELEASE,
             ])
             ->get(['stockable_type', 'stockable_id', 'quantity_delta', 'occurred_at']);
 
-        $afterMonthStartSums = [];
-        $dailyDeltas = [];
+        $afterYearStartSums = [];
+        $monthlyDeltas = [];
 
-        foreach ($allFromMonthStart as $mv) {
+        foreach ($allFromYearStart as $mv) {
             $key = $mv->stockable_type . ':' . $mv->stockable_id;
-            $afterMonthStartSums[$key] = ($afterMonthStartSums[$key] ?? 0) + (int) $mv->quantity_delta;
+            $afterYearStartSums[$key] = ($afterYearStartSums[$key] ?? 0) + (int) $mv->quantity_delta;
 
-            if ($mv->occurred_at->betweenIncluded($monthStart, $monthEnd)) {
-                $day = (int) $mv->occurred_at->day;
-                $dailyDeltas[$key][$day] = ($dailyDeltas[$key][$day] ?? 0) + (int) $mv->quantity_delta;
+            if ($mv->occurred_at->betweenIncluded($yearStart, $yearEnd)) {
+                $monthNum = (int) $mv->occurred_at->month; // 1..12
+                $monthlyDeltas[$key][$monthNum] = ($monthlyDeltas[$key][$monthNum] ?? 0) + (int) $mv->quantity_delta;
             }
         }
 
@@ -494,7 +495,7 @@ class InventoryService
                 'sku_count' => 0,
                 'opening_stock' => 0,
                 'current_stock' => 0,
-                'daily_deltas' => [],
+                'monthly_deltas' => [],
             ];
         }
 
@@ -506,24 +507,24 @@ class InventoryService
                     'sku_count' => 0,
                     'opening_stock' => 0,
                     'current_stock' => 0,
-                    'daily_deltas' => [],
+                    'monthly_deltas' => [],
                 ];
             }
 
             $key = Frame::class . ':' . $frame->id;
-            $opening = max(0, (int) $frame->stock_quantity - ($afterMonthStartSums[$key] ?? 0));
+            $opening = max(0, (int) $frame->stock_quantity - ($afterYearStartSums[$key] ?? 0));
 
             $tierBuckets[$tierLabel]['sku_count']++;
             $tierBuckets[$tierLabel]['current_stock'] += (int) $frame->stock_quantity;
             $tierBuckets[$tierLabel]['opening_stock'] += $opening;
 
-            foreach ($dailyDeltas[$key] ?? [] as $day => $sum) {
-                $tierBuckets[$tierLabel]['daily_deltas'][$day] = ($tierBuckets[$tierLabel]['daily_deltas'][$day] ?? 0) + $sum;
+            foreach ($monthlyDeltas[$key] ?? [] as $m => $sum) {
+                $tierBuckets[$tierLabel]['monthly_deltas'][$m] = ($tierBuckets[$tierLabel]['monthly_deltas'][$m] ?? 0) + $sum;
             }
         }
 
         $frameTierRows = array_map(
-            fn (array $bucket): array => $this->finalizeMatrixRow($bucket, $daysInMonth, $visibleThroughDay),
+            fn (array $bucket): array => $this->finalizeMatrixRow($bucket, $monthsInYear, $visibleThroughMonth),
             array_values($tierBuckets)
         );
 
@@ -536,7 +537,7 @@ class InventoryService
         $itemRows = [];
         foreach ($items as $item) {
             $key = InventoryItem::class . ':' . $item->id;
-            $opening = max(0, (int) $item->stock_quantity - ($afterMonthStartSums[$key] ?? 0));
+            $opening = max(0, (int) $item->stock_quantity - ($afterYearStartSums[$key] ?? 0));
 
             $itemRows[] = $this->finalizeMatrixRow([
                 'id' => $item->id,
@@ -547,42 +548,42 @@ class InventoryService
                 'opening_stock' => $opening,
                 'current_stock' => (int) $item->stock_quantity,
                 'reorder_threshold' => (int) $item->reorder_threshold,
-                'daily_deltas' => $dailyDeltas[$key] ?? [],
-            ], $daysInMonth, $visibleThroughDay);
+                'monthly_deltas' => $monthlyDeltas[$key] ?? [],
+            ], $monthsInYear, $visibleThroughMonth);
         }
 
         return [
-            'month' => $monthStart,
-            'days_in_month' => $daysInMonth,
-            'visible_through_day' => $visibleThroughDay,
+            'year' => $year,
+            'months_in_year' => $monthsInYear,
+            'visible_through_month' => $visibleThroughMonth,
             'frame_tier_rows' => $frameTierRows,
             'item_rows' => $itemRows,
         ];
     }
 
     /**
-     * Compute running EOD (`F`) balances per day for a matrix row.
+     * Compute running end-of-month (`F`) balances for Months 1..12.
      *
      * @param array<string, mixed> $row
      * @return array<string, mixed>
      */
-    protected function finalizeMatrixRow(array $row, int $daysInMonth, int $visibleThroughDay): array
+    protected function finalizeMatrixRow(array $row, int $monthsInYear, int $visibleThroughMonth): array
     {
         $running = (int) $row['opening_stock'];
-        $days = [];
+        $months = [];
 
-        for ($d = 1; $d <= $daysInMonth; $d++) {
-            $delta = (int) ($row['daily_deltas'][$d] ?? 0);
+        for ($m = 1; $m <= $monthsInYear; $m++) {
+            $delta = (int) ($row['monthly_deltas'][$m] ?? 0);
             $running += $delta;
 
-            $days[$d] = [
+            $months[$m] = [
                 'mpl' => $delta !== 0 ? $delta : null,
-                'final' => $d <= $visibleThroughDay ? $running : null,
+                'final' => $m <= $visibleThroughMonth ? $running : null,
             ];
         }
 
-        $row['days'] = $days;
-        unset($row['daily_deltas']);
+        $row['months'] = $months;
+        unset($row['monthly_deltas']);
 
         return $row;
     }

@@ -4,13 +4,18 @@
 
 @section('content')
 <style>
-    .inv-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
-    .inv-tab {
-        padding: 9px 15px; border-radius: 10px; border: 1px solid #DDD4CA; background: #fff;
-        font-weight: 600; font-size: 13px; color: #52483F; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-        text-decoration: none;
+    .inv-tabs {
+        display: flex; gap: 6px; flex-wrap: wrap;
+        padding: 6px; margin-bottom: 20px; background: #fff; border: 1px solid #E5DFD7; border-radius: 14px;
     }
-    .inv-tab.is-active { background: var(--moa-teal); border-color: var(--moa-teal); color: #fff; }
+    .inv-tab {
+        flex: 1 1 auto; justify-content: center; white-space: nowrap;
+        padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; background: transparent;
+        font-weight: 600; font-size: 12px; color: #52483F; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+        text-decoration: none; transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .inv-tab:hover:not(.is-active) { background: #FAF7F2; color: var(--ink); }
+    .inv-tab.is-active { background: var(--teal, #4169e1); color: #fff; box-shadow: 0 2px 6px rgba(65, 105, 225, 0.22); }
     .inv-panel-hidden { display: none; }
     .matrix-wrap {
         overflow-x: auto; border: 1px solid #DFD7CD; border-radius: 10px; background: #fff;
@@ -47,8 +52,9 @@
     .inv-badge-warn { background: rgba(217, 119, 6, 0.15); color: #92400E; }
     .inv-badge-ok { background: rgba(100, 188, 180, 0.18); color: #164E63; }
     .inv-input { padding: 8px 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px; width: 100%; min-width: 0; box-sizing: border-box; }
-    .inv-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .inv-table th, .inv-table td { padding: 9px 10px; border-bottom: 1px solid #EDE6DE; text-align: left; vertical-align: middle; }
+    .inv-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .inv-table th, .inv-table td { padding: 8px 7px; border-bottom: 1px solid #EDE6DE; text-align: left; vertical-align: middle; }
+    .inv-field-label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; color: var(--moa-slate); min-width: 0; }
     .inv-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--moa-slate); background: #FAF7F3; }
     @media print {
         .admin-sidebar, .patient-mobile-header, .inv-tabs, .no-print { display: none !important; }
@@ -63,17 +69,21 @@
 <div class="admin-page-head">
     <div>
         <h1>Inventory &amp; <em>stock control.</em></h1>
-        <p>Monthly daily stock matrix, FEFO batch &amp; expiration tracking, immutable stock ledger, and supplier procurement.</p>
+        <p>12-month annual stock matrix (Months 1–12), FEFO batch &amp; expiration tracking, immutable stock ledger, and supplier procurement.</p>
     </div>
     <div class="no-print" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
         <form method="GET" action="{{ route('admin.inventory.index') }}" style="display: flex; gap: 6px; align-items: center; margin: 0;">
             <input type="hidden" name="tab" id="month_form_tab" value="{{ $activeTab }}">
-            <input type="month" name="month" value="{{ $month->format('Y-m') }}" class="inv-input" style="width: auto;" onchange="this.form.submit()">
+            <select name="year" class="inv-input" style="width: auto;" onchange="this.form.submit()" aria-label="Select inventory year">
+                @for($y = (int) now()->year + 1; $y >= 2022; $y--)
+                    <option value="{{ $y }}" @selected($year === $y)>Year {{ $y }}</option>
+                @endfor
+            </select>
         </form>
         <button type="button" class="button button-quiet" onclick="window.print()">
-            <i class="bx bx-printer"></i> Print Monthly Sheet
+            <i class="bx bx-printer"></i> Print Annual Sheet
         </button>
-        <a href="{{ route('admin.inventory.export-monthly', ['month' => $month->format('Y-m')]) }}" class="button button-teal">
+        <a href="{{ route('admin.inventory.export-monthly', ['year' => $year]) }}" class="button button-teal">
             <i class="bx bx-download"></i> Export CSV
         </a>
     </div>
@@ -128,29 +138,29 @@
 <!-- Module Navigation Tabs -->
 <div class="inv-tabs no-print" role="tablist">
     <button type="button" class="inv-tab {{ $activeTab === 'matrix' ? 'is-active' : '' }}" data-inv-tab="matrix">
-        <i class="bx bx-table"></i> Monthly Daily Sheet ({{ $month->format('M Y') }})
+        <i class="bx bx-table"></i> Annual Stock Sheet ({{ $year }})
     </button>
     <button type="button" class="inv-tab {{ $activeTab === 'catalog' ? 'is-active' : '' }}" data-inv-tab="catalog">
-        <i class="bx bx-box"></i> Catalog &amp; Stock Adjustments
+        <i class="bx bx-box"></i> Catalog &amp; Adjustments
     </button>
     <button type="button" class="inv-tab {{ $activeTab === 'batches' ? 'is-active' : '' }}" data-inv-tab="batches">
-        <i class="bx bx-calendar-exclamation"></i> Batches &amp; Expiration ({{ $expiredBatches->count() + $expiringSoonBatches->count() }})
+        <i class="bx bx-calendar-exclamation"></i> Batches ({{ $batches->count() }})@if(($expiredBatches->count() + $expiringSoonBatches->count()) > 0)<span class="inv-badge inv-badge-warn" style="margin-left: 2px;">{{ $expiredBatches->count() + $expiringSoonBatches->count() }} alert</span>@endif
     </button>
     <button type="button" class="inv-tab {{ $activeTab === 'ledger' ? 'is-active' : '' }}" data-inv-tab="ledger">
-        <i class="bx bx-history"></i> Stock Movement Ledger
+        <i class="bx bx-history"></i> Stock Ledger
     </button>
     <button type="button" class="inv-tab {{ $activeTab === 'suppliers' ? 'is-active' : '' }}" data-inv-tab="suppliers">
-        <i class="bx bx-store-alt"></i> Suppliers &amp; Purchase Orders
+        <i class="bx bx-store-alt"></i> Suppliers &amp; POs
     </button>
 </div>
 
-<!-- TAB 1: PAPER-STYLE MONTHLY DAILY MATRIX -->
+<!-- TAB 1: PAPER-STYLE 12-MONTH ANNUAL STOCK MATRIX -->
 <div id="tab-matrix" class="{{ $activeTab === 'matrix' ? '' : 'inv-panel-hidden' }}">
     <section class="admin-panel" style="margin-top: 0;">
         <div class="admin-section-head">
             <div>
-                <h2>Sheet 1 · Contact Lenses, Eye Drops, Solutions &amp; Accessories — {{ $month->format('F Y') }}</h2>
-                <p>Mirrors the clinic paper sheet: Beginning <strong>Current Stock</strong> followed by each day's net movement (<code>m/pl</code>) and end-of-day balance (<code>F</code>).</p>
+                <h2>Sheet 1 · Contact Lenses, Eye Drops, Solutions &amp; Accessories — {{ $year }}</h2>
+                <p>Mirrors the clinic paper sheet: Beginning <strong>Current Stock</strong> followed by Months <code>1–12</code> (Jan–Dec) net movement (<code>m/pl</code>) and month-end balance (<code>F</code>).</p>
             </div>
         </div>
         <div class="matrix-wrap">
@@ -159,12 +169,12 @@
                     <tr>
                         <th class="col-sticky" rowspan="2">Item / Category</th>
                         <th class="col-opening" rowspan="2">Current<br>Stock</th>
-                        @for($d = 1; $d <= $matrix['days_in_month']; $d++)
-                            <th colspan="2">{{ $d }}</th>
+                        @for($m = 1; $m <= $matrix['months_in_year']; $m++)
+                            <th colspan="2" title="{{ \Carbon\Carbon::create($year, $m, 1)->format('F') }}">{{ $m }}</th>
                         @endfor
                     </tr>
                     <tr>
-                        @for($d = 1; $d <= $matrix['days_in_month']; $d++)
+                        @for($m = 1; $m <= $matrix['months_in_year']; $m++)
                             <th>m/pl</th>
                             <th>F</th>
                         @endfor
@@ -180,8 +190,8 @@
                                 @endif
                             </td>
                             <td class="col-opening">{{ $row['opening_stock'] }}</td>
-                            @for($d = 1; $d <= $matrix['days_in_month']; $d++)
-                                @php($cell = $row['days'][$d])
+                            @for($m = 1; $m <= $matrix['months_in_year']; $m++)
+                                @php($cell = $row['months'][$m])
                                 <td class="{{ ($cell['mpl'] ?? 0) < 0 ? 'mpl-neg' : (($cell['mpl'] ?? 0) > 0 ? 'mpl-pos' : '') }}">
                                     {{ $cell['mpl'] === null ? '' : ($cell['mpl'] > 0 ? '+' . $cell['mpl'] : $cell['mpl']) }}
                                 </td>
@@ -189,7 +199,7 @@
                             @endfor
                         </tr>
                     @empty
-                        <tr><td colspan="{{ 2 + ($matrix['days_in_month'] * 2) }}" style="padding: 18px; color: var(--moa-slate);">No retail/clinical items registered yet.</td></tr>
+                        <tr><td colspan="{{ 2 + ($matrix['months_in_year'] * 2) }}" style="padding: 18px; color: var(--moa-slate);">No retail/clinical items registered yet.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -199,8 +209,8 @@
     <section class="admin-panel" style="margin-top: 20px;">
         <div class="admin-section-head">
             <div>
-                <h2>Sheet 2 · Price Range of Frames — {{ $month->format('F Y') }}</h2>
-                <p>Automatically aggregates individual Frame SKUs into standard clinic price tiers and categories.</p>
+                <h2>Sheet 2 · Price Range of Frames — {{ $year }}</h2>
+                <p>Automatically aggregates individual Frame SKUs into standard clinic price tiers and categories across Months <code>1–12</code>.</p>
             </div>
         </div>
         <div class="matrix-wrap">
@@ -209,12 +219,12 @@
                     <tr>
                         <th class="col-sticky" rowspan="2">Price Range of Frames</th>
                         <th class="col-opening" rowspan="2">Current<br>Stock</th>
-                        @for($d = 1; $d <= $matrix['days_in_month']; $d++)
-                            <th colspan="2">{{ $d }}</th>
+                        @for($m = 1; $m <= $matrix['months_in_year']; $m++)
+                            <th colspan="2" title="{{ \Carbon\Carbon::create($year, $m, 1)->format('F') }}">{{ $m }}</th>
                         @endfor
                     </tr>
                     <tr>
-                        @for($d = 1; $d <= $matrix['days_in_month']; $d++)
+                        @for($m = 1; $m <= $matrix['months_in_year']; $m++)
                             <th>m/pl</th>
                             <th>F</th>
                         @endfor
@@ -230,8 +240,8 @@
                                 @endif
                             </td>
                             <td class="col-opening">{{ $row['opening_stock'] }}</td>
-                            @for($d = 1; $d <= $matrix['days_in_month']; $d++)
-                                @php($cell = $row['days'][$d])
+                            @for($m = 1; $m <= $matrix['months_in_year']; $m++)
+                                @php($cell = $row['months'][$m])
                                 <td class="{{ ($cell['mpl'] ?? 0) < 0 ? 'mpl-neg' : (($cell['mpl'] ?? 0) > 0 ? 'mpl-pos' : '') }}">
                                     {{ $cell['mpl'] === null ? '' : ($cell['mpl'] > 0 ? '+' . $cell['mpl'] : $cell['mpl']) }}
                                 </td>
@@ -258,6 +268,8 @@
             </div>
             <form method="POST" action="{{ route('admin.inventory.movements.store') }}" style="display: flex; flex-direction: column; gap: 10px;">
                 @csrf
+                <input type="hidden" name="_tab" value="catalog">
+                <input type="hidden" name="_year" value="{{ $year }}">
                 <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 8px;">
                     <select name="stockable_type" id="mv_type" class="inv-input" onchange="syncStockableOptions('mv_type', 'mv_item')">
                         <option value="item">Clinical / Retail Item</option>
@@ -283,20 +295,20 @@
                     </select>
                 </div>
                 <div class="inv-form-row-wide">
-                    <label style="display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--moa-slate); min-width: 0;">
+                    <label class="inv-field-label">
                         <span>Lot # (optional)</span>
                         <input type="text" name="lot_number" class="inv-input" placeholder="Lot #">
                     </label>
-                    <label style="display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--moa-slate); min-width: 0;">
+                    <label class="inv-field-label">
                         <span>Expiration Date</span>
                         <input type="date" name="expiration_date" class="inv-input" title="Expiration Date">
                     </label>
-                    <label style="display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--moa-slate); min-width: 0;">
-                        <span>Occurred At</span>
-                        <input type="datetime-local" name="occurred_at" class="inv-input" value="{{ now()->format('Y-m-d\TH:i') }}">
+                    <label class="inv-field-label">
+                        <span>Occurred At (blank = now)</span>
+                        <input type="datetime-local" name="occurred_at" class="inv-input">
                     </label>
                 </div>
-                <input type="text" name="notes" class="inv-input" placeholder="Notes / receipt reference">
+                <textarea name="notes" rows="1" data-auto-grow class="inv-input auto-grow-textarea" placeholder="Notes / receipt reference"></textarea>
                 <button type="submit" class="button button-teal">Post Stock Movement</button>
             </form>
         </section>
@@ -311,6 +323,8 @@
             </div>
             <form method="POST" action="{{ route('admin.inventory.cycle-count') }}" style="display: flex; flex-direction: column; gap: 10px;">
                 @csrf
+                <input type="hidden" name="_tab" value="catalog">
+                <input type="hidden" name="_year" value="{{ $year }}">
                 <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 8px;">
                     <select name="stockable_type" id="cc_type" class="inv-input" onchange="syncStockableOptions('cc_type', 'cc_item')">
                         <option value="item">Clinical / Retail Item</option>
@@ -318,9 +332,15 @@
                     </select>
                     <select name="stockable_id" id="cc_item" class="inv-input" required></select>
                 </div>
-                <div style="display: grid; grid-template-columns: minmax(120px, 1fr) 2fr; gap: 8px;">
-                    <input type="number" name="counted_quantity" min="0" class="inv-input" placeholder="Shelf Count" required>
-                    <input type="text" name="notes" class="inv-input" placeholder="Stocktake notes (optional)">
+                <div style="display: grid; grid-template-columns: minmax(120px, 1fr) 2fr; gap: 8px; align-items: end;">
+                    <label class="inv-field-label">
+                        <span>Shelf Count</span>
+                        <input type="number" name="counted_quantity" min="0" class="inv-input" placeholder="Count" required>
+                    </label>
+                    <label class="inv-field-label">
+                        <span>Notes (optional)</span>
+                        <textarea name="notes" rows="1" data-auto-grow class="inv-input auto-grow-textarea" placeholder="Stocktake notes"></textarea>
+                    </label>
                 </div>
                 <button type="submit" class="button button-dark">Reconcile Physical Count</button>
             </form>
@@ -337,23 +357,25 @@
             <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
                 <form method="GET" action="{{ route('admin.inventory.index') }}" style="display: flex; gap: 6px; margin: 0;">
                     <input type="hidden" name="tab" value="catalog">
-                    <input type="hidden" name="month" value="{{ $month->format('Y-m') }}">
+                    <input type="hidden" name="year" value="{{ $year }}">
                     <input type="text" name="q" value="{{ $search }}" placeholder="Search SKU, brand, name..." class="inv-input" style="width: 210px;">
                     <button type="submit" class="button button-quiet">Filter</button>
                 </form>
                 @if($canManageCatalog)
-                    <details style="position: relative;">
+                    <details style="position: relative;" data-inv-popover>
                         <summary class="button button-teal" style="cursor: pointer;"><i class="bx bx-plus"></i> New Retail / CL Item</summary>
-                        <div style="position: absolute; right: 0; top: 100%; width: 370px; background: #fff; border: 1px solid #DFD7CD; border-radius: 12px; padding: 16px; box-shadow: 0 10px 28px rgba(0,0,0,0.14); z-index: 30; margin-top: 6px;">
+                        <div style="position: absolute; right: 0; top: 100%; width: min(370px, calc(100vw - 32px)); background: #fff; border: 1px solid #DFD7CD; border-radius: 12px; padding: 16px; box-shadow: 0 10px 28px rgba(0,0,0,0.14); z-index: 30; margin-top: 6px; box-sizing: border-box;">
                             <form method="POST" action="{{ route('admin.inventory.items.store') }}" style="display: flex; flex-direction: column; gap: 8px;">
                                 @csrf
+                                <input type="hidden" name="_tab" value="catalog">
+                                <input type="hidden" name="_year" value="{{ $year }}">
                                 <strong>Register Contact Lens / Drop / Accessory</strong>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                                <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
                                     <input type="text" name="sku" placeholder="SKU (e.g. CL-NING-01)" class="inv-input" required>
                                     <input type="text" name="barcode" placeholder="Barcode (optional)" class="inv-input">
                                 </div>
                                 <input type="text" name="name" placeholder="Item Name (e.g. Systane Ultra)" class="inv-input" required>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                                <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
                                     <select name="category" class="inv-input">
                                         @foreach(\App\Models\InventoryItem::CATEGORIES as $k => $lbl)
                                             <option value="{{ $k }}">{{ $lbl }}</option>
@@ -367,20 +389,32 @@
                                         <option value="pair">pair</option>
                                     </select>
                                 </div>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                                <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
                                     <input type="number" step="0.01" name="retail_price" placeholder="Retail ₱" class="inv-input" required>
                                     <input type="number" step="0.01" name="cost_price" placeholder="Cost ₱" class="inv-input">
                                 </div>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                                    <input type="number" name="stock_quantity" placeholder="Initial Stock" value="0" class="inv-input" required>
-                                    <input type="number" name="reorder_threshold" placeholder="Reorder Min" value="5" class="inv-input" required>
+                                <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
+                                    <label class="inv-field-label">
+                                        <span>Initial Stock</span>
+                                        <input type="number" name="stock_quantity" value="0" min="0" class="inv-input" required>
+                                    </label>
+                                    <label class="inv-field-label">
+                                        <span>Reorder Min</span>
+                                        <input type="number" name="reorder_threshold" value="5" min="0" class="inv-input" required>
+                                    </label>
                                 </div>
                                 <label style="font-size: 12px; display: flex; align-items: center; gap: 6px;">
                                     <input type="checkbox" name="tracks_batches" value="1" checked> Track Lot # &amp; Expiration Date (FEFO)
                                 </label>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                                    <input type="text" name="lot_number" placeholder="Initial Lot #" class="inv-input">
-                                    <input type="date" name="expiration_date" class="inv-input">
+                                <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
+                                    <label class="inv-field-label">
+                                        <span>Initial Lot #</span>
+                                        <input type="text" name="lot_number" placeholder="Lot #" class="inv-input">
+                                    </label>
+                                    <label class="inv-field-label">
+                                        <span>Expiration Date</span>
+                                        <input type="date" name="expiration_date" class="inv-input">
+                                    </label>
                                 </div>
                                 <select name="supplier_id" class="inv-input">
                                     <option value="">-- Supplier (Optional) --</option>
@@ -393,18 +427,20 @@
                         </div>
                     </details>
 
-                    <details style="position: relative;">
+                    <details style="position: relative;" data-inv-popover>
                         <summary class="button button-quiet" style="cursor: pointer;"><i class="bx bx-plus"></i> New Frame SKU</summary>
-                        <div style="position: absolute; right: 0; top: 100%; width: 370px; background: #fff; border: 1px solid #DFD7CD; border-radius: 12px; padding: 16px; box-shadow: 0 10px 28px rgba(0,0,0,0.14); z-index: 30; margin-top: 6px;">
+                        <div style="position: absolute; right: 0; top: 100%; width: min(370px, calc(100vw - 32px)); background: #fff; border: 1px solid #DFD7CD; border-radius: 12px; padding: 16px; box-shadow: 0 10px 28px rgba(0,0,0,0.14); z-index: 30; margin-top: 6px; box-sizing: border-box;">
                             <form method="POST" action="{{ route('admin.inventory.frames.store') }}" style="display: flex; flex-direction: column; gap: 8px;">
                                 @csrf
+                                <input type="hidden" name="_tab" value="catalog">
+                                <input type="hidden" name="_year" value="{{ $year }}">
                                 <strong>Register Frame SKU</strong>
                                 <input type="text" name="sku" placeholder="SKU (e.g. MOA-FR-3000-01)" class="inv-input" required>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                                <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
                                     <input type="text" name="brand" placeholder="Brand" class="inv-input" required>
                                     <input type="text" name="model_name" placeholder="Model" class="inv-input" required>
                                 </div>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                                <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
                                     <select name="category" class="inv-input">
                                         <option value="spectacle">Spectacle</option>
                                         <option value="sunglasses">Sunglasses</option>
@@ -418,23 +454,23 @@
                                         @endforeach
                                     </select>
                                 </div>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
-                                    <input type="text" name="shape" value="rectangular" class="inv-input" required>
-                                    <input type="text" name="material" value="acetate" class="inv-input" required>
-                                    <input type="text" name="color" value="black" class="inv-input" required>
+                                <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;">
+                                    <label class="inv-field-label"><span>Shape</span><input type="text" name="shape" value="rectangular" class="inv-input" required></label>
+                                    <label class="inv-field-label"><span>Material</span><input type="text" name="material" value="acetate" class="inv-input" required></label>
+                                    <label class="inv-field-label"><span>Color</span><input type="text" name="color" value="black" class="inv-input" required></label>
                                 </div>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
-                                    <input type="number" name="eye_size" value="52" class="inv-input" required>
-                                    <input type="number" name="bridge_size" value="18" class="inv-input" required>
-                                    <input type="number" name="temple_length" value="140" class="inv-input" required>
+                                <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;">
+                                    <label class="inv-field-label"><span>Eye</span><input type="number" name="eye_size" value="52" class="inv-input" required></label>
+                                    <label class="inv-field-label"><span>Bridge</span><input type="number" name="bridge_size" value="18" class="inv-input" required></label>
+                                    <label class="inv-field-label"><span>Temple</span><input type="number" name="temple_length" value="140" class="inv-input" required></label>
                                 </div>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                                <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
                                     <input type="number" step="0.01" name="retail_price" placeholder="Retail ₱" class="inv-input" required>
                                     <input type="number" step="0.01" name="cost_price" placeholder="Cost ₱" class="inv-input">
                                 </div>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                                    <input type="number" name="stock_quantity" placeholder="Initial Stock" value="5" class="inv-input" required>
-                                    <input type="number" name="reorder_threshold" placeholder="Reorder Min" value="3" class="inv-input" required>
+                                <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
+                                    <label class="inv-field-label"><span>Initial Stock</span><input type="number" name="stock_quantity" value="5" min="0" class="inv-input" required></label>
+                                    <label class="inv-field-label"><span>Reorder Min</span><input type="number" name="reorder_threshold" value="3" min="0" class="inv-input" required></label>
                                 </div>
                                 <input type="hidden" name="gender" value="unisex">
                                 <button type="submit" class="button button-teal">Save Frame SKU</button>
@@ -484,16 +520,20 @@
                         </td>
                         @if($canManageCatalog)
                         <td>
-                            <div style="display: flex; gap: 4px; align-items: center;">
+                            <div style="display: flex; gap: 4px; align-items: center; flex-wrap: wrap;">
                                 <form method="POST" action="{{ route('admin.inventory.items.pricing', $it) }}" style="display: flex; gap: 4px; margin: 0;">
                                     @csrf @method('PATCH')
-                                    <input type="number" step="0.01" name="retail_price" value="{{ $it->retail_price }}" class="inv-input" style="width: 82px; padding: 4px;">
-                                    <input type="number" name="reorder_threshold" value="{{ $it->reorder_threshold }}" class="inv-input" style="width: 56px; padding: 4px;" title="Reorder Min">
-                                    <button type="submit" class="button button-quiet" style="padding: 4px 8px; font-size: 11px;">Save</button>
+                                    <input type="hidden" name="_tab" value="catalog">
+                                    <input type="hidden" name="_year" value="{{ $year }}">
+                                    <input type="number" step="0.01" name="retail_price" value="{{ $it->retail_price }}" class="inv-input" style="width: 74px; padding: 4px 5px; font-size: 12px;" title="Retail Price">
+                                    <input type="number" name="reorder_threshold" value="{{ $it->reorder_threshold }}" class="inv-input" style="width: 48px; padding: 4px 5px; font-size: 12px;" title="Reorder Min">
+                                    <button type="submit" class="button button-quiet" style="padding: 4px 7px; font-size: 11px;">Save</button>
                                 </form>
                                 <form method="POST" action="{{ route('admin.inventory.items.archive', $it) }}" onsubmit="return confirm('Archive {{ $it->name }}?')" style="margin: 0;">
                                     @csrf @method('DELETE')
-                                    <button type="submit" class="button button-quiet" style="padding: 4px 8px; font-size: 11px; color: #C53030;">Archive</button>
+                                    <input type="hidden" name="_tab" value="catalog">
+                                    <input type="hidden" name="_year" value="{{ $year }}">
+                                    <button type="submit" class="button button-quiet" style="padding: 4px 7px; font-size: 11px; color: #C53030;">Archive</button>
                                 </form>
                             </div>
                         </td>
@@ -540,16 +580,20 @@
                         @endif
                         @if($canManageCatalog)
                         <td>
-                            <div style="display: flex; gap: 4px; align-items: center;">
+                            <div style="display: flex; gap: 4px; align-items: center; flex-wrap: wrap;">
                                 <form method="POST" action="{{ route('admin.inventory.frames.pricing', $fr) }}" style="display: flex; gap: 4px; margin: 0;">
                                     @csrf @method('PATCH')
-                                    <input type="number" step="0.01" name="retail_price" value="{{ $fr->retail_price }}" class="inv-input" style="width: 82px; padding: 4px;">
-                                    <input type="number" name="reorder_threshold" value="{{ $fr->reorder_threshold }}" class="inv-input" style="width: 56px; padding: 4px;" title="Reorder Min">
-                                    <button type="submit" class="button button-quiet" style="padding: 4px 8px; font-size: 11px;">Save</button>
+                                    <input type="hidden" name="_tab" value="catalog">
+                                    <input type="hidden" name="_year" value="{{ $year }}">
+                                    <input type="number" step="0.01" name="retail_price" value="{{ $fr->retail_price }}" class="inv-input" style="width: 74px; padding: 4px 5px; font-size: 12px;" title="Retail Price">
+                                    <input type="number" name="reorder_threshold" value="{{ $fr->reorder_threshold }}" class="inv-input" style="width: 48px; padding: 4px 5px; font-size: 12px;" title="Reorder Min">
+                                    <button type="submit" class="button button-quiet" style="padding: 4px 7px; font-size: 11px;">Save</button>
                                 </form>
                                 <form method="POST" action="{{ route('admin.inventory.frames.archive', $fr) }}" onsubmit="return confirm('Archive frame {{ $fr->sku }}?')" style="margin: 0;">
                                     @csrf @method('DELETE')
-                                    <button type="submit" class="button button-quiet" style="padding: 4px 8px; font-size: 11px; color: #C53030;">Archive</button>
+                                    <input type="hidden" name="_tab" value="catalog">
+                                    <input type="hidden" name="_year" value="{{ $year }}">
+                                    <button type="submit" class="button button-quiet" style="padding: 4px 7px; font-size: 11px; color: #C53030;">Archive</button>
                                 </form>
                             </div>
                         </td>
@@ -605,6 +649,8 @@
                         <td>
                             <form method="POST" action="{{ route('admin.inventory.movements.store') }}" style="margin: 0;" onsubmit="return confirm('Write off remaining {{ $batch->quantity_remaining }} units of lot {{ $batch->lot_number }}?')">
                                 @csrf
+                                <input type="hidden" name="_tab" value="batches">
+                                <input type="hidden" name="_year" value="{{ $year }}">
                                 <input type="hidden" name="stockable_type" value="item">
                                 <input type="hidden" name="stockable_id" value="{{ $batch->inventory_item_id }}">
                                 <input type="hidden" name="batch_id" value="{{ $batch->id }}">
@@ -652,7 +698,7 @@
                 <tbody>
                     @forelse($recentMovements as $mv)
                     <tr>
-                        <td>{{ $mv->occurred_at->format('M d, Y H:i') }}</td>
+                        <td><small>{{ $mv->occurred_at->format('M d, Y H:i:s') }} {{ config('app.timezone') }}</small></td>
                         <td>
                             @if($mv->stockable instanceof \App\Models\Frame)
                                 <strong>{{ $mv->stockable->brand }} {{ $mv->stockable->model_name }}</strong>
@@ -696,18 +742,20 @@
             </div>
             <form method="POST" action="{{ route('admin.inventory.suppliers.store') }}" style="display: flex; flex-direction: column; gap: 8px;">
                 @csrf
+                <input type="hidden" name="_tab" value="suppliers">
+                <input type="hidden" name="_year" value="{{ $year }}">
                 <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 8px;">
-                    <input type="text" name="name" placeholder="Supplier Name" class="inv-input" required>
-                    <input type="text" name="code" placeholder="Code (e.g. SUP-ALC)" class="inv-input">
+                    <label class="inv-field-label"><span>Supplier Name *</span><input type="text" name="name" placeholder="Supplier Name" class="inv-input" required></label>
+                    <label class="inv-field-label"><span>Supplier Code</span><input type="text" name="code" placeholder="e.g. SUP-ALC" class="inv-input"></label>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                    <input type="text" name="contact_person" placeholder="Contact Person" class="inv-input">
-                    <input type="text" name="phone" placeholder="Phone" class="inv-input">
+                    <label class="inv-field-label"><span>Contact Person</span><input type="text" name="contact_person" placeholder="Contact Person" class="inv-input"></label>
+                    <label class="inv-field-label"><span>Phone</span><input type="text" name="phone" placeholder="Phone" class="inv-input"></label>
                 </div>
                 <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px;">
-                    <input type="email" name="email" placeholder="Email" class="inv-input">
-                    <input type="text" name="payment_terms" placeholder="Terms (Net 30)" class="inv-input">
-                    <input type="number" name="lead_time_days" value="7" min="0" class="inv-input" title="Lead time days">
+                    <label class="inv-field-label"><span>Email</span><input type="email" name="email" placeholder="Email" class="inv-input"></label>
+                    <label class="inv-field-label"><span>Terms</span><input type="text" name="payment_terms" placeholder="Net 30" class="inv-input"></label>
+                    <label class="inv-field-label"><span>Lead Days</span><input type="number" name="lead_time_days" value="7" min="0" class="inv-input"></label>
                 </div>
                 <button type="submit" class="button button-teal">Add Supplier</button>
             </form>
@@ -720,25 +768,36 @@
             </div>
             <form method="POST" action="{{ route('admin.inventory.purchase-orders.store') }}" style="display: flex; flex-direction: column; gap: 8px;">
                 @csrf
-                <select name="supplier_id" class="inv-input" required>
-                    <option value="">-- Select Supplier --</option>
-                    @foreach($suppliers as $sup)
-                        <option value="{{ $sup->id }}">{{ $sup->name }} ({{ $sup->lead_time_days }}d lead)</option>
-                    @endforeach
-                </select>
-                <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 8px;">
-                    <select name="stockable_type" id="po_type" class="inv-input" onchange="syncStockableOptions('po_type', 'po_item')">
-                        <option value="item">Clinical / Retail Item</option>
-                        <option value="frame">Eyewear Frame</option>
+                <input type="hidden" name="_tab" value="suppliers">
+                <input type="hidden" name="_year" value="{{ $year }}">
+                <label class="inv-field-label">
+                    <span>Supplier *</span>
+                    <select name="supplier_id" class="inv-input" required>
+                        <option value="">-- Select Supplier --</option>
+                        @foreach($suppliers as $sup)
+                            <option value="{{ $sup->id }}">{{ $sup->name }} ({{ $sup->lead_time_days }}d lead)</option>
+                        @endforeach
                     </select>
-                    <select name="stockable_id" id="po_item" class="inv-input" required></select>
+                </label>
+                <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 8px;">
+                    <label class="inv-field-label">
+                        <span>Item Type</span>
+                        <select name="stockable_type" id="po_type" class="inv-input" onchange="syncStockableOptions('po_type', 'po_item')">
+                            <option value="item">Clinical / Retail Item</option>
+                            <option value="frame">Eyewear Frame</option>
+                        </select>
+                    </label>
+                    <label class="inv-field-label">
+                        <span>Catalog Item *</span>
+                        <select name="stockable_id" id="po_item" class="inv-input" required></select>
+                    </label>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
-                    <input type="number" name="quantity_ordered" min="1" value="10" class="inv-input" placeholder="Qty Ordered" required>
-                    <input type="number" step="0.01" name="unit_cost" min="0" value="0" class="inv-input" placeholder="Unit Cost ₱" required>
-                    <input type="date" name="expected_at" class="inv-input">
+                    <label class="inv-field-label"><span>Qty Ordered *</span><input type="number" name="quantity_ordered" min="1" value="10" class="inv-input" required></label>
+                    <label class="inv-field-label"><span>Unit Cost (₱) *</span><input type="number" step="0.01" name="unit_cost" min="0" value="0" class="inv-input" required></label>
+                    <label class="inv-field-label"><span>Expected Date</span><input type="date" name="expected_at" class="inv-input"></label>
                 </div>
-                <input type="text" name="notes" placeholder="PO notes" class="inv-input">
+                <textarea name="notes" rows="1" data-auto-grow placeholder="PO notes" class="inv-input auto-grow-textarea"></textarea>
                 <button type="submit" class="button button-dark">Issue Purchase Order</button>
             </form>
         </section>
@@ -763,17 +822,19 @@
                 @if(in_array($po->status, ['ordered', 'partially_received']))
                 <form method="POST" action="{{ route('admin.inventory.purchase-orders.receive', $po) }}" style="display: flex; flex-direction: column; gap: 8px;">
                     @csrf
+                    <input type="hidden" name="_tab" value="suppliers">
+                    <input type="hidden" name="_year" value="{{ $year }}">
                     @foreach($po->items as $poItem)
                         @php($label = $poItem->stockable instanceof \App\Models\Frame ? "{$poItem->stockable->brand} {$poItem->stockable->model_name}" : ($poItem->stockable?->name ?? 'Item'))
                         @php($needsBatch = $poItem->stockable instanceof \App\Models\InventoryItem && $poItem->stockable->tracks_batches)
-                        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 8px; align-items: center; background: #FAF7F3; padding: 8px; border-radius: 8px;">
+                        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 8px; align-items: end; background: #FAF7F3; padding: 8px; border-radius: 8px;">
                             <div>
                                 <strong>{{ $label }}</strong>
                                 <br><small>Ordered: {{ $poItem->quantity_ordered }} · Received: {{ $poItem->quantity_received }}</small>
                             </div>
-                            <input type="number" name="items[{{ $poItem->id }}][receive_qty]" min="0" max="{{ $poItem->remainingToReceive() }}" value="{{ $poItem->remainingToReceive() }}" class="inv-input" placeholder="Receive Qty">
-                            <input type="text" name="items[{{ $poItem->id }}][lot_number]" class="inv-input" placeholder="{{ $needsBatch ? 'Lot # (required)' : 'Lot # (opt)' }}" {{ $needsBatch ? 'required' : '' }}>
-                            <input type="date" name="items[{{ $poItem->id }}][expiration_date]" class="inv-input">
+                            <label class="inv-field-label"><span>Receive Qty</span><input type="number" name="items[{{ $poItem->id }}][receive_qty]" min="0" max="{{ $poItem->remainingToReceive() }}" value="{{ $poItem->remainingToReceive() }}" class="inv-input"></label>
+                            <label class="inv-field-label"><span>{{ $needsBatch ? 'Lot # *' : 'Lot # (opt)' }}</span><input type="text" name="items[{{ $poItem->id }}][lot_number]" class="inv-input" placeholder="Lot #" {{ $needsBatch ? 'required' : '' }}></label>
+                            <label class="inv-field-label"><span>Expiration Date</span><input type="date" name="items[{{ $poItem->id }}][expiration_date]" class="inv-input"></label>
                         </div>
                     @endforeach
                     <div style="text-align: right;">
@@ -824,6 +885,27 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             const tabField = document.getElementById('month_form_tab');
             if (tabField) tabField.value = target;
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', target);
+            window.history.replaceState(null, '', url.toString());
+        });
+    });
+
+    const popovers = Array.from(document.querySelectorAll('[data-inv-popover]'));
+    popovers.forEach(details => {
+        details.addEventListener('toggle', () => {
+            if (details.open) {
+                popovers.forEach(other => {
+                    if (other !== details) other.open = false;
+                });
+            }
+        });
+    });
+    document.addEventListener('click', (event) => {
+        popovers.forEach(details => {
+            if (details.open && !details.contains(event.target)) {
+                details.open = false;
+            }
         });
     });
 });
