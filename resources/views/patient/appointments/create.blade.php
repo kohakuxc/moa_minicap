@@ -80,7 +80,7 @@
                     </style>
                     <div style="display: flex; flex-direction: column; gap: 8px; font-weight: 600; font-size: 13px; margin-bottom: 14px;">
                         <span class="required">Date</span>
-                        <small style="font-weight: 400; color: #7a7064;">Appointments must be booked at least {{ \App\Support\BookingRules::LEAD_DAYS }} days in advance, with a maximum of {{ \App\Support\BookingRules::DAILY_LIMIT }} appointments per day. Use the calendar to browse upcoming months and tap any available date.</small>
+                        <small style="font-weight: 400; color: #7a7064;">Appointments must be booked at least {{ \App\Support\BookingRules::LEAD_DAYS }} days in advance, with a maximum of {{ \App\Support\BookingRules::DAILY_LIMIT }} appointments per day. The doctor is not at the clinic every Monday and Friday, and the clinic is closed on Nov 1–2, Dec 24–25, and Jan 1–2. Use the calendar to browse upcoming months and tap any available date.</small>
                         <div class="cal-shell" data-calendar data-current-month="{{ $calendar['month'] }}" data-prev-month="{{ $calendar['prevMonth'] }}" data-next-month="{{ $calendar['nextMonth'] }}">
                             <div class="cal-header">
                                 <button type="button" class="cal-nav" data-cal-prev {{ $calendar['canPrev'] ? '' : 'disabled' }} aria-label="Previous month">
@@ -108,6 +108,8 @@
                                             <small>{{ $day['month'] }}</small>
                                         @elseif($day['status'] === 'full')
                                             <small>Full</small>
+                                        @elseif($day['status'] === 'closed')
+                                            <small>Closed</small>
                                         @endif
                                     </button>
                                 @endforeach
@@ -116,7 +118,7 @@
                         <div class="cal-legend">
                             <span class="cal-legend-item"><i class="cal-swatch avail"></i> Open</span>
                             <span class="cal-legend-item"><i class="cal-swatch sel"></i> Selected</span>
-                            <span class="cal-legend-item"><i class="cal-swatch unavail"></i> Unavailable / Full</span>
+                            <span class="cal-legend-item"><i class="cal-swatch unavail"></i> Unavailable / Closed / Full</span>
                         </div>
                         <input type="hidden" name="appointment_date" data-slot-date>
                     </div>
@@ -311,9 +313,11 @@ function renderCalendarMonth(payload) {
         strong.textContent = day.day;
         btn.appendChild(strong);
 
-        if (day.is_today || !day.in_month || day.status === 'full') {
+        if (day.is_today || !day.in_month || day.status === 'full' || day.status === 'closed') {
             const small = document.createElement('small');
-            small.textContent = day.is_today ? 'Today' : (!day.in_month ? day.month : 'Full');
+            small.textContent = day.is_today
+                ? 'Today'
+                : (!day.in_month ? day.month : (day.status === 'full' ? 'Full' : 'Closed'));
             btn.appendChild(small);
         }
 

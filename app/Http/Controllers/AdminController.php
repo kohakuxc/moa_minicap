@@ -135,7 +135,11 @@ class AdminController extends Controller
             'ends_at' => ['required', 'date', 'after:starts_at'],
         ]);
 
-        abort_if(now()->parse($validated['starts_at'])->isWeekend(), 422, 'Doctor availability must be on a weekday.');
+        $startsAt = now()->parse($validated['starts_at']);
+        abort_if($startsAt->isWeekend(), 422, 'Doctor availability must be on a weekday.');
+        if ($closedReason = BookingRules::closedDateReason($startsAt->toDateString())) {
+            abort(422, $closedReason);
+        }
 
         $slot = $request->user()->availabilities()->create($validated);
         AuditLog::record($request->user(), 'doctor.availability_added', $slot);

@@ -343,7 +343,10 @@ class AuthenticationAndAuthorizationTest extends TestCase
             'email_verified_at' => now(),
         ]);
         $patient = User::factory()->create(['email_verified_at' => now()]);
-        $startsAt = now()->addWeek()->nextWeekday()->setTime(10, 0);
+        $startsAt = BookingRules::earliest()->setTime(10, 0);
+        while ($startsAt->isWeekend() || BookingRules::isClosedDate($startsAt)) {
+            $startsAt = $startsAt->copy()->addDay();
+        }
 
         $this->actingAs($doctor)->post('/admin/availability', [
             'starts_at' => $startsAt->toDateTimeString(),

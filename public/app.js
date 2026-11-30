@@ -285,9 +285,15 @@ async function loadModalCalendar(monthStr) {
             const strong = document.createElement("strong");
             strong.textContent = day.day;
             btn.appendChild(strong);
-            if (day.is_today || !day.in_month || day.status === "full") {
+            if (day.is_today || !day.in_month || day.status === "full" || day.status === "closed") {
                 const small = document.createElement("small");
-                small.textContent = day.is_today ? "Today" : !day.in_month ? day.month : "Full";
+                small.textContent = day.is_today
+                    ? "Today"
+                    : !day.in_month
+                      ? day.month
+                      : day.status === "full"
+                        ? "Full"
+                        : "Closed";
                 btn.appendChild(small);
             }
             frag.appendChild(btn);

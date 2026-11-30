@@ -167,7 +167,8 @@
                     @php($calendar = \App\Support\BookingRules::monthCalendar())
                     <p class="date-rules-note" style="font-size:12px;margin:0 0 10px;opacity:.75;">Appointments must be
                         booked at least {{ \App\Support\BookingRules::LEAD_DAYS }} days ahead, max
-                        {{ \App\Support\BookingRules::DAILY_LIMIT }} per day. Consultations are offered at 10:00 AM,
+                        {{ \App\Support\BookingRules::DAILY_LIMIT }} per day. No clinic on Mondays &amp; Fridays;
+                        closed on Nov 1–2, Dec 24–25, and Jan 1–2. Consultations are offered at 10:00 AM,
                         1:00 PM, and 3:00 PM.</p>
                     <div class="cal-shell" data-modal-calendar data-prev-month="{{ $calendar['prevMonth'] }}"
                         data-next-month="{{ $calendar['nextMonth'] }}">
@@ -196,6 +197,8 @@
                                         <small>{{ $day['month'] }}</small>
                                     @elseif($day['status'] === 'full')
                                         <small>Full</small>
+                                    @elseif($day['status'] === 'closed')
+                                        <small>Closed</small>
                                     @endif
                                 </button>
                             @endforeach
@@ -204,7 +207,7 @@
                     <div class="cal-legend">
                         <span class="cal-legend-item"><i class="cal-swatch avail"></i> Open</span>
                         <span class="cal-legend-item"><i class="cal-swatch sel"></i> Selected</span>
-                        <span class="cal-legend-item"><i class="cal-swatch unavail"></i> Unavailable / Full</span>
+                        <span class="cal-legend-item"><i class="cal-swatch unavail"></i> Unavailable / Closed / Full</span>
                     </div>
                     <p class="date-reason" data-date-reason role="alert" hidden></p>
                     <div class="times"><button type="button" class="time selected" data-time="10:00">10:00

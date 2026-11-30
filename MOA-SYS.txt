@@ -26,6 +26,9 @@ Receptionist	receptionist@moa.test
 
 Patient	patient@moa.test
 
+##virtual-printer-token == jungle-baboon-8816
+
+
 
 
 

@@ -14,7 +14,13 @@
 	<section class="auth-page-card profile-card">
 		<div class="profile-card-header">
 			<a class="brand" href="{{ auth()->check() ? (auth()->user()->isStaff() ? route('admin.dashboard', [], false) : route('dashboard', [], false)) : '/' }}"><span class="brand-mark"><i></i><i></i></span>M.O.A</a>
-			<span class="profile-step">{{ ($editing ?? false) ? 'YOUR ACCOUNT' : 'STEP 1 OF 1' }}</span>
+			@if($editing ?? false)
+				<a class="button button-quiet button-small" href="{{ auth()->user()->isStaff() ? route('admin.dashboard', [], false) : route('dashboard', [], false) }}" style="gap: 6px; padding: 9px 14px; border-radius: 8px; background: #FAF7F2; color: var(--ink); border: 1px solid #D5CBC0; font-size: 12px; font-weight: 600; white-space: nowrap;">
+					 Back to dashboard
+				</a>
+			@else
+				<span class="profile-step">STEP 1 OF 1</span>
+			@endif
 		</div>
 		<h1>{{ ($editing ?? false) ? 'My profile.' : 'Complete your profile.' }}</h1>
 		<p class="profile-intro">{{ ($editing ?? false) ? 'Keep your contact details up to date so your care team can reach you.' : 'Add your details once so your care team can keep your appointments and records accurate.' }}</p>
