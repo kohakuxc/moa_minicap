@@ -209,49 +209,6 @@
         </div>
     @endif
 
-    <!-- Quick Actions & Care Shortcuts -->
-    <section aria-label="Quick actions and care shortcuts">
-        <div class="overview-shortcuts-head">
-            <h2>Quick actions &amp; care shortcuts</h2>
-        </div>
-        <div class="overview-shortcuts-grid">
-            <a class="overview-shortcut-card" href="{{ route('patient.appointments.create', [], false) }}">
-                <span class="overview-shortcut-icon"><i class="bx bx-calendar-edit" aria-hidden="true"></i></span>
-                <div>
-                    <strong>Book an Appointment</strong>
-                    <p>Choose your optical service, optometrist, and complete your pre-visit digital intake.</p>
-                </div>
-                <span class="overview-shortcut-cta">Schedule visit <i class="bx bx-right-arrow-alt" aria-hidden="true"></i></span>
-            </a>
-
-            <a class="overview-shortcut-card" href="{{ route('patient.eyewear', [], false) }}">
-                <span class="overview-shortcut-icon"><i class="bx bx-glasses" aria-hidden="true"></i></span>
-                <div>
-                    <strong>Browse Eyewear Catalog</strong>
-                    <p>Explore frames by shape and material and reserve pairs for your in-clinic try-on.</p>
-                </div>
-                <span class="overview-shortcut-cta">Explore frames <i class="bx bx-right-arrow-alt" aria-hidden="true"></i></span>
-            </a>
-
-            <a class="overview-shortcut-card" href="{{ route('patient.appointments.history', [], false) }}">
-                <span class="overview-shortcut-icon"><i class="bx bx-receipt" aria-hidden="true"></i></span>
-                <div>
-                    <strong>Recent Visit Summary</strong>
-                    <p>
-                        @if($latestPastVisit)
-                            Latest: {{ $latestPastVisit->service }} · {{ $latestPastVisit->starts_at->format('M j, Y') }}. Review exam notes and receipts.
-                        @elseif($visitCount > 0)
-                            {{ $visitCount }} past {{ \Illuminate\Support\Str::plural('visit', $visitCount) }} recorded. Review your exam summaries and receipts.
-                        @else
-                            Your completed eye exams, clinical summaries, and receipts will appear here.
-                        @endif
-                    </p>
-                </div>
-                <span class="overview-shortcut-cta">View visit history <i class="bx bx-right-arrow-alt" aria-hidden="true"></i></span>
-            </a>
-        </div>
-    </section>
-
 @push('modals')
     @if($nextAppointment)
         <div class="modal-backdrop logout-modal-backdrop" data-cancel-modal hidden>
