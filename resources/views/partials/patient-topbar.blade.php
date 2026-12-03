@@ -34,8 +34,7 @@
     </nav>
     @if(request()->is('/'))
         <div class="header-actions">
-            <a class="button button-teal button-small" href="{{ route('patient.appointments.create', [], false) }}">Book an
-                appointment</a>
+            <a class="button button-teal button-small" href="{{ route('dashboard', [], false) }}">Go to Patient Portal</a>
         </div>
     @endif
     <button class="menu-button" type="button" data-menu-toggle aria-expanded="false" aria-controls="patient-navigation"

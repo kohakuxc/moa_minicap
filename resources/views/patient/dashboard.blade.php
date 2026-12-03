@@ -16,6 +16,55 @@
         <div class="admin-validation" role="alert"><span>{{ $errors->first() }}</span></div>
     @endif
 
+    <!-- Summary KPI Cards Row -->
+    <section class="overview-kpi-grid" aria-label="Account summary">
+        <a class="overview-kpi-card" href="{{ route('patient.appointments.upcoming', [], false) }}">
+            <div class="overview-kpi-top">
+                <span>Upcoming Appointments</span>
+                <span class="overview-kpi-icon"><i class="bx bx-calendar-check"></i></span>
+            </div>
+            <strong class="overview-kpi-value">{{ $upcomingCount }}</strong>
+            <small class="overview-kpi-note">
+                <span>{{ $upcomingCount > 0 ? 'Scheduled & confirmed' : 'No upcoming visits' }}</span>
+                <i class="bx bx-right-arrow-alt" aria-hidden="true"></i>
+            </small>
+        </a>
+
+        <a class="overview-kpi-card" href="{{ route('patient.prescriptions', [], false) }}">
+            <div class="overview-kpi-top">
+                <span>Active Prescriptions</span>
+                <span class="overview-kpi-icon"><i class="bx bx-file-blank"></i></span>
+            </div>
+            <strong class="overview-kpi-value">{{ $prescriptionCount }}</strong>
+            <small class="overview-kpi-note">
+                @if($prescriptionCount === 0)
+                    <span class="overview-kpi-pill">No active Rx</span>
+                @else
+                    <span>Verified Rx on file</span>
+                @endif
+                <i class="bx bx-right-arrow-alt" aria-hidden="true"></i>
+            </small>
+        </a>
+
+        <a class="overview-kpi-card" href="{{ route('patient.appointments.history', [], false) }}">
+            <div class="overview-kpi-top">
+                <span>Past Visits</span>
+                <span class="overview-kpi-icon"><i class="bx bx-history"></i></span>
+            </div>
+            <strong class="overview-kpi-value">{{ $visitCount }}</strong>
+            <small class="overview-kpi-note">
+                <span>{{ $visitCount > 0 ? 'View visit history & receipts' : 'No completed visits yet' }}</span>
+                <i class="bx bx-right-arrow-alt" aria-hidden="true"></i>
+            </small>
+        </a>
+    </section>
+
+    <p class="sr-only">
+        You have {{ $upcomingCount }} upcoming {{ \Illuminate\Support\Str::plural('appointment', $upcomingCount) }},
+        {{ $prescriptionCount }} {{ \Illuminate\Support\Str::plural('prescription', $prescriptionCount) }} on file and
+        {{ $visitCount }} past {{ \Illuminate\Support\Str::plural('visit', $visitCount) }}.
+    </p>
+
     <!-- Active Eyewear Lab Order Tracker -->
     @if(isset($activeLabOrders) && $activeLabOrders->isNotEmpty())
         @foreach($activeLabOrders as $order)
@@ -91,47 +140,117 @@
         </div>
     @endif
 
-    <section class="overview-next">
-        <div>
-            <h2>{{ $nextAppointment ? $nextAppointment->starts_at->format('l, M j') : 'Nothing scheduled yet' }}</h2>
-            <p>{{ $nextAppointment ? $nextAppointment->service . ' · ' . $nextAppointment->starts_at->format('g:i A') . ($nextAppointment->specialist ? ' with '.$nextAppointment->specialist : '') : 'Choose a time when you are ready to see the doctor.' }}</p>
+    <!-- Upcoming Appointment Focal Card -->
+    <section class="overview-focal-card">
+        <div class="overview-focal-header">
+            <span class="overview-status-eyebrow {{ $nextAppointment && $nextAppointment->status === 'confirmed' ? 'is-confirmed' : '' }}">
+                @if($nextAppointment)
+                    Upcoming Appointment · {{ strtoupper(str_replace('_', ' ', $nextAppointment->status)) }}
+                @else
+                    Next Appointment
+                @endif
+            </span>
+            <a class="overview-view-all" href="{{ route('patient.appointments.upcoming', [], false) }}">
+                View all <i class="bx bx-right-arrow-alt" aria-hidden="true"></i>
+            </a>
+        </div>
+
+        <div class="overview-focal-body">
+            <div class="overview-focal-info">
+                <h2>{{ $nextAppointment ? $nextAppointment->starts_at->format('l, M j') : 'Nothing scheduled yet' }}</h2>
+                <p class="overview-focal-detail">{{ $nextAppointment ? $nextAppointment->service . ' · ' . $nextAppointment->starts_at->format('g:i A') . ($nextAppointment->specialist ? ' with '.$nextAppointment->specialist : '') : 'Choose a time when you are ready to see the doctor.' }}</p>
+                @if($nextAppointment)
+                    <p class="overview-next-meta"><i class="bx bx-map"></i> M.O.A Optical Clinic · Quezon City</p>
+                @endif
+            </div>
+
             @if($nextAppointment)
-                <p class="overview-next-meta"><i class="bx bx-map"></i> M.O.A Optical Clinic · Quezon City</p>
+                @php
+                    $calStart = $nextAppointment->starts_at->copy()->utc();
+                    $calEnd = $calStart->copy()->addMinutes($nextAppointment->duration_minutes ?? 30);
+                    $calUrl = 'https://calendar.google.com/calendar/render?'.http_build_query([
+                        'action' => 'TEMPLATE',
+                        'text' => $nextAppointment->service.' at M.O.A Optical Clinic',
+                        'dates' => $calStart->format('Ymd\THis\Z').'/'.$calEnd->format('Ymd\THis\Z'),
+                        'details' => 'Appointment with '.($nextAppointment->specialist ?: 'the M.O.A care team'),
+                        'location' => 'M.O.A Optical Clinic, Quezon City',
+                    ]);
+                @endphp
+                <div class="overview-focal-controls">
+                    <div class="overview-focal-primary-row">
+                        <a class="button button-teal button-small" href="{{ $calUrl }}" target="_blank" rel="noopener">
+                            <i class="bx bx-calendar-plus" aria-hidden="true"></i> Add to calendar
+                        </a>
+                        <a class="button button-secondary button-small" href="{{ route('patient.appointments.create', [], false) }}">
+                            <i class="bx bx-refresh" aria-hidden="true"></i> Reschedule
+                        </a>
+                    </div>
+                    <button class="overview-cancel-link" type="button" data-open-cancel>Cancel appointment</button>
+                </div>
+            @else
+                <div class="overview-focal-controls">
+                    <a class="button button-teal button-small" href="{{ route('patient.appointments.create', [], false) }}">
+                        <i class="bx bx-calendar-plus" aria-hidden="true"></i> Book an appointment
+                    </a>
+                </div>
             @endif
         </div>
-        @if($nextAppointment)
-            @php
-                $calStart = $nextAppointment->starts_at->copy()->utc();
-                $calEnd = $calStart->copy()->addMinutes($nextAppointment->duration_minutes ?? 30);
-                $calUrl = 'https://calendar.google.com/calendar/render?'.http_build_query([
-                    'action' => 'TEMPLATE',
-                    'text' => $nextAppointment->service.' at M.O.A Optical Clinic',
-                    'dates' => $calStart->format('Ymd\THis\Z').'/'.$calEnd->format('Ymd\THis\Z'),
-                    'details' => 'Appointment with '.($nextAppointment->specialist ?: 'the M.O.A care team'),
-                    'location' => 'M.O.A Optical Clinic, Quezon City',
-                ]);
-            @endphp
-            <div class="overview-next-actions">
-                <a class="button button-teal button-small" href="{{ $calUrl }}" target="_blank" rel="noopener">Add to calendar</a>
-                <a class="button button-quiet button-small" href="{{ route('patient.appointments.create', [], false) }}">Reschedule</a>
-                <button class="text-link cancel-trigger" type="button" data-open-cancel>Cancel appointment</button>
-                <a class="text-link" href="{{ route('patient.appointments.upcoming', [], false) }}">All appointments</a>
-            </div>
-        @else
-            <a class="button button-teal button-small" href="{{ route('patient.appointments.create', [], false) }}">Book an appointment</a>
-        @endif
     </section>
 
-    <p class="overview-summary">
-        @if($upcomingCount + $prescriptionCount + $visitCount === 0)
-            Your records are empty for now. After your first eye exam, your verified prescription and visit receipts will appear here.
-        @else
-            You have {{ $upcomingCount }} upcoming {{ \Illuminate\Support\Str::plural('appointment', $upcomingCount) }},
-            {{ $prescriptionCount }} {{ \Illuminate\Support\Str::plural('prescription', $prescriptionCount) }} on file and
-            {{ $visitCount }} past {{ \Illuminate\Support\Str::plural('visit', $visitCount) }}.
-            @if($prescriptionCount === 0) Your verified prescription will appear here after your first exam. @endif
-        @endif
-    </p>
+    @if($prescriptionCount === 0)
+        <div class="overview-rx-banner" role="note">
+            <span>
+                <i class="bx bx-info-circle" style="vertical-align: -1px; margin-right: 6px; color: #031273;" aria-hidden="true"></i>
+                No active prescriptions on file. Verified prescriptions from your exams will appear here.
+            </span>
+            <a class="overview-view-all" href="{{ route('patient.prescriptions', [], false) }}">
+                Prescriptions <i class="bx bx-right-arrow-alt" aria-hidden="true"></i>
+            </a>
+        </div>
+    @endif
+
+    <!-- Quick Actions & Care Shortcuts -->
+    <section aria-label="Quick actions and care shortcuts">
+        <div class="overview-shortcuts-head">
+            <h2>Quick actions &amp; care shortcuts</h2>
+        </div>
+        <div class="overview-shortcuts-grid">
+            <a class="overview-shortcut-card" href="{{ route('patient.appointments.create', [], false) }}">
+                <span class="overview-shortcut-icon"><i class="bx bx-calendar-edit" aria-hidden="true"></i></span>
+                <div>
+                    <strong>Book an Appointment</strong>
+                    <p>Choose your optical service, optometrist, and complete your pre-visit digital intake.</p>
+                </div>
+                <span class="overview-shortcut-cta">Schedule visit <i class="bx bx-right-arrow-alt" aria-hidden="true"></i></span>
+            </a>
+
+            <a class="overview-shortcut-card" href="{{ route('patient.eyewear', [], false) }}">
+                <span class="overview-shortcut-icon"><i class="bx bx-glasses" aria-hidden="true"></i></span>
+                <div>
+                    <strong>Browse Eyewear Catalog</strong>
+                    <p>Explore frames by shape and material and reserve pairs for your in-clinic try-on.</p>
+                </div>
+                <span class="overview-shortcut-cta">Explore frames <i class="bx bx-right-arrow-alt" aria-hidden="true"></i></span>
+            </a>
+
+            <a class="overview-shortcut-card" href="{{ route('patient.appointments.history', [], false) }}">
+                <span class="overview-shortcut-icon"><i class="bx bx-receipt" aria-hidden="true"></i></span>
+                <div>
+                    <strong>Recent Visit Summary</strong>
+                    <p>
+                        @if($latestPastVisit)
+                            Latest: {{ $latestPastVisit->service }} · {{ $latestPastVisit->starts_at->format('M j, Y') }}. Review exam notes and receipts.
+                        @elseif($visitCount > 0)
+                            {{ $visitCount }} past {{ \Illuminate\Support\Str::plural('visit', $visitCount) }} recorded. Review your exam summaries and receipts.
+                        @else
+                            Your completed eye exams, clinical summaries, and receipts will appear here.
+                        @endif
+                    </p>
+                </div>
+                <span class="overview-shortcut-cta">View visit history <i class="bx bx-right-arrow-alt" aria-hidden="true"></i></span>
+            </a>
+        </div>
+    </section>
 
 @push('modals')
     @if($nextAppointment)
@@ -145,7 +264,7 @@
                     <label for="cancel-reason">Reason for cancelling</label>
                     <textarea id="cancel-reason" name="reason" required minlength="5" maxlength="500" rows="3" data-auto-grow class="auto-grow-textarea" placeholder="At least 5 characters"></textarea>
                     <div class="logout-actions">
-                        <button class="button button-quiet" type="button" data-close-cancel>Keep appointment</button>
+                        <button class="button button-secondary" type="button" data-close-cancel>Keep appointment</button>
                         <button class="button button-dark" type="submit">Confirm cancellation</button>
                     </div>
                 </form>

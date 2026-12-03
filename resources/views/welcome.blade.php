@@ -43,7 +43,7 @@
                                 <span>↗</span></button>
                         @else
                             <a class="button button-teal button-small"
-                                href="{{ route('patient.appointments.create', [], false) }}">Book an appointment
+                                href="{{ route('dashboard', [], false) }}">Go to Patient Portal
                                 <span>↗</span></a>
                         @endif
                     @else

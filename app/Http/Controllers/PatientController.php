@@ -54,14 +54,16 @@ class PatientController extends Controller
         $upcoming = $appointments->filter(
             fn ($a) => $a->starts_at >= now() && in_array($a->status, BookingRules::ACTIVE_STATUSES, true)
         );
+        $pastAppointments = $appointments->filter(
+            fn ($a) => $a->starts_at < now() || $a->status === 'completed'
+        );
 
         return view('patient.dashboard', [
             'user' => $user,
             'upcomingCount' => $upcoming->count(),
             'prescriptionCount' => $user->prescriptions()->count(),
-            'visitCount' => $appointments->filter(
-                fn ($a) => $a->starts_at < now() || $a->status === 'completed'
-            )->count(),
+            'visitCount' => $pastAppointments->count(),
+            'latestPastVisit' => $pastAppointments->sortByDesc('starts_at')->first(),
             'nextAppointment' => $upcoming->first(),
             'activeLabOrders' => $activeLabOrders,
             'activeReservations' => $activeReservations,
