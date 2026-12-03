@@ -26,7 +26,6 @@
             <strong class="overview-kpi-value">{{ $upcomingCount }}</strong>
             <small class="overview-kpi-note">
                 <span>{{ $upcomingCount > 0 ? 'Scheduled & confirmed' : 'No upcoming visits' }}</span>
-                <i class="bx bx-right-arrow-alt" aria-hidden="true"></i>
             </small>
         </a>
 
@@ -42,7 +41,6 @@
                 @else
                     <span>Verified Rx on file</span>
                 @endif
-                <i class="bx bx-right-arrow-alt" aria-hidden="true"></i>
             </small>
         </a>
 
@@ -54,7 +52,6 @@
             <strong class="overview-kpi-value">{{ $visitCount }}</strong>
             <small class="overview-kpi-note">
                 <span>{{ $visitCount > 0 ? 'View visit history & receipts' : 'No completed visits yet' }}</span>
-                <i class="bx bx-right-arrow-alt" aria-hidden="true"></i>
             </small>
         </a>
     </section>
