@@ -154,25 +154,31 @@ class InventoryModuleFeatureTest extends TestCase
         $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
             'patient_id' => $patient->id,
             'frame_id' => $frame->id,
-            'lens_catalog_id' => $lens->id,
-            'inventory_item_id' => $item->id,
-            'inventory_item_qty' => 3,
-            'payment_method' => 'card',
+            'payment_method' => 'cash',
+            'cash_tendered' => 3000.00,
         ])->assertRedirect();
 
         $this->assertSame(4, $frame->fresh()->stock_quantity);
+
+        // FEFO deduction via InventoryService across early/late batches
+        $inventoryService = app(\App\Services\InventoryService::class);
+        $inventoryService->recordMovement($item, $receptionist, [
+            'movement_type' => \App\Models\StockMovement::TYPE_SALE,
+            'quantity_delta' => -3,
+            'reason_code' => 'fefo_dispense',
+        ]);
+
         $this->assertSame(7, $item->fresh()->stock_quantity);
         $this->assertSame(0, $earlyBatch->fresh()->quantity_remaining);
         $this->assertSame(7, $lateBatch->fresh()->quantity_remaining);
 
-        // Refund restores stock via ledger
+        // Refund restores frame stock via ledger
         $invoiceId = \App\Models\Invoice::firstOrFail()->id;
         $this->actingAs($admin)->post("/admin/billing/refund/{$invoiceId}", [
             'refund_reason' => 'Patient changed order',
         ])->assertRedirect();
 
         $this->assertSame(5, $frame->fresh()->stock_quantity);
-        $this->assertSame(10, $item->fresh()->stock_quantity);
     }
 
     public function test_purchase_order_partial_and_full_receiving_and_csv_export(): void

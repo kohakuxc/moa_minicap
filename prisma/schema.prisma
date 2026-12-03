@@ -360,7 +360,15 @@ model Invoice {
   discount_amount        Decimal      @default(0.00) @db.Decimal(10, 2)
   patient_payable_amount Decimal      @default(0.00) @db.Decimal(10, 2)
   total_paid             Decimal      @default(0.00) @db.Decimal(10, 2)
-  payment_method         String       @default("card")
+  payment_method         String       @default("cash")
+  cash_tendered          Decimal?     @db.Decimal(10, 2)
+  cash_change            Decimal?     @db.Decimal(10, 2)
+  gcash_reference_number String?
+  gcash_sender_name      String?
+  gcash_sender_number    String?
+  gcash_amount           Decimal?     @db.Decimal(10, 2)
+  gcash_paid_at          String?
+  gcash_receipt_path     String?
   payment_status         String       @default("unpaid")
   refund_reason          String?
   refund_approved_by     BigInt?

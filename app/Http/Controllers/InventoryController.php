@@ -138,6 +138,40 @@ class InventoryController extends Controller
         ]);
     }
 
+    public function alerts(Request $request)
+    {
+        Gate::authorize('viewAny', Frame::class);
+
+        $lowStockFrames = Frame::with('supplier')
+            ->where('is_active', true)
+            ->whereColumn('stock_quantity', '<=', 'reorder_threshold')
+            ->orderBy('stock_quantity')
+            ->get();
+
+        $lowStockItems = InventoryItem::with('supplier')
+            ->where('is_active', true)
+            ->whereColumn('stock_quantity', '<=', 'reorder_threshold')
+            ->orderBy('stock_quantity')
+            ->get();
+
+        $batches = InventoryBatch::with('item')
+            ->where('quantity_remaining', '>', 0)
+            ->whereNotNull('expiration_date')
+            ->whereDate('expiration_date', '<=', now()->addDays(60)->toDateString())
+            ->orderBy('expiration_date')
+            ->get();
+
+        $expiredBatches = $batches->filter(fn (InventoryBatch $b): bool => $b->isExpired());
+        $expiringSoonBatches = $batches->filter(fn (InventoryBatch $b): bool => ! $b->isExpired() && $b->isExpiringSoon(60));
+
+        return view('admin.inventory-alerts', [
+            'lowStockFrames' => $lowStockFrames,
+            'lowStockItems' => $lowStockItems,
+            'expiredBatches' => $expiredBatches,
+            'expiringSoonBatches' => $expiringSoonBatches,
+        ]);
+    }
+
     public function storeFrame(Request $request)
     {
         Gate::authorize('manageCatalog', Frame::class);

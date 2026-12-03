@@ -618,6 +618,8 @@ blockquote em {
     border-radius: 50%;
     width: 33px;
     height: 33px;
+    flex-shrink: 0;
+    aspect-ratio: 1 / 1;
     color: #fff;
     font-size: 10px;
     display: grid;
@@ -659,24 +661,33 @@ footer .brand {
     bottom: 0 !important;
     width: 100vw !important;
     height: 100vh !important;
+    height: 100dvh !important;
     max-width: none !important;
     margin: 0 !important;
     background: rgba(18, 26, 46, 0.45) !important;
     z-index: 9999 !important;
-    display: grid;
-    place-items: center;
-    padding: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px;
     backdrop-filter: blur(14px) !important;
     -webkit-backdrop-filter: blur(14px) !important;
     box-sizing: border-box;
 }
 .modal {
     position: relative;
+    margin: auto;
     background: var(--warm);
     border-radius: 12px;
     padding: 45px;
     max-width: 520px;
     width: 100%;
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     box-shadow: 0 20px 70px #0003;
 }
 .modal-close {
@@ -920,11 +931,29 @@ footer .brand {
     opacity: 0.6;
     cursor: not-allowed;
 }
+.cal-day.is-full {
+    background: #db3636;
+    border-color: #f5bcbc;
+    color: #f3eded;
+    opacity: 0.92;
+}
+.cal-day.is-full strong {
+    color: #f3eded;
+}
+.cal-day.is-full small {
+    color: #f3eded;
+    font-weight: 700;
+}
 .cal-day.unavailable.focused {
     opacity: 1;
     border-color: #c53030;
     background: #fdecec;
     color: #9b2c2c;
+}
+.cal-day.is-full.focused {
+    opacity: 1;
+    border-color: #c53030;
+    background: #fbd8d8;
 }
 .cal-legend {
     display: flex;
@@ -958,6 +987,10 @@ footer .brand {
 }
 .cal-swatch.unavail {
     background: #f3efe9;
+}
+.cal-swatch.full {
+    background: #fdecec;
+    border-color: #f5bcbc;
 }
 .date-reason {
     margin: 12px 0 0;
@@ -1190,7 +1223,19 @@ footer .brand {
         width: 100%;
     }
     .modal {
-        padding: 35px 24px;
+        padding: 28px 18px;
+    }
+    .modal h2 {
+        font-size: 32px;
+        margin: 12px 0;
+    }
+    .booking-modal .cal-grid,
+    .booking-modal .cal-weekdays {
+        gap: 4px;
+    }
+    .booking-modal .cal-day {
+        min-height: 38px;
+        padding: 4px 2px;
     }
 }
 
@@ -1924,9 +1969,11 @@ h2,
 }
 .patient-avatar {
     display: grid;
-    flex: 0 0 31px;
+    flex: 0 0 auto;
+    flex-shrink: 0;
     width: 31px;
     height: 31px;
+    aspect-ratio: 1 / 1;
     place-items: center;
     border-radius: 50%;
     background: var(--teal);
@@ -3032,7 +3079,7 @@ body {
 .admin-page-head h1 {
     margin: 15px 0 12px;
     font:
-        500 52px/1.05 "Alegreya SC",
+        500 clamp(30px, 3vw, 40px)/1.08 "Alegreya SC",
         serif;
     letter-spacing: 0;
     text-wrap: balance;
@@ -3636,6 +3683,7 @@ nav[aria-label*="Pagination"] svg {
 .stamp-seal {
     width: 44px;
     height: 44px;
+    aspect-ratio: 1 / 1;
     border-radius: 50%;
     background: var(--moa-teal);
     color: #fff;
@@ -3760,6 +3808,14 @@ nav[aria-label*="Pagination"] svg {
 .brand {
     font-family: "Alegreya SC", serif;
 }
+.patient-portal h1 a,
+.patient-portal h2 a,
+.patient-portal h3 a,
+.admin-portal h1 a,
+.admin-portal h2 a,
+.admin-portal h3 a {
+    font-family: inherit;
+}
 
 /* Monospace Security & Hash Tokens */
 code,
@@ -3786,8 +3842,11 @@ pre,
     bottom: 0 !important;
     width: 100vw !important;
     height: 100vh !important;
+    height: 100dvh !important;
     max-width: none !important;
     margin: 0 !important;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     z-index: 9999 !important;
     background: rgba(18, 26, 46, 0.45) !important;
     backdrop-filter: blur(14px) !important;
@@ -4156,6 +4215,58 @@ pre,
     min-width: 0;
     max-width: 100%;
     box-sizing: border-box;
+}
+.admin-appointment-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 18px 0;
+    border-top: 1px solid var(--line);
+}
+.admin-appointment-card:first-child {
+    border-top: 0;
+}
+.admin-appointment-card .admin-record-date strong {
+    font-family: "Alegreya SC", serif;
+}
+.admin-appointment-card .admin-update-form {
+    display: grid;
+    grid-template-columns: 145px 215px minmax(180px, 1fr) auto;
+    gap: 8px;
+    align-items: start;
+}
+.admin-appointment-card .admin-update-form input,
+.admin-appointment-card .admin-update-form select,
+.admin-appointment-card .admin-update-form textarea {
+    margin-top: 0;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid #d5cbc0;
+    border-radius: 8px;
+    font-size: 13px;
+}
+.admin-appointment-card .admin-update-form .button {
+    min-height: 38px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    gap: 6px;
+    background: #faf7f2;
+    color: var(--ink);
+    border: 1px solid #d5cbc0;
+}
+@media (max-width: 900px) {
+    .admin-appointment-card .admin-update-form {
+        grid-template-columns: 1fr 1fr;
+    }
+    .admin-appointment-card .admin-update-form [name="reason"] {
+        grid-column: 1 / -1;
+    }
+    .admin-appointment-card .admin-update-form .button {
+        justify-self: start;
+    }
 }
 
 .justified-text {

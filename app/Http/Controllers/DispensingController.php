@@ -3,12 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\ClinicService;
 use App\Models\Frame;
-use App\Models\InventoryItem;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\LabOrder;
-use App\Models\LensCatalog;
 use App\Models\QueueTicket;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -17,6 +16,7 @@ use App\Services\InventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class DispensingController extends Controller
@@ -33,9 +33,8 @@ class DispensingController extends Controller
         $selectedPatient = $selectedPatientId ? User::with('prescriptions')->find($selectedPatientId) : null;
 
         $patients = User::where('role', User::ROLE_PATIENT)->orderBy('name')->get(['id', 'name', 'email', 'phone']);
+        $services = ClinicService::where('is_active', true)->orderBy('category')->orderBy('name')->get();
         $frames = Frame::where('is_active', true)->orderBy('brand')->orderBy('model_name')->get();
-        $lenses = LensCatalog::where('is_active', true)->orderBy('price')->get();
-        $retailItems = InventoryItem::where('is_active', true)->orderBy('category')->orderBy('name')->get();
 
         $activePrescriptions = $selectedPatient
             ? $selectedPatient->prescriptions()->latest('issued_at')->take(4)->get()
@@ -48,9 +47,8 @@ class DispensingController extends Controller
         return view('admin.dispensing', [
             'selectedPatient' => $selectedPatient,
             'patients' => $patients,
+            'services' => $services,
             'frames' => $frames,
-            'lenses' => $lenses,
-            'retailItems' => $retailItems,
             'activePrescriptions' => $activePrescriptions,
             'recentInvoices' => $recentInvoices,
         ]);
@@ -142,27 +140,108 @@ class DispensingController extends Controller
         $validated = $request->validate([
             'patient_id' => ['required', 'exists:users,id'],
             'prescription_id' => ['nullable', 'exists:prescriptions,id'],
-            'frame_id' => ['nullable', 'exists:frames,id', 'required_without:inventory_item_id'],
-            'lens_catalog_id' => ['nullable', 'exists:lens_catalogs,id', 'required_with:frame_id'],
-            'inventory_item_id' => ['nullable', 'exists:inventory_items,id', 'required_without:frame_id'],
-            'inventory_item_qty' => ['nullable', 'integer', 'min:1', 'max:50'],
-            'payment_method' => ['required', 'string', 'in:card,online,split'],
+            'service_id' => ['nullable', 'integer', 'exists:clinic_services,id'],
+            'service_ids' => ['nullable', 'array'],
+            'service_ids.*' => ['integer', 'exists:clinic_services,id'],
+            'frame_id' => ['nullable', 'integer', 'exists:frames,id'],
+            'frame_ids' => ['nullable', 'array'],
+            'frame_ids.*' => ['integer', 'exists:frames,id'],
+            'custom_lens_enabled' => ['nullable', 'boolean'],
+            'custom_lens_description' => ['nullable', 'string', 'max:200', 'required_if:custom_lens_enabled,1'],
+            'custom_lens_price' => ['nullable', 'numeric', 'min:0', 'required_if:custom_lens_enabled,1'],
+            'payment_method' => ['required', 'string', 'in:cash,gcash'],
+            'cash_tendered' => ['nullable', 'numeric', 'min:0'],
+            'gcash_reference_number' => ['nullable', 'string', 'max:100', 'required_if:payment_method,gcash'],
+            'gcash_sender_name' => ['nullable', 'string', 'max:150'],
+            'gcash_sender_number' => ['nullable', 'string', 'max:60'],
+            'gcash_amount' => ['nullable', 'numeric', 'min:0'],
+            'gcash_paid_at' => ['nullable', 'string', 'max:100'],
+            'gcash_receipt' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:8192'],
             'send_to_lab' => ['nullable', 'boolean'],
             'lab_vendor' => ['nullable', 'string', 'max:120'],
             'lab_notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        $serviceIds = collect($validated['service_ids'] ?? [])
+            ->when(! empty($validated['service_id']), fn ($c) => $c->push((int) $validated['service_id']))
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values();
+
+        $frameIds = collect($validated['frame_ids'] ?? [])
+            ->when(! empty($validated['frame_id']), fn ($c) => $c->push((int) $validated['frame_id']))
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->values();
+
+        $customLensEnabled = (bool) ($validated['custom_lens_enabled'] ?? false);
+
+        if ($serviceIds->isEmpty() && $frameIds->isEmpty() && ! $customLensEnabled) {
+            return back()
+                ->withInput()
+                ->withErrors(['items' => 'Select at least one clinic service or frame to generate an invoice.']);
+        }
+
         $patient = User::findOrFail($validated['patient_id']);
-        $frame = ! empty($validated['frame_id']) ? Frame::findOrFail($validated['frame_id']) : null;
-        $lens = ! empty($validated['lens_catalog_id']) ? LensCatalog::findOrFail($validated['lens_catalog_id']) : null;
-        $retailItem = ! empty($validated['inventory_item_id']) ? InventoryItem::findOrFail($validated['inventory_item_id']) : null;
-        $retailQty = (int) ($validated['inventory_item_qty'] ?? 1);
+        $services = ClinicService::whereIn('id', $serviceIds)->get();
 
-        $subtotal = ($frame ? (float) $frame->retail_price : 0.0)
-            + ($lens ? (float) $lens->price : 0.0)
-            + ($retailItem ? (float) $retailItem->retail_price * $retailQty : 0.0);
+        $frameCounts = $frameIds->countBy();
+        $framesById = Frame::whereIn('id', $frameCounts->keys())->get()->keyBy('id');
 
-        $invoice = DB::transaction(function () use ($request, $validated, $patient, $frame, $lens, $retailItem, $retailQty, $subtotal) {
+        foreach ($frameCounts as $fId => $qty) {
+            $frame = $framesById->get($fId);
+            if (! $frame || $frame->availableStock() < $qty) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['frame_ids' => 'Insufficient available stock for frame ' . ($frame?->model_name ?? '#' . $fId) . '.']);
+            }
+        }
+
+        $servicesSubtotal = (float) $services->sum(fn (ClinicService $s): float => (float) $s->fee);
+        $framesSubtotal = (float) $frameCounts
+            ->map(fn (int $qty, int $fId): float => (float) $framesById->get($fId)->retail_price * $qty)
+            ->sum();
+        $customLensPrice = $customLensEnabled ? round((float) ($validated['custom_lens_price'] ?? 0), 2) : 0.0;
+        $subtotal = round($servicesSubtotal + $framesSubtotal + $customLensPrice, 2);
+
+        $paymentMethod = $validated['payment_method'];
+        $cashTendered = null;
+        $cashChange = null;
+        $gcashReceiptPath = null;
+
+        if ($paymentMethod === Invoice::METHOD_CASH) {
+            $cashTendered = isset($validated['cash_tendered']) && $validated['cash_tendered'] !== ''
+                ? round((float) $validated['cash_tendered'], 2)
+                : $subtotal;
+
+            if ($cashTendered < $subtotal) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['cash_tendered' => 'Cash tendered (₱' . number_format($cashTendered, 2) . ') cannot be less than total due (₱' . number_format($subtotal, 2) . ').']);
+            }
+            $cashChange = round($cashTendered - $subtotal, 2);
+        }
+
+        if ($paymentMethod === Invoice::METHOD_GCASH && $request->hasFile('gcash_receipt')) {
+            $gcashReceiptPath = Storage::disk('local')->putFile('gcash-receipts', $request->file('gcash_receipt'));
+        }
+
+        $invoice = DB::transaction(function () use (
+            $request,
+            $validated,
+            $patient,
+            $services,
+            $frameCounts,
+            $framesById,
+            $customLensEnabled,
+            $customLensPrice,
+            $subtotal,
+            $paymentMethod,
+            $cashTendered,
+            $cashChange,
+            $gcashReceiptPath
+        ) {
             $invoiceNumber = 'INV-' . date('Ymd') . '-' . strtoupper(Str::random(5));
 
             $inv = Invoice::create([
@@ -172,77 +251,88 @@ class DispensingController extends Controller
                 'discount_amount' => 0.00,
                 'patient_payable_amount' => $subtotal,
                 'total_paid' => $subtotal,
-                'payment_method' => $validated['payment_method'],
+                'payment_method' => $paymentMethod,
+                'cash_tendered' => $cashTendered,
+                'cash_change' => $cashChange,
+                'gcash_reference_number' => $paymentMethod === Invoice::METHOD_GCASH ? trim((string) ($validated['gcash_reference_number'] ?? '')) : null,
+                'gcash_sender_name' => $paymentMethod === Invoice::METHOD_GCASH ? ($validated['gcash_sender_name'] ?? null) : null,
+                'gcash_sender_number' => $paymentMethod === Invoice::METHOD_GCASH ? ($validated['gcash_sender_number'] ?? null) : null,
+                'gcash_amount' => $paymentMethod === Invoice::METHOD_GCASH && isset($validated['gcash_amount']) && $validated['gcash_amount'] !== '' ? round((float) $validated['gcash_amount'], 2) : null,
+                'gcash_paid_at' => $paymentMethod === Invoice::METHOD_GCASH ? ($validated['gcash_paid_at'] ?? null) : null,
+                'gcash_receipt_path' => $gcashReceiptPath,
                 'payment_status' => Invoice::STATUS_PAID,
                 'created_by' => $request->user()->id,
             ]);
 
-            if ($frame) {
+            foreach ($services as $service) {
+                InvoiceItem::create([
+                    'invoice_id' => $inv->id,
+                    'item_type' => 'service',
+                    'item_id' => $service->id,
+                    'description' => "Service: {$service->name}",
+                    'quantity' => 1,
+                    'unit_price' => $service->fee,
+                    'line_total' => $service->fee,
+                ]);
+            }
+
+            $primaryFrame = null;
+            foreach ($frameCounts as $fId => $qty) {
+                $frame = $framesById->get($fId);
+                if (! $primaryFrame) {
+                    $primaryFrame = $frame;
+                }
+                $lineTotal = round((float) $frame->retail_price * $qty, 2);
+
                 InvoiceItem::create([
                     'invoice_id' => $inv->id,
                     'item_type' => 'frame',
                     'item_id' => $frame->id,
                     'description' => "Frame: {$frame->brand} {$frame->model_name} ({$frame->sku})",
-                    'quantity' => 1,
+                    'quantity' => $qty,
                     'unit_price' => $frame->retail_price,
-                    'line_total' => $frame->retail_price,
+                    'line_total' => $lineTotal,
                 ]);
 
                 $this->inventoryService->recordMovement($frame, $request->user(), [
                     'movement_type' => StockMovement::TYPE_SALE,
-                    'quantity_delta' => -1,
+                    'quantity_delta' => -$qty,
                     'reason_code' => 'pos_sale',
                     'notes' => "Dispensed on {$inv->invoice_number}",
                     'reference' => $inv,
                 ]);
             }
 
-            if ($lens) {
+            if ($customLensEnabled) {
                 InvoiceItem::create([
                     'invoice_id' => $inv->id,
-                    'item_type' => 'lens',
-                    'item_id' => $lens->id,
-                    'description' => "Lens: {$lens->name} ({$lens->coating})",
+                    'item_type' => 'custom_lens',
+                    'item_id' => null,
+                    'description' => 'Custom Quoted Lens: ' . trim((string) $validated['custom_lens_description']),
                     'quantity' => 1,
-                    'unit_price' => $lens->price,
-                    'line_total' => $lens->price,
+                    'unit_price' => $customLensPrice,
+                    'line_total' => $customLensPrice,
                 ]);
             }
 
-            if ($retailItem) {
-                $lineTotal = (float) $retailItem->retail_price * $retailQty;
-                InvoiceItem::create([
-                    'invoice_id' => $inv->id,
-                    'item_type' => 'inventory_item',
-                    'item_id' => $retailItem->id,
-                    'description' => "{$retailItem->name} ({$retailItem->sku})",
-                    'quantity' => $retailQty,
-                    'unit_price' => $retailItem->retail_price,
-                    'line_total' => $lineTotal,
-                ]);
-
-                $this->inventoryService->recordMovement($retailItem, $request->user(), [
-                    'movement_type' => StockMovement::TYPE_SALE,
-                    'quantity_delta' => -$retailQty,
-                    'reason_code' => 'pos_sale',
-                    'notes' => "Retail sale on {$inv->invoice_number}",
-                    'reference' => $inv,
-                ]);
-            }
-
-            if ($frame && $lens && ! empty($validated['send_to_lab'])) {
+            if ($primaryFrame && ! empty($validated['send_to_lab'])) {
                 $labOrderNumber = 'LAB-' . date('Ymd') . '-' . strtoupper(Str::random(4));
+                $labNotesParts = array_filter([
+                    $customLensEnabled ? 'Quoted Lens: ' . trim((string) $validated['custom_lens_description']) : null,
+                    $validated['lab_notes'] ?? null,
+                ]);
+
                 $labOrder = LabOrder::create([
                     'order_number' => $labOrderNumber,
                     'patient_id' => $patient->id,
                     'prescription_id' => $validated['prescription_id'] ?? null,
-                    'frame_id' => $frame->id,
-                    'lens_catalog_id' => $lens->id,
+                    'frame_id' => $primaryFrame->id,
+                    'lens_catalog_id' => null,
                     'optician_id' => $request->user()->id,
                     'lab_vendor' => $validated['lab_vendor'] ?: 'In-House Edging',
                     'status' => LabOrder::STATUS_ORDERED,
                     'estimated_completion_date' => now()->addDays(3)->toDateString(),
-                    'lab_notes' => $validated['lab_notes'] ?? null,
+                    'lab_notes' => $labNotesParts ? implode(' | ', $labNotesParts) : null,
                 ]);
 
                 $inv->update(['lab_order_id' => $labOrder->id]);
@@ -259,6 +349,9 @@ class DispensingController extends Controller
                     'status' => QueueTicket::STATUS_COMPLETED,
                     'completed_at' => now(),
                 ]);
+                if ($queueTicket->appointment_id) {
+                    $queueTicket->appointment?->update(['status' => 'completed']);
+                }
                 AuditLog::record($request->user(), 'queue_ticket.completed_at_dispensing', $queueTicket);
             }
 
@@ -268,6 +361,6 @@ class DispensingController extends Controller
         });
 
         return redirect()->route('admin.dispensing')
-            ->with('success', "Dispensing complete! Invoice #{$invoice->invoice_number} generated for {$patient->name}.");
+            ->with('success', "Billing complete! Invoice #{$invoice->invoice_number} generated for {$patient->name}.");
     }
 }

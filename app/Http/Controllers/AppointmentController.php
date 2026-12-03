@@ -80,12 +80,12 @@ class AppointmentController extends Controller
             ? ClinicService::find($validated['service_id'])
             : null;
 
-        $serviceName = $clinicService ? $clinicService->name : ($validated['service'] ?? 'Comprehensive Eye Exam');
+        $serviceName = $clinicService ? $clinicService->name : ($validated['service'] ?? 'Pediatric, Strabismus & Vision Therapy');
         $durationMinutes = $clinicService ? $clinicService->duration_minutes : 30;
 
         $doctor = ! empty($validated['doctor_id'])
             ? User::find($validated['doctor_id'])
-            : User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR, User::ROLE_ADMIN])->first();
+            : User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR])->orderBy('name')->first();
 
         // Check if doctor has a leave block
         if ($doctor) {
@@ -201,7 +201,7 @@ class AppointmentController extends Controller
 
         $doctor = $doctorId
             ? User::find($doctorId)
-            : User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR, User::ROLE_ADMIN])->first();
+            : User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR])->orderBy('name')->first();
 
         $slots = collect(BookingRules::slotDefinitions())
             ->map(function (array $slotDef) use ($date) {

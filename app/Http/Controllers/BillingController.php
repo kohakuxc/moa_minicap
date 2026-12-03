@@ -11,6 +11,7 @@ use App\Services\InventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 
 class BillingController extends Controller
 {
@@ -22,10 +23,29 @@ class BillingController extends Controller
         Gate::authorize('viewAny', Invoice::class);
 
         $today = now()->toDateString();
+        $methodFilter = trim((string) $request->query('payment_method', ''));
+        $search = trim((string) $request->query('q', ''));
 
-        $invoices = Invoice::with(['patient', 'items', 'creator', 'refundApprover'])
-            ->latest('created_at')
-            ->paginate(12, ['*'], 'invoices');
+        $invoicesQuery = Invoice::with(['patient', 'items', 'creator', 'refundApprover'])
+            ->latest('created_at');
+
+        if (in_array($methodFilter, [Invoice::METHOD_CASH, Invoice::METHOD_GCASH], true)) {
+            $invoicesQuery->where('payment_method', $methodFilter);
+        }
+
+        if ($search !== '') {
+            $pattern = '%' . mb_strtolower($search) . '%';
+            $invoicesQuery->where(function ($q) use ($pattern): void {
+                $q->whereRaw('LOWER(invoice_number) LIKE ?', [$pattern])
+                    ->orWhereRaw("LOWER(COALESCE(gcash_reference_number, '')) LIKE ?", [$pattern])
+                    ->orWhereHas('patient', function ($pq) use ($pattern): void {
+                        $pq->whereRaw('LOWER(name) LIKE ?', [$pattern])
+                            ->orWhereRaw("LOWER(COALESCE(phone, '')) LIKE ?", [$pattern]);
+                    });
+            });
+        }
+
+        $invoices = $invoicesQuery->paginate(12, ['*'], 'invoices')->withQueryString();
 
         // Operational invoice counts (non-revenue)
         $paidTodayCount = Invoice::whereDate('created_at', $today)
@@ -39,6 +59,8 @@ class BillingController extends Controller
 
         return view('admin.billing', [
             'invoices' => $invoices,
+            'methodFilter' => $methodFilter,
+            'search' => $search,
             'todayStats' => [
                 'paid_today_count' => $paidTodayCount,
                 'reconciled_today_count' => $reconciledTodayCount,
@@ -46,6 +68,15 @@ class BillingController extends Controller
                 'refunded_count' => $refundedCount,
             ],
         ]);
+    }
+
+    public function showGcashReceipt(Invoice $invoice)
+    {
+        Gate::authorize('view', $invoice);
+
+        abort_unless($invoice->gcash_receipt_path && Storage::disk('local')->exists($invoice->gcash_receipt_path), 404);
+
+        return Storage::disk('local')->response($invoice->gcash_receipt_path);
     }
 
     public function reconcileDaily(Request $request)

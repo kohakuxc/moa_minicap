@@ -53,10 +53,19 @@ class ClinicSimplificationTest extends TestCase
         $this->assertFalse(Schema::hasColumn('digital_intakes', 'hmo_member_id'));
     }
 
-    public function test_dispensing_page_and_checkout_exclude_hmo_and_cash_counter(): void
+    public function test_dispensing_page_and_checkout_support_cash_gcash_services_and_frames(): void
     {
         $receptionist = $this->createVerifiedStaff(User::ROLE_RECEPTIONIST);
         $patient = $this->createVerifiedPatient();
+
+        $service = ClinicService::create([
+            'name' => 'Comprehensive Eye Exam',
+            'slug' => 'comprehensive-eye-exam-pos',
+            'category' => 'clinical',
+            'duration_minutes' => 30,
+            'fee' => 850.00,
+            'is_active' => true,
+        ]);
 
         $frame = Frame::create([
             'sku' => 'MOA-TEST-001',
@@ -76,54 +85,49 @@ class ClinicSimplificationTest extends TestCase
             'is_active' => true,
         ]);
 
-        $lens = LensCatalog::create([
-            'name' => '1.60 Blue-Shield',
-            'index' => '1.60',
-            'type' => 'single_vision',
-            'coating' => 'anti-reflective',
-            'price' => 1500.00,
-            'is_active' => true,
-        ]);
-
         $page = $this->actingAs($receptionist)->get('/admin/dispensing');
         $page->assertOk();
         $page->assertDontSee('HMO / OPTICAL INSURANCE COVERAGE');
-        $page->assertDontSee('Cash Counter');
-        $page->assertDontSee('HMO Direct Settlement');
-        $page->assertSee('Credit / Debit Card');
-        $page->assertSee('Online / GCash');
+        $page->assertDontSee('Credit / Debit Card');
+        $page->assertSee('Cash');
+        $page->assertSee('GCash');
+        $page->assertSee('Comprehensive Eye Exam');
 
-        // Cash and HMO payment methods must be rejected
+        // Card and HMO payment methods must be rejected
         $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
             'patient_id' => $patient->id,
             'frame_id' => $frame->id,
-            'lens_catalog_id' => $lens->id,
-            'payment_method' => 'cash',
+            'payment_method' => 'card',
         ])->assertSessionHasErrors('payment_method');
 
         $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
             'patient_id' => $patient->id,
             'frame_id' => $frame->id,
-            'lens_catalog_id' => $lens->id,
             'payment_method' => 'hmo',
         ])->assertSessionHasErrors('payment_method');
 
-        // Card checkout succeeds with full subtotal due and routes lab job
+        // Cash checkout with service + frame + optional custom lens quote succeeds
         $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
             'patient_id' => $patient->id,
-            'frame_id' => $frame->id,
-            'lens_catalog_id' => $lens->id,
-            'payment_method' => 'card',
+            'service_ids' => [$service->id],
+            'frame_ids' => [$frame->id],
+            'custom_lens_enabled' => '1',
+            'custom_lens_description' => '1.60 Blue-Shield Quoted',
+            'custom_lens_price' => 1500.00,
+            'payment_method' => 'cash',
+            'cash_tendered' => 7000.00,
             'send_to_lab' => '1',
             'lab_vendor' => 'In-House Edging',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('invoices', [
             'patient_id' => $patient->id,
-            'subtotal' => 5500.00,
-            'patient_payable_amount' => 5500.00,
-            'total_paid' => 5500.00,
-            'payment_method' => 'card',
+            'subtotal' => 6350.00,
+            'patient_payable_amount' => 6350.00,
+            'total_paid' => 6350.00,
+            'payment_method' => 'cash',
+            'cash_tendered' => 7000.00,
+            'cash_change' => 650.00,
             'payment_status' => Invoice::STATUS_PAID,
         ]);
 

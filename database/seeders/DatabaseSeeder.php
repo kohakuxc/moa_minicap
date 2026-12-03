@@ -22,18 +22,9 @@ class DatabaseSeeder extends Seeder
     {
         // 1. Core Staff and Patients
         $admin = User::updateOrCreate(['email' => 'admin@moa.test'], [
-            'name' => 'Dr. Adrian Miller (Clinic Director)',
+            'name' => 'Clinic Administrator',
             'role' => User::ROLE_ADMIN,
             'phone' => '555-0199',
-            'password' => Hash::make('password'),
-            'email_verified_at' => now(),
-            'profile_completed_at' => now(),
-        ]);
-
-        $optometrist = User::updateOrCreate(['email' => 'optometrist@moa.test'], [
-            'name' => 'Dr. Elena Vance, OD',
-            'role' => User::ROLE_OPTOMETRIST,
-            'phone' => '555-0198',
             'password' => Hash::make('password'),
             'email_verified_at' => now(),
             'profile_completed_at' => now(),
@@ -48,10 +39,10 @@ class DatabaseSeeder extends Seeder
             'profile_completed_at' => now(),
         ]);
 
-        // Legacy doctor account
+        // Single active clinic doctor (Dr. MOA)
         $doctor = User::updateOrCreate(['email' => 'doctor@moa.test'], [
-            'name' => 'MOA Doctor',
-            'role' => 'doctor',
+            'name' => 'Dr. MOA',
+            'role' => User::ROLE_DOCTOR,
             'phone' => '555-0100',
             'password' => Hash::make('password'),
             'email_verified_at' => now(),
@@ -76,56 +67,84 @@ class DatabaseSeeder extends Seeder
             'ends_at' => $nextWeekday->copy()->addHours(8),
         ]);
 
-        DoctorAvailability::firstOrCreate([
-            'doctor_id' => $optometrist->id,
-            'starts_at' => $nextWeekday,
-        ], [
-            'ends_at' => $nextWeekday->copy()->addHours(8),
-        ]);
-
-        // 2. Standard Clinic Services
+        // 2. Specialized Clinic Services (Fixed at ₱1,500.00)
         $services = [
             [
-                'name' => 'Comprehensive Eye Exam',
-                'slug' => 'comprehensive-eye-exam',
+                'name' => 'Pediatric, Strabismus & Vision Therapy',
+                'slug' => 'pediatric-strabismus-vision-therapy',
                 'category' => 'clinical',
                 'duration_minutes' => 30,
-                'fee' => 850.00,
-                'description' => 'Complete visual acuity assessment, automated & subjective refraction, intraocular pressure check, and anterior/posterior segment evaluation.',
+                'fee' => 1500.00,
+                'description' => 'Pediatric eye evaluation, strabismus assessment, binocular coordination testing, and customized vision therapy.',
+                'is_active' => true,
             ],
             [
-                'name' => 'Contact Lens Fitting & Evaluation',
-                'slug' => 'contact-lens-fitting',
+                'name' => 'Myopia Control',
+                'slug' => 'myopia-control',
                 'category' => 'clinical',
-                'duration_minutes' => 45,
-                'fee' => 1200.00,
-                'description' => 'Corneal curvature topography, tear-film stability analysis, trial lens insertion, and movement assessment.',
+                'duration_minutes' => 30,
+                'fee' => 1500.00,
+                'description' => 'Evidence-based myopia progression management and monitoring for children and young adults.',
+                'is_active' => true,
             ],
             [
-                'name' => 'Glaucoma & Tonometry Screening',
-                'slug' => 'glaucoma-screening',
+                'name' => 'Scleral & Corneal GP Contact Lenses',
+                'slug' => 'scleral-corneal-gp-contact-lenses',
                 'category' => 'clinical',
-                'duration_minutes' => 20,
-                'fee' => 650.00,
-                'description' => 'Non-contact intraocular pressure (IOP) measurement, optic nerve head observation, and risk assessment.',
+                'duration_minutes' => 30,
+                'fee' => 1500.00,
+                'description' => 'Specialty rigid gas-permeable (GP) and scleral lens fitting for keratoconus, high astigmatism, and irregular corneas.',
+                'is_active' => true,
             ],
             [
-                'name' => 'Pediatric Vision Assessment',
-                'slug' => 'pediatric-vision',
+                'name' => 'Low Vision',
+                'slug' => 'low-vision',
                 'category' => 'clinical',
-                'duration_minutes' => 40,
-                'fee' => 950.00,
-                'description' => 'Child-friendly binocular vision, stereopsis, amblyopia check, and color vision screening.',
+                'duration_minutes' => 30,
+                'fee' => 1500.00,
+                'description' => 'Functional vision assessment and optical/non-optical assistive device prescription for visual impairment.',
+                'is_active' => true,
             ],
             [
-                'name' => 'Frame Styling & Prescription Dispensing',
-                'slug' => 'frame-styling-dispensing',
-                'category' => 'optical',
-                'duration_minutes' => 20,
-                'fee' => 0.00,
-                'description' => 'Face-shape matching, bridge and temple fitting, pantoscopic tilt adjustment, and lens customization consultation.',
+                'name' => 'Prosthetic/Artificial Eye',
+                'slug' => 'prosthetic-artificial-eye',
+                'category' => 'clinical',
+                'duration_minutes' => 30,
+                'fee' => 1500.00,
+                'description' => 'Ocular prosthetic consultation, fitting, polishing, and socket health evaluation.',
+                'is_active' => true,
+            ],
+            [
+                'name' => 'Color Vision',
+                'slug' => 'color-vision',
+                'category' => 'clinical',
+                'duration_minutes' => 30,
+                'fee' => 1500.00,
+                'description' => 'Comprehensive color vision deficiency testing and occupational screening.',
+                'is_active' => true,
+            ],
+            [
+                'name' => 'Depth Perception',
+                'slug' => 'depth-perception',
+                'category' => 'clinical',
+                'duration_minutes' => 30,
+                'fee' => 1500.00,
+                'description' => 'Stereopsis and binocular depth perception evaluation for clinical and occupational clearance.',
+                'is_active' => true,
+            ],
+            [
+                'name' => 'Sports Vision',
+                'slug' => 'sports-vision',
+                'category' => 'clinical',
+                'duration_minutes' => 30,
+                'fee' => 1500.00,
+                'description' => 'Dynamic visual acuity, hand-eye coordination, contrast sensitivity, and performance vision training.',
+                'is_active' => true,
             ],
         ];
+
+        $keepSlugs = array_column($services, 'slug');
+        ClinicService::whereNotIn('slug', $keepSlugs)->delete();
 
         foreach ($services as $serviceData) {
             ClinicService::updateOrCreate(['slug' => $serviceData['slug']], $serviceData);

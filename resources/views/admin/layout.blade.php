@@ -65,6 +65,16 @@
                     <span class="nav-icon"><i class="bx bx-calendar-plus"></i></span>Waiting Room Display
                 </a>
 
+                <span class="patient-nav-label patient-nav-label-spaced">Appointments</span>
+                <a class="patient-nav-link {{ request()->routeIs('admin.appointments.requests') ? 'active' : '' }}"
+                    href="{{ route('admin.appointments.requests') }}">
+                    <span class="nav-icon"><i class="bx bx-calendar-exclamation"></i></span>Pending Requests
+                </a>
+                <a class="patient-nav-link {{ request()->routeIs('admin.appointments.index') ? 'active' : '' }}"
+                    href="{{ route('admin.appointments.index') }}">
+                    <span class="nav-icon"><i class="bx bx-calendar-check"></i></span>All Appointments
+                </a>
+
                 <span class="patient-nav-label patient-nav-label-spaced">Clinical Modules</span>
                 <a class="patient-nav-link {{ request()->routeIs('admin.consultations.*') ? 'active' : '' }}"
                     href="{{ route('admin.consultations.index') }}">
@@ -80,10 +90,6 @@
                 </a>
 
                 <span class="patient-nav-label patient-nav-label-spaced">Optical & Financial</span>
-                <a class="patient-nav-link {{ request()->routeIs('admin.inventory.*') ? 'active' : '' }}"
-                    href="{{ route('admin.inventory.index') }}">
-                    <span class="nav-icon"><i class="bx bx-package"></i></span>Inventory & Stock
-                </a>
                 <a class="patient-nav-link {{ request()->routeIs('admin.dispensing') ? 'active' : '' }}"
                     href="{{ route('admin.dispensing') }}">
                     <span class="nav-icon"><i class="bx bx-cart"></i></span>Dispensing & POS
@@ -97,6 +103,16 @@
                     <span class="nav-icon"><i class="bx bx-credit-card"></i></span>Billing & Payments
                 </a>
 
+                <span class="patient-nav-label patient-nav-label-spaced">Inventory</span>
+                <a class="patient-nav-link {{ request()->routeIs('admin.inventory.index') ? 'active' : '' }}"
+                    href="{{ route('admin.inventory.index') }}">
+                    <span class="nav-icon"><i class="bx bx-package"></i></span>Inventory & Stock
+                </a>
+                <a class="patient-nav-link {{ request()->routeIs('admin.inventory.alerts') ? 'active' : '' }}"
+                    href="{{ route('admin.inventory.alerts') }}">
+                    <span class="nav-icon"><i class="bx bx-error-alt"></i></span>Inventory Alerts
+                </a>
+
                 @if($adminUser->isAdmin())
                 <span class="patient-nav-label patient-nav-label-spaced">Governance</span>
                 <a class="patient-nav-link {{ request()->routeIs('admin.staff.*') ? 'active' : '' }}"
@@ -106,16 +122,16 @@
                 @endif
 
                 <span class="patient-nav-label patient-nav-label-spaced">Records</span>
-                <a class="patient-nav-link" href="{{ route('admin.dashboard') }}#patients">
+                <a class="patient-nav-link {{ request()->routeIs('admin.patients.*') ? 'active' : '' }}"
+                    href="{{ route('admin.patients.index') }}">
                     <span class="nav-icon"><i class="bx bx-user"></i></span>Patients
                 </a>
-                <a class="patient-nav-link" href="{{ route('admin.dashboard') }}#prescriptions">
+                <a class="patient-nav-link {{ request()->routeIs('admin.prescriptions.*') ? 'active' : '' }}"
+                    href="{{ route('admin.prescriptions.index') }}">
                     <span class="nav-icon"><i class="bx bx-file-blank"></i></span>Prescriptions
                 </a>
-                <a class="patient-nav-link" href="{{ route('admin.inventory.index') }}">
-                    <span class="nav-icon"><i class="bx bx-error-alt"></i></span>Inventory Alerts
-                </a>
-                <a class="patient-nav-link" href="{{ route('admin.dashboard') }}#audit">
+                <a class="patient-nav-link {{ request()->routeIs('admin.audit-logs.*') ? 'active' : '' }}"
+                    href="{{ route('admin.audit-logs.index') }}">
                     <span class="nav-icon"><i class="bx bx-history"></i></span>Audit Logs
                 </a>
             </nav>

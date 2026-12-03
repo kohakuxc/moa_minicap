@@ -2,8 +2,10 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AdminAppointmentController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AppointmentController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\ClinicalController;
 use App\Http\Controllers\ConsultationController;
@@ -11,6 +13,8 @@ use App\Http\Controllers\DispensingController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\LabOrderController;
 use App\Http\Controllers\PatientController;
+use App\Http\Controllers\PatientRecordsController;
+use App\Http\Controllers\PrescriptionRecordsController;
 use App\Http\Controllers\QueueController;
 use App\Http\Controllers\SchedulingController;
 use App\Http\Controllers\StaffManagementController;
@@ -100,9 +104,15 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.')->group(function (): void {
     // 1. Executive Dashboard & Analytics
     Route::get('/', [AdminController::class, 'index'])->name('dashboard');
-    Route::patch('/appointments/{appointment}', [AdminController::class, 'updateAppointment'])->name('appointments.update');
     Route::post('/availability', [AdminController::class, 'storeAvailability'])->name('availability.store');
     Route::post('/patients/{user}/prescriptions', [AdminController::class, 'storePrescription'])->name('prescriptions.store');
+
+    // 1b. Dedicated Appointments Module
+    Route::prefix('appointments')->name('appointments.')->group(function (): void {
+        Route::get('/', [AdminAppointmentController::class, 'index'])->name('index');
+        Route::get('/requests', [AdminAppointmentController::class, 'requests'])->name('requests');
+        Route::patch('/{appointment}', [AdminAppointmentController::class, 'update'])->name('update');
+    });
 
     // 2. Master Scheduling & Clinic Configuration
     Route::get('/scheduling', [SchedulingController::class, 'index'])->name('scheduling');
@@ -140,6 +150,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     // 5b. Dedicated Inventory & Stock Control Module
     Route::prefix('inventory')->name('inventory.')->group(function (): void {
         Route::get('/', [InventoryController::class, 'index'])->name('index');
+        Route::get('/alerts', [InventoryController::class, 'alerts'])->name('alerts');
         Route::get('/export-monthly', [InventoryController::class, 'exportMonthlyCsv'])->name('export-monthly');
         Route::post('/frames', [InventoryController::class, 'storeFrame'])->name('frames.store');
         Route::patch('/frames/{frame}/pricing', [InventoryController::class, 'updateFramePricing'])->name('frames.pricing');
@@ -160,8 +171,19 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
 
     // 7. Billing & Invoices Governance
     Route::get('/billing', [BillingController::class, 'index'])->name('billing');
+    Route::get('/billing/{invoice}/gcash-receipt', [BillingController::class, 'showGcashReceipt'])->name('billing.gcash-receipt');
     Route::post('/billing/reconcile', [BillingController::class, 'reconcileDaily'])->name('billing.reconcile');
     Route::post('/billing/refund/{invoice}', [BillingController::class, 'approveRefund'])->name('billing.refund');
+
+    // 7b. Records Module (Patients, Prescriptions, Audit Logs)
+    Route::prefix('patients')->name('patients.')->group(function (): void {
+        Route::get('/', [PatientRecordsController::class, 'index'])->name('index');
+        Route::get('/{user}', [PatientRecordsController::class, 'show'])->name('show');
+    });
+    Route::get('/prescriptions', [PrescriptionRecordsController::class, 'index'])->name('prescriptions.index');
+    Route::get('/prescriptions/{prescription}/print', [PrescriptionRecordsController::class, 'print'])->name('prescriptions.print');
+    Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+    Route::get('/audit-logs/export', [AuditLogController::class, 'export'])->name('audit-logs.export');
 
     // 8. Automated Recall CRM Trigger
     Route::post('/recalls/trigger', function (Request $request) {

@@ -32,7 +32,7 @@
                     </div>
                 @endif
             </div><span
-                class="record-status status-{{ $appointment->status }}">{{ ucfirst(str_replace('_', ' ', $appointment->status)) }}</span>@if(!in_array($appointment->status, ['cancelled', 'rejected']))
+                class="record-status status-{{ $appointment->status }}">{{ ucfirst(str_replace('_', ' ', $appointment->status)) }}</span>@if(in_array($appointment->status, \App\Support\BookingRules::ACTIVE_STATUSES, true))
                     <details class="cancel-details">
                         <summary>Cancel</summary>
                         <form method="POST" action="{{ route('appointments.cancel', $appointment, false) }}">@csrf

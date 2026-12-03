@@ -188,7 +188,7 @@
                         <div class="cal-grid" data-modal-cal-grid role="group" aria-label="Choose an appointment date">
                             @foreach($calendar['days'] as $day)
                                 <button type="button"
-                                    class="cal-day {{ $day['in_month'] ? '' : 'outside' }} {{ $day['is_today'] ? 'is-today' : '' }} {{ $day['available'] ? '' : 'unavailable' }}"
+                                    class="cal-day {{ $day['in_month'] ? '' : 'outside' }} {{ $day['is_today'] ? 'is-today' : '' }} {{ $day['status'] === 'full' ? 'is-full' : '' }} {{ $day['available'] ? '' : 'unavailable' }}"
                                     data-day="{{ $day['date'] }}" data-reason="{{ $day['reason'] ?? '' }}"
                                     aria-label="{{ \Carbon\Carbon::parse($day['date'])->format('l, F j, Y') }}{{ $day['available'] ? '' : ' (Unavailable)' }}">
                                     <strong>{{ $day['day'] }}</strong>
@@ -208,7 +208,8 @@
                     <div class="cal-legend">
                         <span class="cal-legend-item"><i class="cal-swatch avail"></i> Open</span>
                         <span class="cal-legend-item"><i class="cal-swatch sel"></i> Selected</span>
-                        <span class="cal-legend-item"><i class="cal-swatch unavail"></i> Unavailable / Closed / Full</span>
+                        <span class="cal-legend-item"><i class="cal-swatch unavail"></i> Unavailable / Closed</span>
+                        <span class="cal-legend-item"><i class="cal-swatch full"></i> Fully Booked</span>
                     </div>
                     <p class="date-reason" data-date-reason role="alert" hidden></p>
                     <div class="times"><button type="button" class="time selected" data-time="10:00">10:00

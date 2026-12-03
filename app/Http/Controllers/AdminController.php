@@ -27,37 +27,31 @@ class AdminController extends Controller
     {
         $today = now()->toDateString();
 
-        // 5. Low-Stock & Expiring Batch Inventory Alerts
-        $lowStockFrames = Frame::where('is_active', true)
+        $lowStockFramesCount = Frame::where('is_active', true)
             ->whereColumn('stock_quantity', '<=', 'reorder_threshold')
-            ->orderBy('stock_quantity')
-            ->get();
+            ->count();
 
-        $lowStockItems = InventoryItem::where('is_active', true)
+        $lowStockItemsCount = InventoryItem::where('is_active', true)
             ->whereColumn('stock_quantity', '<=', 'reorder_threshold')
-            ->orderBy('stock_quantity')
-            ->get();
+            ->count();
 
-        $expiringBatches = InventoryBatch::with('item')
-            ->where('quantity_remaining', '>', 0)
+        $expiringBatchesCount = InventoryBatch::where('quantity_remaining', '>', 0)
             ->whereNotNull('expiration_date')
             ->whereDate('expiration_date', '<=', now()->addDays(60)->toDateString())
-            ->orderBy('expiration_date')
-            ->get();
+            ->count();
 
-        // Cached KPIs (30 seconds) with consolidated SQL to minimize remote roundtrips
+        // Cached KPIs (30 seconds)
         $kpis = Cache::remember('admin.dashboard.kpis.' . $today, 30, function () use ($today) {
-            $apptStats = DB::selectOne("
-                SELECT
-                    COUNT(*) FILTER (WHERE starts_at::date = CURRENT_DATE) as today_appointments,
-                    COUNT(*) FILTER (WHERE starts_at::date = CURRENT_DATE AND status = 'completed') as today_completed,
-                    COUNT(*) FILTER (WHERE starts_at < NOW()) as total_past,
-                    COUNT(*) FILTER (WHERE starts_at < NOW() AND status IN ('cancelled', 'rejected', 'no_show')) as total_no_shows
-                FROM appointments
-            ");
+            $todayAppointments = Appointment::whereDate('starts_at', $today)->count();
+            $todayCompleted = Appointment::whereDate('starts_at', $today)
+                ->where('status', 'completed')
+                ->count();
+            $pendingRequests = Appointment::where('status', 'requested')->count();
 
-            $totalPast = (int) ($apptStats->total_past ?? 0);
-            $totalNoShows = (int) ($apptStats->total_no_shows ?? 0);
+            $totalPast = Appointment::where('starts_at', '<', now())->count();
+            $totalNoShows = Appointment::where('starts_at', '<', now())
+                ->whereIn('status', ['cancelled', 'rejected', 'no_show'])
+                ->count();
             $noShowRate = $totalPast > 0 ? round(($totalNoShows / $totalPast) * 100, 1) : 0.0;
 
             $pendingLabOrders = LabOrder::whereIn('status', [
@@ -71,8 +65,9 @@ class AdminController extends Controller
                 ->count();
 
             return [
-                'today_appointments' => (int) ($apptStats->today_appointments ?? 0),
-                'today_completed' => (int) ($apptStats->today_completed ?? 0),
+                'today_appointments' => $todayAppointments,
+                'today_completed' => $todayCompleted,
+                'pending_requests' => $pendingRequests,
                 'no_show_rate' => $noShowRate,
                 'total_past' => $totalPast,
                 'pending_lab_orders' => $pendingLabOrders,
@@ -80,24 +75,31 @@ class AdminController extends Controller
             ];
         });
 
-        $kpis['low_stock_count'] = $lowStockFrames->count() + $lowStockItems->count();
-        $kpis['expiring_batches_count'] = $expiringBatches->count();
+        $kpis['low_stock_count'] = $lowStockFramesCount + $lowStockItemsCount;
+        $kpis['expiring_batches_count'] = $expiringBatchesCount;
 
-        // Recent Audit Logs for Transparency
+        $summaryCounts = [
+            'patients' => User::where('role', User::ROLE_PATIENT)->count(),
+            'prescriptions' => Prescription::count(),
+            'audit_logs' => AuditLog::count(),
+        ];
+
+        $upcomingToday = Appointment::with(['user', 'doctor', 'clinicService'])
+            ->whereDate('starts_at', $today)
+            ->whereIn('status', ['requested', 'confirmed', 'in_progress'])
+            ->orderBy('starts_at')
+            ->take(5)
+            ->get();
+
         $recentAuditLogs = AuditLog::with('actor')
             ->latest('created_at')
-            ->take(15)
+            ->take(5)
             ->get();
 
         return view('dashboard.admin', [
-            'patients' => User::where('role', User::ROLE_PATIENT)->latest()->paginate(10, ['*'], 'patients'),
-            'appointments' => Appointment::with(['user', 'doctor', 'clinicService'])->latest('starts_at')->paginate(10, ['*'], 'appointments'),
-            'availability' => $request->user()->availabilities()->where('starts_at', '>=', now())->orderBy('starts_at')->get(),
-            'prescriptions' => Prescription::with(['user', 'doctor'])->latest('issued_at')->paginate(10, ['*'], 'prescriptions'),
             'kpis' => $kpis,
-            'lowStockFrames' => $lowStockFrames,
-            'lowStockItems' => $lowStockItems,
-            'expiringBatches' => $expiringBatches,
+            'summaryCounts' => $summaryCounts,
+            'upcomingToday' => $upcomingToday,
             'recentAuditLogs' => $recentAuditLogs,
         ]);
     }

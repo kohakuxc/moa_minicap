@@ -48,25 +48,10 @@ class OpticalRefractionValidationTest extends TestCase
         $clinicalPage->assertSee('<input type="number" step="0.25" min="0" max="10" name="add_os" placeholder="+1.25">', false);
         $clinicalPage->assertSee('<input type="number" step="0.5" min="20" max="100" name="pd" placeholder="e.g. 63.5"', false);
 
-        $dashboardHtml = $this->actingAs($optometrist)->view('dashboard.admin', [
-            'patients' => User::where('role', User::ROLE_PATIENT)->latest()->paginate(10, ['*'], 'patients'),
-            'appointments' => \App\Models\Appointment::latest('starts_at')->paginate(10, ['*'], 'appointments'),
-            'availability' => collect(),
-            'prescriptions' => \App\Models\Prescription::latest('issued_at')->paginate(10, ['*'], 'prescriptions'),
-            'kpis' => [
-                'today_appointments' => 0,
-                'today_completed' => 0,
-                'no_show_rate' => 0.0,
-                'total_past' => 0,
-                'pending_lab_orders' => 0,
-                'active_queue_count' => 0,
-                'low_stock_count' => 0,
-            ],
-            'lowStockFrames' => collect(),
-            'recentAuditLogs' => collect(),
-        ]);
-        $dashboardHtml->assertSee('<input type="number" step="0.25" min="-30" max="0" name="cylinder">', false);
-        $dashboardHtml->assertSee('<input type="number" step="0.1" min="20" max="100" name="pd">', false);
+        $patientsPage = $this->actingAs($optometrist)->get('/admin/patients');
+        $patientsPage->assertOk();
+        $patientsPage->assertSee('<input type="number" step="0.25" min="-30" max="0" name="cylinder">', false);
+        $patientsPage->assertSee('<input type="number" step="0.1" min="20" max="100" name="pd">', false);
     }
 
     public function test_clinical_examination_rejects_positive_cylinder_negative_add_and_negative_pd(): void

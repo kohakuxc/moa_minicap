@@ -51,13 +51,17 @@ class PatientController extends Controller
             ->get();
 
         $appointments = $user->appointments()->orderBy('starts_at')->get();
-        $upcoming = $appointments->filter(fn($a) => $a->starts_at >= now() && !in_array($a->status, ['cancelled', 'rejected']));
+        $upcoming = $appointments->filter(
+            fn ($a) => $a->starts_at >= now() && in_array($a->status, BookingRules::ACTIVE_STATUSES, true)
+        );
 
         return view('patient.dashboard', [
             'user' => $user,
             'upcomingCount' => $upcoming->count(),
             'prescriptionCount' => $user->prescriptions()->count(),
-            'visitCount' => $appointments->filter(fn($a) => $a->starts_at < now())->count(),
+            'visitCount' => $appointments->filter(
+                fn ($a) => $a->starts_at < now() || $a->status === 'completed'
+            )->count(),
             'nextAppointment' => $upcoming->first(),
             'activeLabOrders' => $activeLabOrders,
             'activeReservations' => $activeReservations,
@@ -67,7 +71,7 @@ class PatientController extends Controller
     public function createAppointment(Request $request)
     {
         $services = Cache::remember('clinic_services.active', 60, fn () => ClinicService::where('is_active', true)->orderBy('name')->get());
-        $doctors = Cache::remember('doctors.active', 60, fn () => User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR, User::ROLE_ADMIN])->get());
+        $doctors = Cache::remember('doctors.active', 60, fn () => User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR])->orderBy('name')->get());
 
         return view('patient.appointments.create', [
             'user' => $request->user(),
@@ -161,7 +165,11 @@ class PatientController extends Controller
     {
         return view('patient.appointments.upcoming', [
             'user' => $request->user(),
-            'appointments' => $request->user()->appointments()->where('starts_at', '>=', now())->orderBy('starts_at')->get(),
+            'appointments' => $request->user()->appointments()
+                ->where('starts_at', '>=', now())
+                ->whereIn('status', BookingRules::ACTIVE_STATUSES)
+                ->orderBy('starts_at')
+                ->get(),
         ]);
     }
 
@@ -202,7 +210,10 @@ class PatientController extends Controller
     {
         $appointments = $request->user()->appointments()
             ->with(['clinicService', 'invoices.items'])
-            ->where('starts_at', '<', now())
+            ->where(function ($query) {
+                $query->where('starts_at', '<', now())
+                    ->orWhere('status', 'completed');
+            })
             ->latest('starts_at')
             ->get();
 

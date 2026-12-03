@@ -5,14 +5,17 @@
 @section('content')
 <div class="admin-page-head">
     <div>
-        <h1>Clinic billing & <em>payments.</em></h1>
-        <p>End-of-day register reconciliation, itemized invoices, and refund authorizations.</p>
+        <h1>Clinic billing &amp; <em>payments.</em></h1>
+        <p>Cash &amp; GCash transaction ledger, GCash reference &amp; receipt verification, end-of-day reconciliation, and refund authorizations.</p>
     </div>
-    <div style="display: flex; gap: 10px; align-items: center;">
+    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <a href="{{ route('admin.dispensing') }}" class="button button-quiet">
+            <i class="bx bx-cart"></i> Open POS
+        </a>
         <form method="POST" action="{{ route('admin.billing.reconcile') }}" style="margin: 0;" onsubmit="return confirm('Execute end-of-day billing reconciliation? This balances all paid transactions for today.');">
             @csrf
             <button class="button button-teal" type="submit">
-                <i class="bx bx-check-double"></i> Reconcile & Balance Day
+                <i class="bx bx-check-double"></i> Reconcile &amp; Balance Day
             </button>
         </form>
     </div>
@@ -59,23 +62,47 @@
 <section class="admin-panel" style="margin-top: 0;">
     <div class="admin-section-head">
         <div>
-            <h2>Invoices & receipt register</h2>
-            <p>Complete itemized transactions, staff details, reconciliation stamps, and refund authorizations.</p>
+            <h2>Invoices &amp; receipt register</h2>
+            <p>Complete itemized transactions, Cash/GCash payment records, reconciliation stamps, and refund authorizations.</p>
         </div>
     </div>
 
+    <form method="GET" action="{{ route('admin.billing') }}" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px;">
+        <label style="flex: 2; min-width: 220px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
+            Search Invoice, GCash Ref, or Patient
+            <input type="text" name="q" value="{{ $search ?? '' }}" placeholder="INV-..., GCash Ref No., patient name or phone..." style="padding: 8px 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
+        </label>
+        <label style="flex: 1; min-width: 150px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
+            Payment Mode
+            <select name="payment_method" style="padding: 8px 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
+                <option value="">All Modes</option>
+                <option value="cash" @selected(($methodFilter ?? '') === 'cash')>Cash</option>
+                <option value="gcash" @selected(($methodFilter ?? '') === 'gcash')>GCash</option>
+            </select>
+        </label>
+        <div style="display: flex; gap: 8px;">
+            <button type="submit" class="button button-teal" style="padding: 8px 16px;">Filter</button>
+            @if(($search ?? '') !== '' || ($methodFilter ?? '') !== '')
+                <a href="{{ route('admin.billing') }}" class="button button-quiet" style="padding: 8px 14px;">Reset</a>
+            @endif
+        </div>
+    </form>
+
     <div class="admin-record-list">
         @forelse($invoices as $inv)
-        <div class="admin-record" style="display: flex; justify-content: space-between; align-items: flex-start; padding: 16px 18px;">
-            <div style="flex: 1.5;">
-                <div style="display: flex; align-items: center; gap: 8px;">
+        <div class="admin-record" style="display: flex; justify-content: space-between; align-items: flex-start; padding: 16px 18px; gap: 16px; flex-wrap: wrap;">
+            <div style="flex: 1.5; min-width: 280px;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <strong style="font-size: 15px;">{{ $inv->invoice_number }}</strong>
-                    <span style="font-size: 13px; color: #333;">— {{ $inv->patient->name }}</span>
+                    <span style="font-size: 13px; color: #333;">— {{ $inv->patient?->name ?? 'Patient' }}</span>
                     <span class="record-status" style="font-size: 10px;
                         @if($inv->payment_status === 'refunded') background: rgba(224, 86, 76, 0.15); color: #C53030;
                         @else background: rgba(100, 188, 180, 0.15); color: #164e63;
                         @endif">
                         {{ ucfirst($inv->payment_status) }}
+                    </span>
+                    <span class="staff-role-badge" style="margin-top: 0; {{ $inv->payment_method === 'gcash' ? 'background: #DBEAFE; color: #1E40AF;' : '' }}">
+                        {{ $inv->paymentMethodLabel() }}
                     </span>
                     @if($inv->reconciled_at)
                         <span style="font-size: 10px; background: #EFE8E1; color: var(--moa-bronze); padding: 2px 6px; border-radius: 4px; font-weight: 600;">
@@ -85,14 +112,41 @@
                 </div>
 
                 <div style="font-size: 12px; color: var(--moa-slate); margin: 4px 0 8px;">
-                    Issued {{ $inv->created_at->format('M d, Y · g:i A') }} by {{ $inv->creator ? $inv->creator->name : 'Clinic Staff' }} · Method: {{ ucfirst($inv->payment_method) }}
+                    Issued {{ $inv->created_at->format('M d, Y · g:i A') }} by {{ $inv->creator ? $inv->creator->name : 'Clinic Staff' }}
                 </div>
 
-                <div style="background: #FAF8F5; border-radius: 8px; padding: 8px 12px; font-size: 12px; display: inline-block;">
+                <!-- Itemized lines -->
+                <div style="background: #FAF8F5; border-radius: 8px; padding: 8px 12px; font-size: 12px; display: inline-block; margin-bottom: 8px;">
                     @foreach($inv->items as $item)
                         <div>• {{ $item->description }} (Qty: {{ $item->quantity }}) — ₱{{ number_format($item->line_total, 2) }}</div>
                     @endforeach
                 </div>
+
+                <!-- Cash Details -->
+                @if($inv->payment_method === 'cash' && $inv->cash_tendered !== null)
+                    <div style="font-size: 12px; color: #3D342C; background: #FAF7F2; border: 1px solid #E5DFD7; border-radius: 8px; padding: 6px 10px; margin-top: 4px;">
+                        <strong>Cash Tendered:</strong> ₱{{ number_format($inv->cash_tendered, 2) }} ·
+                        <strong>Change:</strong> ₱{{ number_format($inv->cash_change ?? 0, 2) }}
+                    </div>
+                @endif
+
+                <!-- GCash Details & Screenshot -->
+                @if($inv->payment_method === 'gcash')
+                    <div style="font-size: 12px; color: #1E3A8A; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 8px 12px; margin-top: 4px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <div>
+                            <strong>GCash Ref #:</strong> {{ $inv->gcash_reference_number ?: '—' }}
+                            @if($inv->gcash_sender_name) · <strong>Sender:</strong> {{ $inv->gcash_sender_name }} @endif
+                            @if($inv->gcash_sender_number) · <strong>Account:</strong> {{ $inv->gcash_sender_number }} @endif
+                            @if($inv->gcash_amount !== null) · <strong>Sent:</strong> ₱{{ number_format($inv->gcash_amount, 2) }} @endif
+                            @if($inv->gcash_paid_at) · <strong>Date:</strong> {{ $inv->gcash_paid_at }} @endif
+                        </div>
+                        @if($inv->gcash_receipt_path)
+                            <button type="button" class="button button-quiet" onclick="openGcashReceiptModal('{{ route('admin.billing.gcash-receipt', $inv) }}', '{{ $inv->invoice_number }}', '{{ addslashes($inv->gcash_reference_number ?? '') }}')" style="font-size: 11px; padding: 5px 10px; background: #fff; border-color: #93C5FD; color: #1E40AF;">
+                                <i class="bx bx-image"></i> View GCash Screenshot
+                            </button>
+                        @endif
+                    </div>
+                @endif
 
                 @if($inv->refund_reason)
                     <div style="font-size: 12px; color: #C53030; margin-top: 6px;">
@@ -131,3 +185,41 @@
     {{ $invoices->links() }}
 </section>
 @endsection
+
+@push('modals')
+<div class="modal-backdrop" id="gcash_receipt_modal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="gcash_modal_title" style="max-width: 540px;">
+        <button class="modal-close" type="button" onclick="closeGcashReceiptModal()" aria-label="Close receipt preview">×</button>
+        <h2 id="gcash_modal_title">GCash Payment Screenshot</h2>
+        <p id="gcash_modal_subtitle" style="font-size: 13px; color: var(--moa-slate); margin-bottom: 12px;"></p>
+        <div style="text-align: center; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px;">
+            <img id="gcash_modal_img" src="" alt="GCash Receipt Screenshot" style="max-width: 100%; max-height: 70vh; border-radius: 8px;">
+        </div>
+        <div style="margin-top: 12px; text-align: right;">
+            <a id="gcash_modal_open_tab" href="#" target="_blank" class="button button-quiet">Open Full Image</a>
+            <button type="button" class="button button-teal" onclick="closeGcashReceiptModal()">Close</button>
+        </div>
+    </section>
+</div>
+@endpush
+
+@push('scripts')
+<script>
+function openGcashReceiptModal(url, invoiceNumber, refNumber) {
+    const modal = document.getElementById('gcash_receipt_modal');
+    const img = document.getElementById('gcash_modal_img');
+    const sub = document.getElementById('gcash_modal_subtitle');
+    const openTab = document.getElementById('gcash_modal_open_tab');
+    if (!modal || !img) return;
+    img.src = url;
+    openTab.href = url;
+    sub.textContent = `Invoice: ${invoiceNumber}` + (refNumber ? ` · GCash Ref: ${refNumber}` : '');
+    modal.hidden = false;
+}
+
+function closeGcashReceiptModal() {
+    const modal = document.getElementById('gcash_receipt_modal');
+    if (modal) modal.hidden = true;
+}
+</script>
+@endpush

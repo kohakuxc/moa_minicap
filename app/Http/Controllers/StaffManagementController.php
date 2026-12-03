@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -76,7 +77,7 @@ class StaffManagementController extends Controller
         $newUser = User::create([
             'name' => Str::squish($validated['name']),
             'email' => Str::lower(trim($validated['email'])),
-            'phone' => $validated['phone'] ? trim($validated['phone']) : null,
+            'phone' => ! empty($validated['phone']) ? trim($validated['phone']) : null,
             'role' => $validated['role'],
             'password' => Hash::make($validated['password']),
             'email_verified_at' => now(),
@@ -84,6 +85,7 @@ class StaffManagementController extends Controller
         ]);
 
         AuditLog::record($request->user(), 'staff.created:'.$newUser->role, $newUser);
+        Cache::forget('doctors.active');
 
         return back()->with('success', "New account for \"{$newUser->name}\" created with role \"".ucfirst($newUser->role)."\".");
     }
@@ -131,7 +133,7 @@ class StaffManagementController extends Controller
             $user->email = Str::lower(trim($validated['email']));
             $user->role = $validated['role'];
         }
-        $user->phone = $validated['phone'] ? trim($validated['phone']) : null;
+        $user->phone = ! empty($validated['phone']) ? trim($validated['phone']) : null;
 
         if (! empty($validated['password'])) {
             $user->password = Hash::make($validated['password']);
@@ -140,6 +142,7 @@ class StaffManagementController extends Controller
         $user->save();
 
         AuditLog::record($request->user(), 'staff.updated', $user);
+        Cache::forget('doctors.active');
 
         return back()->with('success', "Information for \"{$user->name}\" updated successfully.");
     }
@@ -162,6 +165,7 @@ class StaffManagementController extends Controller
         $user->update(['role' => User::ROLE_PATIENT]);
 
         AuditLog::record($request->user(), 'staff.revoked', $user);
+        Cache::forget('doctors.active');
 
         return back()->with('success', "Staff access revoked for \"{$user->name}\". Account transitioned to Patient role.");
     }

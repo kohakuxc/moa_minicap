@@ -13,6 +13,9 @@ class Invoice extends Model
     public const STATUS_PAID = 'paid';
     public const STATUS_REFUNDED = 'refunded';
 
+    public const METHOD_CASH = 'cash';
+    public const METHOD_GCASH = 'gcash';
+
     protected $fillable = [
         'invoice_number',
         'patient_id',
@@ -23,6 +26,14 @@ class Invoice extends Model
         'patient_payable_amount',
         'total_paid',
         'payment_method',
+        'cash_tendered',
+        'cash_change',
+        'gcash_reference_number',
+        'gcash_sender_name',
+        'gcash_sender_number',
+        'gcash_amount',
+        'gcash_paid_at',
+        'gcash_receipt_path',
         'payment_status',
         'refund_reason',
         'refund_approved_by',
@@ -37,6 +48,9 @@ class Invoice extends Model
             'discount_amount' => 'decimal:2',
             'patient_payable_amount' => 'decimal:2',
             'total_paid' => 'decimal:2',
+            'cash_tendered' => 'decimal:2',
+            'cash_change' => 'decimal:2',
+            'gcash_amount' => 'decimal:2',
             'reconciled_at' => 'datetime',
         ];
     }
@@ -69,5 +83,14 @@ class Invoice extends Model
     public function items(): HasMany
     {
         return $this->hasMany(InvoiceItem::class);
+    }
+
+    public function paymentMethodLabel(): string
+    {
+        return match ($this->payment_method) {
+            self::METHOD_GCASH => 'GCash',
+            self::METHOD_CASH => 'Cash',
+            default => ucfirst(str_replace('_', ' ', (string) $this->payment_method)),
+        };
     }
 }

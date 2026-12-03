@@ -263,10 +263,10 @@
 
             <div class="doctor-signature-seal">
                 <div class="seal-signature-line">
-                    {{ $prescription->doctor ? $prescription->doctor->name : 'Dr. Elena Vance, OD' }}
+                    {{ $prescription->doctor ? $prescription->doctor->name : 'Dr. MOA' }}
                 </div>
                 <div class="seal-doctor-name">
-                    {{ $prescription->doctor ? $prescription->doctor->name : 'Dr. Elena Vance, OD' }}
+                    {{ $prescription->doctor ? $prescription->doctor->name : 'Dr. MOA' }}
                     <div style="font-size: 11px; color: var(--moa-slate); font-weight: normal;">Licensed Optometrist · PRC #049281</div>
                 </div>
             </div>

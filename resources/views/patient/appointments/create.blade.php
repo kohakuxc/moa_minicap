@@ -97,7 +97,7 @@
                             <div class="cal-grid" data-cal-grid role="group" aria-label="Choose an appointment date">
                                 @foreach($calendar['days'] as $day)
                                     <button type="button"
-                                        class="cal-day {{ $day['in_month'] ? '' : 'outside' }} {{ $day['is_today'] ? 'is-today' : '' }} {{ $day['available'] ? '' : 'unavailable' }}"
+                                        class="cal-day {{ $day['in_month'] ? '' : 'outside' }} {{ $day['is_today'] ? 'is-today' : '' }} {{ $day['status'] === 'full' ? 'is-full' : '' }} {{ $day['available'] ? '' : 'unavailable' }}"
                                         data-day="{{ $day['date'] }}"
                                         data-reason="{{ $day['reason'] ?? '' }}"
                                         aria-label="{{ \Carbon\Carbon::parse($day['date'])->format('l, F j, Y') }}{{ $day['available'] ? '' : ' (Unavailable)' }}">
@@ -118,7 +118,8 @@
                         <div class="cal-legend">
                             <span class="cal-legend-item"><i class="cal-swatch avail"></i> Open</span>
                             <span class="cal-legend-item"><i class="cal-swatch sel"></i> Selected</span>
-                            <span class="cal-legend-item"><i class="cal-swatch unavail"></i> Unavailable / Closed / Full</span>
+                            <span class="cal-legend-item"><i class="cal-swatch unavail"></i> Unavailable / Closed</span>
+                            <span class="cal-legend-item"><i class="cal-swatch full"></i> Fully Booked</span>
                         </div>
                         <input type="hidden" name="appointment_date" data-slot-date>
                     </div>
@@ -303,6 +304,7 @@ function renderCalendarMonth(payload) {
         btn.className = 'cal-day'
             + (day.in_month ? '' : ' outside')
             + (day.is_today ? ' is-today' : '')
+            + (day.status === 'full' ? ' is-full' : '')
             + (day.available ? '' : ' unavailable')
             + (dateInput?.value === day.date && day.available ? ' selected' : '');
         btn.dataset.day = day.date;

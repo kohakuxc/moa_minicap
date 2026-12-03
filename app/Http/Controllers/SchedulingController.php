@@ -8,13 +8,14 @@ use App\Models\DoctorAvailability;
 use App\Models\DoctorLeaveBlock;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class SchedulingController extends Controller
 {
     public function index(Request $request)
     {
-        $doctors = User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR, User::ROLE_ADMIN])->get();
+        $doctors = User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR])->orderBy('name')->get();
         $availabilities = DoctorAvailability::with('doctor')
             ->where('starts_at', '>=', now())
             ->orderBy('starts_at')
@@ -73,6 +74,7 @@ class SchedulingController extends Controller
         );
 
         AuditLog::record($request->user(), 'clinic_service.saved', $service);
+        Cache::forget('clinic_services.active');
 
         return back()->with('success', "Service '{$service->name}' saved ({$service->duration_minutes} min, PHP {$service->fee}).");
     }
@@ -83,6 +85,7 @@ class SchedulingController extends Controller
         $service->save();
 
         AuditLog::record($request->user(), 'clinic_service.toggled:'.$service->id, $service);
+        Cache::forget('clinic_services.active');
 
         return back()->with('success', "Service '{$service->name}' is now " . ($service->is_active ? 'active' : 'inactive') . '.');
     }

@@ -274,6 +274,7 @@ async function loadModalCalendar(monthStr) {
                 "cal-day" +
                 (day.in_month ? "" : " outside") +
                 (day.is_today ? " is-today" : "") +
+                (day.status === "full" ? " is-full" : "") +
                 (day.available ? "" : " unavailable") +
                 (selectedModalDate === day.date && day.available ? " selected" : "");
             btn.dataset.day = day.date;
