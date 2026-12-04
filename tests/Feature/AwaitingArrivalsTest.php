@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Appointment;
+use App\Models\QueueTicket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -196,7 +197,8 @@ class AwaitingArrivalsTest extends TestCase
             ->assertSee('CheckIn Ready Patient');
 
         $this->actingAs($admin)->post("/admin/queue/check-in/{$appointment->id}")
-            ->assertRedirect();
+            ->assertRedirect(route('admin.queue'))
+            ->assertSessionHas('success');
 
         $this->assertNotNull($appointment->fresh()->checked_in_at);
         $this->assertSame('in_progress', $appointment->fresh()->status);
@@ -205,5 +207,53 @@ class AwaitingArrivalsTest extends TestCase
         $afterCheckIn->assertOk()
             ->assertSee('No awaiting arrivals found')
             ->assertDontSee('Comprehensive Eye Exam');
+    }
+
+    public function test_check_in_and_walk_in_avoid_duplicate_ticket_numbers_from_previous_days(): void
+    {
+        $admin = $this->createVerifiedUser(User::ROLE_ADMIN);
+        $doctor = $this->createVerifiedUser(User::ROLE_OPTOMETRIST);
+        $patient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Next Day Patient']);
+
+        // Simulate tickets created on an earlier date that already used A-001 and W-001
+        QueueTicket::create([
+            'ticket_number' => 'A-001',
+            'patient_name' => 'Yesterday Appointment',
+            'status' => QueueTicket::STATUS_COMPLETED,
+            'check_in_time' => now()->subDays(2),
+            'completed_at' => now()->subDays(2),
+        ]);
+
+        QueueTicket::create([
+            'ticket_number' => 'W-001',
+            'patient_name' => 'Yesterday Walk-In',
+            'status' => QueueTicket::STATUS_COMPLETED,
+            'check_in_time' => now()->subDays(2),
+            'completed_at' => now()->subDays(2),
+        ]);
+
+        $appointment = Appointment::create([
+            'user_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'service' => 'Comprehensive Eye Exam',
+            'starts_at' => now()->setTime(14, 0),
+            'duration_minutes' => 30,
+            'status' => 'confirmed',
+        ]);
+
+        $this->actingAs($admin)->post("/admin/queue/check-in/{$appointment->id}")
+            ->assertRedirect(route('admin.queue'))
+            ->assertSessionHas('success');
+
+        $this->assertSame('A-002', $appointment->fresh()->check_in_token);
+
+        $this->actingAs($admin)->post('/admin/queue/walk-in', [
+            'patient_name' => 'Today Walk-In',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertDatabaseHas('queue_tickets', [
+            'ticket_number' => 'W-002',
+            'patient_name' => 'Today Walk-In',
+        ]);
     }
 }

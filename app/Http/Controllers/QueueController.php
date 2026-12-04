@@ -7,7 +7,9 @@ use App\Models\AuditLog;
 use App\Models\ClinicService;
 use App\Models\QueueTicket;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
@@ -79,20 +81,14 @@ class QueueController extends Controller
             'service_id' => ['nullable', 'exists:clinic_services,id'],
         ]);
 
-        // Generate sequential walk-in token for today e.g. W-101
-        $todayCount = QueueTicket::whereDate('check_in_time', now()->toDateString())
-            ->where('ticket_number', 'LIKE', 'W-%')
-            ->count() + 1;
-        $ticketNumber = sprintf('W-%03d', $todayCount);
-
-        $ticket = QueueTicket::create([
+        $ticket = $this->runWithUniqueTicket('W', fn (string $ticketNumber): QueueTicket => QueueTicket::create([
             'ticket_number' => $ticketNumber,
             'patient_id' => $validated['patient_id'] ?? null,
             'patient_name' => $validated['patient_name'],
             'service_id' => $validated['service_id'] ?? null,
             'status' => QueueTicket::STATUS_WAITING,
             'check_in_time' => now(),
-        ]);
+        ]));
 
         AuditLog::record($request->user(), 'queue_ticket.walk_in_generated', $ticket);
 
@@ -105,33 +101,84 @@ class QueueController extends Controller
 
         // Check if ticket already exists for this appointment
         if ($appointment->queueTicket) {
-            return back()->with('info', "Appointment already checked in as ticket {$appointment->queueTicket->ticket_number}.");
+            return redirect()
+                ->route('admin.queue')
+                ->with('info', "Appointment already checked in as ticket {$appointment->queueTicket->ticket_number}.");
         }
 
-        $todayCount = QueueTicket::whereDate('check_in_time', now()->toDateString())
-            ->where('ticket_number', 'LIKE', 'A-%')
-            ->count() + 1;
-        $ticketNumber = sprintf('A-%03d', $todayCount);
+        $patientName = $appointment->user?->name ?? 'Patient';
 
-        $ticket = QueueTicket::create([
-            'ticket_number' => $ticketNumber,
-            'appointment_id' => $appointment->id,
-            'patient_id' => $appointment->user_id,
-            'patient_name' => $appointment->user->name,
-            'service_id' => $appointment->service_id,
-            'status' => QueueTicket::STATUS_WAITING,
-            'check_in_time' => now(),
-        ]);
+        $ticket = $this->runWithUniqueTicket('A', function (string $ticketNumber) use ($appointment, $patientName): QueueTicket {
+            $now = now();
 
-        $appointment->update([
-            'status' => 'in_progress',
-            'checked_in_at' => now(),
-            'check_in_token' => $ticketNumber,
-        ]);
+            $ticket = QueueTicket::create([
+                'ticket_number' => $ticketNumber,
+                'appointment_id' => $appointment->id,
+                'patient_id' => $appointment->user_id,
+                'patient_name' => $patientName,
+                'service_id' => $appointment->service_id,
+                'status' => QueueTicket::STATUS_WAITING,
+                'check_in_time' => $now,
+            ]);
+
+            $appointment->update([
+                'status' => 'in_progress',
+                'checked_in_at' => $now,
+                'check_in_token' => $ticketNumber,
+            ]);
+
+            return $ticket;
+        });
 
         AuditLog::record($request->user(), 'appointment.checked_in', $appointment);
 
-        return back()->with('success', "Appointment checked in: Ticket {$ticketNumber} issued for {$appointment->user->name}.");
+        return redirect()
+            ->route('admin.queue')
+            ->with('success', "Appointment checked in: Ticket {$ticket->ticket_number} issued for {$patientName}.");
+    }
+
+    /**
+     * Allocate a globally unique sequential ticket number and execute ticket creation safely.
+     */
+    protected function runWithUniqueTicket(string $prefix, callable $callback): QueueTicket
+    {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            try {
+                return DB::transaction(function () use ($prefix, $callback): QueueTicket {
+                    return $callback($this->nextTicketNumber($prefix));
+                });
+            } catch (UniqueConstraintViolationException $exception) {
+                if ($attempt === 4) {
+                    throw $exception;
+                }
+            }
+        }
+
+        throw new \RuntimeException('Unable to allocate a unique queue ticket number.');
+    }
+
+    protected function nextTicketNumber(string $prefix): string
+    {
+        $maxSeq = QueueTicket::where('ticket_number', 'LIKE', $prefix . '-%')
+            ->pluck('ticket_number')
+            ->map(function (string $ticketNumber) use ($prefix): int {
+                if (preg_match('/^' . preg_quote($prefix, '/') . '-(\d+)$/', $ticketNumber, $matches) === 1) {
+                    return (int) $matches[1];
+                }
+
+                return 0;
+            })
+            ->max() ?? 0;
+
+        $next = $maxSeq + 1;
+        $candidate = sprintf('%s-%03d', $prefix, $next);
+
+        while (QueueTicket::where('ticket_number', $candidate)->exists()) {
+            $next++;
+            $candidate = sprintf('%s-%03d', $prefix, $next);
+        }
+
+        return $candidate;
     }
 
     public function updateTicketStatus(Request $request, QueueTicket $ticket)
