@@ -4714,3 +4714,932 @@ pre,
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+/* --- Awaiting Arrivals Page (Clean & Smooth Scheduling UI) --- */
+.arrivals-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+.arrivals-head-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.arrivals-btn-solid,
+.arrivals-btn-outline,
+.arrival-btn-checkin,
+.arrival-btn-manage {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 38px;
+    padding: 8px 15px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    transition:
+        transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease,
+        color 0.18s ease;
+}
+.arrivals-btn-solid,
+.arrival-btn-checkin {
+    background: #4169e1;
+    color: #fff;
+    border: 1px solid #355ad0;
+    box-shadow: 0 2px 8px rgba(65, 105, 225, 0.18);
+}
+.arrivals-btn-solid:hover,
+.arrival-btn-checkin:hover {
+    background: #2f56cf;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(65, 105, 225, 0.24);
+}
+.arrivals-btn-outline {
+    background: #faf7f2;
+    color: var(--ink);
+    border: 1px solid #d5cbc0;
+}
+.arrivals-btn-outline:hover {
+    background: #f3ede4;
+    border-color: #bfb2a3;
+    transform: translateY(-1px);
+}
+.arrivals-count-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 11px;
+    font-weight: 700;
+}
+.arrivals-feedback-success {
+    border-left: 4px solid var(--moa-teal);
+    background: rgba(100, 188, 180, 0.12);
+    color: #164e63;
+}
+.arrivals-feedback-info {
+    border-left: 4px solid var(--moa-gold);
+    background: rgba(240, 186, 127, 0.15);
+    color: #7a5530;
+}
+.arrivals-kpi-grid {
+    margin-bottom: 20px;
+}
+.arrivals-kpi-link {
+    text-decoration: none;
+    transition:
+        transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.18s ease,
+        box-shadow 0.18s ease;
+}
+.arrivals-kpi-link:hover {
+    transform: translateY(-2px);
+    border-color: #c5d4f7;
+    box-shadow: 0 8px 20px rgba(3, 18, 115, 0.06);
+}
+.arrivals-panel {
+    margin-top: 0;
+    padding: 24px 26px;
+}
+.arrivals-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #e8eefb;
+}
+.arrivals-range-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.arrivals-range-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid #dde5f4;
+    background: #f8faff;
+    color: #465884;
+    font-size: 12.5px;
+    font-weight: 600;
+    transition:
+        background-color 0.18s ease,
+        border-color 0.18s ease,
+        color 0.18s ease,
+        transform 0.18s ease;
+}
+.arrivals-range-tab:hover {
+    background: #eef3ff;
+    border-color: #c3d2f4;
+    color: var(--ink);
+}
+.arrivals-range-tab.is-active {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+}
+.arrivals-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgba(3, 18, 115, 0.08);
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.arrivals-range-tab.is-active .arrivals-tab-badge {
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+}
+.arrivals-filter-form {
+    display: grid;
+    grid-template-columns: minmax(220px, 2fr) minmax(150px, 1fr) minmax(155px, 1fr) auto;
+    gap: 12px;
+    align-items: end;
+}
+.arrivals-filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #364772;
+}
+.arrivals-filter-field input,
+.arrivals-filter-field select {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid #d5dbe9;
+    border-radius: 9px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 13px;
+    transition:
+        border-color 0.18s ease,
+        box-shadow 0.18s ease;
+}
+.arrivals-filter-field input:focus,
+.arrivals-filter-field select:focus {
+    outline: none;
+    border-color: #4169e1;
+    box-shadow: 0 0 0 3px rgba(65, 105, 225, 0.12);
+}
+.arrivals-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.arrivals-input-wrap i {
+    position: absolute;
+    left: 12px;
+    color: #7c89aa;
+    font-size: 16px;
+    pointer-events: none;
+}
+.arrivals-input-wrap input {
+    padding-left: 36px;
+}
+.arrivals-filter-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.arrivals-group {
+    margin-top: 24px;
+}
+.arrivals-group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding: 0 2px;
+}
+.arrivals-group-title {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.arrivals-group-title h2 {
+    margin: 0;
+    font:
+        600 20px/1.15 "Alegreya SC",
+        serif;
+    letter-spacing: 0.2px;
+    color: var(--ink);
+}
+.arrivals-group-meta {
+    font-size: 12px;
+    color: #67769b;
+}
+.arrivals-group-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    align-self: center;
+    background: #4169e1;
+}
+.arrivals-dot-today {
+    background: #14b8a6;
+    box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.16);
+}
+.arrivals-dot-tomorrow {
+    background: #d97706;
+    box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.14);
+}
+.arrivals-dot-upcoming {
+    background: #4169e1;
+    box-shadow: 0 0 0 4px rgba(65, 105, 225, 0.14);
+}
+.arrivals-dot-earlier {
+    background: #9f652c;
+    box-shadow: 0 0 0 4px rgba(159, 101, 44, 0.14);
+}
+.arrivals-group-count {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #f1f5ff;
+    color: #2f4587;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.arrivals-list {
+    display: grid;
+    gap: 12px;
+}
+.arrival-card {
+    background: #fff;
+    border: 1px solid #e2e8f6;
+    border-radius: 13px;
+    padding: 16px 18px;
+    box-shadow: 0 1px 3px rgba(3, 18, 115, 0.03);
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.arrival-card:hover {
+    border-color: #c5d4f7;
+    box-shadow: 0 8px 22px rgba(3, 18, 115, 0.06);
+    transform: translateY(-1px);
+}
+.arrival-card.is-manage-open {
+    border-color: #b4c7f5;
+    box-shadow: 0 10px 26px rgba(3, 18, 115, 0.07);
+}
+.arrival-card-main {
+    display: grid;
+    grid-template-columns: minmax(175px, 210px) minmax(0, 1fr) auto;
+    gap: 18px;
+    align-items: center;
+}
+.arrival-schedule-col {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-right: 14px;
+    border-right: 1px solid #edf1fa;
+}
+.arrival-date-badge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    border-radius: 11px;
+    background: #eef3ff;
+    border: 1px solid #dbe4fb;
+    font-variant-numeric: tabular-nums;
+}
+.arrival-date-badge strong {
+    font:
+        600 19px/1 "Alegreya SC",
+        serif;
+    color: var(--ink);
+}
+.arrival-date-badge span {
+    margin-top: 2px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    color: var(--bronze);
+}
+.arrival-time-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.arrival-time-meta strong {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+}
+.arrival-time-meta span {
+    font-size: 11.5px;
+    color: #6b7a9e;
+    white-space: nowrap;
+}
+.arrival-info-col {
+    min-width: 0;
+}
+.arrival-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.arrival-title-row h3 {
+    margin: 0;
+    font:
+        500 20px/1.15 "Alegreya SC",
+        serif;
+    color: var(--ink);
+}
+.arrival-title-row h3 a {
+    text-decoration: underline;
+    text-decoration-color: #cfd9f2;
+    text-underline-offset: 3px;
+    transition: text-decoration-color 0.18s ease;
+}
+.arrival-title-row h3 a:hover {
+    text-decoration-color: #4169e1;
+}
+.arrival-card .record-status {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+.arrival-card .record-status.status-confirmed {
+    background: #e6f7f4;
+    color: #115e59;
+    border: 1px solid #bae6df;
+}
+.arrival-card .record-status.status-rescheduled {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+}
+.arrival-service-line {
+    margin: 5px 0 4px;
+    font-size: 13.5px;
+    color: #203060;
+}
+.arrival-service-line span {
+    color: #5c6c94;
+}
+.arrival-contact-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: #6b7a9e;
+}
+.arrival-contact-row span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+.arrival-intake {
+    margin-top: 10px;
+    border-radius: 9px;
+    background: #faf8f5;
+    border: 1px solid #ebe4db;
+    padding: 8px 12px;
+    font-size: 12.5px;
+}
+.arrival-intake summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--moa-bronze);
+    list-style: none;
+}
+.arrival-intake summary::-webkit-details-marker {
+    display: none;
+}
+.arrival-intake-grid {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed #e2d8cc;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 8px;
+    color: #364152;
+}
+.arrival-actions-col {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+.arrival-btn-manage {
+    background: #f5f7fc;
+    color: #314373;
+    border: 1px solid #d7e0f3;
+}
+.arrival-btn-manage:hover {
+    background: #eaf0fd;
+    border-color: #b7c8ee;
+}
+.arrival-card.is-manage-open .arrival-btn-manage {
+    background: #e8eeff;
+    border-color: #9cb4ec;
+    color: var(--ink);
+}
+.arrival-chevron {
+    font-size: 16px;
+    transition: transform 0.22s ease;
+}
+.arrival-card.is-manage-open .arrival-chevron {
+    transform: rotate(180deg);
+}
+.arrival-drawer {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+        grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.2s ease,
+        margin-top 0.24s ease;
+}
+.arrival-card.is-manage-open .arrival-drawer {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    margin-top: 14px;
+}
+.arrival-drawer-inner {
+    overflow: hidden;
+}
+.arrival-manage-form {
+    display: grid;
+    grid-template-columns: 155px 215px minmax(200px, 1fr) auto;
+    gap: 12px;
+    align-items: end;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: #f8faff;
+    border: 1px solid #e1e8f7;
+}
+.arrival-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #304270;
+}
+.arrival-form-field input,
+.arrival-form-field select,
+.arrival-form-field textarea {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid #cfd8ed;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 13px;
+    transition:
+        border-color 0.18s ease,
+        box-shadow 0.18s ease;
+}
+.arrival-form-field input:focus,
+.arrival-form-field select:focus,
+.arrival-form-field textarea:focus {
+    outline: none;
+    border-color: #4169e1;
+    box-shadow: 0 0 0 3px rgba(65, 105, 225, 0.12);
+}
+.arrival-reason-hint {
+    font-style: normal;
+    font-weight: 500;
+    color: #7080a4;
+}
+.arrival-reason-hint.is-required {
+    color: #b45309;
+    font-weight: 700;
+}
+.arrival-drawer-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.arrivals-empty {
+    text-align: center;
+    padding: 46px 20px 36px;
+}
+.arrivals-empty-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: #eef3ff;
+    color: #4169e1;
+    font-size: 26px;
+    margin-bottom: 12px;
+}
+.arrivals-empty h3 {
+    margin: 0 0 6px;
+    font:
+        500 22px/1.2 "Alegreya SC",
+        serif;
+    color: var(--ink);
+}
+.arrivals-empty p {
+    margin: 0 auto 18px;
+    max-width: 460px;
+    font-size: 13px;
+    color: #67769b;
+    line-height: 1.6;
+}
+.arrivals-empty-actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.arrivals-pagination {
+    margin-top: 20px;
+}
+@media (max-width: 1080px) {
+    .arrivals-filter-form {
+        grid-template-columns: 1fr 1fr;
+    }
+    .arrivals-filter-search {
+        grid-column: 1 / -1;
+    }
+    .arrival-card-main {
+        grid-template-columns: 1fr;
+        gap: 14px;
+        align-items: stretch;
+    }
+    .arrival-schedule-col {
+        padding-right: 0;
+        padding-bottom: 12px;
+        border-right: 0;
+        border-bottom: 1px solid #edf1fa;
+    }
+    .arrival-actions-col {
+        justify-content: flex-start;
+    }
+    .arrival-manage-form {
+        grid-template-columns: 1fr 1fr;
+    }
+    .arrival-form-reason,
+    .arrival-drawer-actions {
+        grid-column: 1 / -1;
+    }
+}
+@media (max-width: 640px) {
+    .arrivals-panel {
+        padding: 18px 16px;
+    }
+    .arrivals-filter-form,
+    .arrival-manage-form {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* --- Pending Requests Flow & Cancellation Modal --- */
+.req-filter-form {
+    display: grid;
+    grid-template-columns: minmax(220px, 2fr) minmax(165px, 1fr) auto;
+    gap: 12px;
+    align-items: end;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #e8eefb;
+}
+.req-list {
+    display: grid;
+    gap: 12px;
+    margin-top: 20px;
+}
+.req-card .record-status.status-requested {
+    background: #eef3ff;
+    color: #2337c6;
+    border: 1px solid #cddaf8;
+}
+.req-decision-actions {
+    gap: 8px;
+}
+.req-btn-cancel {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 8px 14px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    background: #fff5f5;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    transition:
+        transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease;
+}
+.req-btn-cancel:hover {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(185, 28, 28, 0.1);
+}
+.req-modal-backdrop {
+    opacity: 0;
+    transition: opacity 0.22s ease;
+}
+.req-modal-backdrop.is-open {
+    opacity: 1;
+}
+.req-modal {
+    max-width: 480px;
+    padding: 32px;
+    background: #fff;
+    border: 1px solid #dde5f4;
+    border-radius: 16px;
+    box-shadow: 0 24px 60px rgba(3, 18, 115, 0.18);
+    transform: translateY(14px) scale(0.97);
+    opacity: 0;
+    transition:
+        transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.22s ease;
+}
+.req-modal-backdrop.is-open .req-modal {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+}
+.req-modal-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+.req-modal h2 {
+    margin: 12px 0 6px;
+    font:
+        500 28px/1.12 "Alegreya SC",
+        serif;
+    letter-spacing: 0;
+    font-style: normal;
+    color: var(--ink);
+}
+.req-modal-sub {
+    margin: 0 0 16px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #5b6b92;
+}
+.req-modal-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    border-radius: 10px;
+    background: #f8faff;
+    border: 1px solid #e1e8f7;
+}
+.req-modal-summary strong {
+    font-size: 14px;
+    color: var(--ink);
+}
+.req-modal-summary span {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #364772;
+}
+.req-modal-summary small {
+    font-size: 11.5px;
+    color: #6b7a9e;
+}
+.req-modal-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+}
+.req-modal-field textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #cfd8ed;
+    border-radius: 10px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    resize: vertical;
+    transition:
+        border-color 0.18s ease,
+        box-shadow 0.18s ease;
+}
+.req-modal-field textarea:focus {
+    outline: none;
+    border-color: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+.req-modal-hint {
+    font-size: 11.5px;
+    font-weight: 400;
+    color: #6b7a9e;
+}
+.req-modal-error {
+    font-size: 12px;
+    font-weight: 600;
+    color: #dc2626;
+}
+.req-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 18px;
+    flex-wrap: wrap;
+}
+.req-btn-cancel-confirm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 38px;
+    padding: 8px 16px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    background: #dc2626;
+    color: #fff;
+    border: 1px solid #b91c1c;
+    box-shadow: 0 4px 12px rgba(220, 38, 38, 0.22);
+    transition:
+        transform 0.18s ease,
+        background-color 0.18s ease,
+        box-shadow 0.18s ease;
+}
+.req-btn-cancel-confirm:hover {
+    background: #b91c1c;
+    transform: translateY(-1px);
+}
+
+/* --- Patient Portal In-App Notification Alerts --- */
+.patient-alerts-stack {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+.patient-alerts-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    color: #465884;
+    padding: 0 2px;
+}
+.patient-alerts-header span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.patient-alert-clear-all {
+    background: none;
+    padding: 2px 6px;
+    color: #4169e1;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: underline;
+}
+.patient-alert-banner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid #dbe4fb;
+    background: #fff;
+    box-shadow: 0 4px 14px rgba(3, 18, 115, 0.05);
+}
+.patient-alert-banner.is-approved {
+    border-left: 4px solid #14b8a6;
+    background: #f3fbf9;
+    border-color: #bce8e1;
+}
+.patient-alert-banner.is-cancelled {
+    border-left: 4px solid #dc2626;
+    background: #fef6f6;
+    border-color: #f9d1d1;
+}
+.patient-alert-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    font-size: 18px;
+}
+.patient-alert-banner.is-approved .patient-alert-icon {
+    background: #d9f4ee;
+    color: #0f766e;
+}
+.patient-alert-banner.is-cancelled .patient-alert-icon {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+.patient-alert-body strong {
+    display: block;
+    font-size: 14px;
+    color: var(--ink);
+    margin-bottom: 2px;
+}
+.patient-alert-body p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #364772;
+}
+.patient-alert-reason {
+    margin-top: 6px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid #f3c4c4;
+    font-size: 12.5px;
+    color: #7f1d1d;
+}
+.patient-alert-reason span {
+    font-weight: 700;
+}
+.patient-alert-dismiss {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background: transparent;
+    color: #6b7a9e;
+    font-size: 18px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+.patient-alert-dismiss:hover {
+    background: rgba(3, 18, 115, 0.08);
+    color: var(--ink);
+}
+@media (max-width: 780px) {
+    .req-filter-form {
+        grid-template-columns: 1fr;
+    }
+    .req-modal {
+        padding: 24px 20px;
+    }
+}

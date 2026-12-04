@@ -88,9 +88,10 @@ class AdminRestructureAndPosTest extends TestCase
         $requestsPage->assertOk();
         $requestsPage->assertSee('Maria Santos');
 
-        $allPage = $this->actingAs($doctor)->get('/admin/appointments?q=Maria');
-        $allPage->assertOk();
-        $allPage->assertSee('Comprehensive Eye Exam');
+        // Requested appointments do not appear on Awaiting Arrivals until accepted
+        $arrivalsBefore = $this->actingAs($doctor)->get('/admin/appointments?q=Maria');
+        $arrivalsBefore->assertOk();
+        $arrivalsBefore->assertDontSee('Maria Santos');
 
         // Confirm appointment
         $this->actingAs($doctor)->patch("/admin/appointments/{$appointment->id}", [
@@ -98,6 +99,12 @@ class AdminRestructureAndPosTest extends TestCase
         ])->assertRedirect();
 
         $this->assertSame('confirmed', $appointment->fresh()->status);
+
+        // Now accepted appointment appears on Awaiting Arrivals
+        $arrivalsAfter = $this->actingAs($doctor)->get('/admin/appointments?q=Maria');
+        $arrivalsAfter->assertOk();
+        $arrivalsAfter->assertSee('Maria Santos');
+        $arrivalsAfter->assertSee('Comprehensive Eye Exam');
 
         // Cancel requires reason
         $this->actingAs($doctor)->patch("/admin/appointments/{$appointment->id}", [

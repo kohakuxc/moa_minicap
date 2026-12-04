@@ -1,0 +1,209 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Appointment;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AwaitingArrivalsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+    }
+
+    private function createVerifiedUser(string $role, array $overrides = []): User
+    {
+        return User::factory()->create(array_merge([
+            'role' => $role,
+            'email_verified_at' => now(),
+            'profile_completed_at' => now(),
+        ], $overrides));
+    }
+
+    public function test_awaiting_arrivals_shows_only_accepted_un_checked_in_appointments_grouped_by_date(): void
+    {
+        $admin = $this->createVerifiedUser(User::ROLE_ADMIN);
+        $doctor = $this->createVerifiedUser(User::ROLE_OPTOMETRIST, ['name' => 'Dr. Elena Cruz']);
+
+        $todayPatient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Today Confirmed Patient']);
+        $tomorrowPatient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Tomorrow Rescheduled Patient']);
+        $upcomingPatient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Upcoming Confirmed Patient']);
+
+        $requestedPatient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Pending Request Patient']);
+        $cancelledPatient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Cancelled Visit Patient']);
+        $completedPatient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Completed Visit Patient']);
+        $checkedInPatient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Already CheckedIn Patient']);
+
+        Appointment::create([
+            'user_id' => $todayPatient->id,
+            'doctor_id' => $doctor->id,
+            'service' => 'Comprehensive Eye Exam',
+            'starts_at' => now()->setTime(14, 0),
+            'duration_minutes' => 30,
+            'status' => 'confirmed',
+        ]);
+
+        Appointment::create([
+            'user_id' => $tomorrowPatient->id,
+            'doctor_id' => $doctor->id,
+            'service' => 'Contact Lens Fitting',
+            'starts_at' => now()->addDay()->setTime(9, 30),
+            'duration_minutes' => 45,
+            'status' => 'rescheduled',
+            'reason' => 'Moved to morning slot',
+        ]);
+
+        Appointment::create([
+            'user_id' => $upcomingPatient->id,
+            'doctor_id' => $doctor->id,
+            'service' => 'Pediatric Vision Check',
+            'starts_at' => now()->addDays(5)->setTime(11, 0),
+            'duration_minutes' => 30,
+            'status' => 'confirmed',
+        ]);
+
+        // Excluded statuses / checked-in
+        Appointment::create([
+            'user_id' => $requestedPatient->id,
+            'doctor_id' => $doctor->id,
+            'service' => 'Eye Exam',
+            'starts_at' => now()->addDays(2)->setTime(10, 0),
+            'duration_minutes' => 30,
+            'status' => 'requested',
+        ]);
+
+        Appointment::create([
+            'user_id' => $cancelledPatient->id,
+            'doctor_id' => $doctor->id,
+            'service' => 'Eye Exam',
+            'starts_at' => now()->addDays(2)->setTime(11, 0),
+            'duration_minutes' => 30,
+            'status' => 'cancelled',
+            'reason' => 'Cancelled by patient',
+        ]);
+
+        Appointment::create([
+            'user_id' => $completedPatient->id,
+            'doctor_id' => $doctor->id,
+            'service' => 'Eye Exam',
+            'starts_at' => now()->subDay()->setTime(11, 0),
+            'duration_minutes' => 30,
+            'status' => 'completed',
+        ]);
+
+        Appointment::create([
+            'user_id' => $checkedInPatient->id,
+            'doctor_id' => $doctor->id,
+            'service' => 'Eye Exam',
+            'starts_at' => now()->setTime(15, 0),
+            'duration_minutes' => 30,
+            'status' => 'confirmed',
+            'checked_in_at' => now(),
+            'check_in_token' => 'A-001',
+        ]);
+
+        $response = $this->actingAs($admin)->get('/admin/appointments');
+        $response->assertOk();
+        $response->assertSee('Awaiting');
+        $response->assertSee('Today Confirmed Patient');
+        $response->assertSee('Tomorrow Rescheduled Patient');
+        $response->assertSee('Upcoming Confirmed Patient');
+
+        // Excluded entries should not render
+        $response->assertDontSee('Pending Request Patient');
+        $response->assertDontSee('Cancelled Visit Patient');
+        $response->assertDontSee('Completed Visit Patient');
+        $response->assertDontSee('Already CheckedIn Patient');
+
+        // Section headings appear in chronological order: Today -> Tomorrow -> Upcoming Scheduled
+        $response->assertSeeInOrder([
+            'Today',
+            'Today Confirmed Patient',
+            'Tomorrow',
+            'Tomorrow Rescheduled Patient',
+            'Upcoming Scheduled',
+            'Upcoming Confirmed Patient',
+        ]);
+    }
+
+    public function test_awaiting_arrivals_supports_range_status_and_date_filters(): void
+    {
+        $admin = $this->createVerifiedUser(User::ROLE_ADMIN);
+        $doctor = $this->createVerifiedUser(User::ROLE_OPTOMETRIST);
+
+        $todayPatient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Alpha Today']);
+        $tomorrowPatient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Beta Tomorrow']);
+
+        Appointment::create([
+            'user_id' => $todayPatient->id,
+            'doctor_id' => $doctor->id,
+            'service' => 'Refraction Test',
+            'starts_at' => now()->setTime(10, 0),
+            'duration_minutes' => 30,
+            'status' => 'confirmed',
+        ]);
+
+        Appointment::create([
+            'user_id' => $tomorrowPatient->id,
+            'doctor_id' => $doctor->id,
+            'service' => 'Frame Styling',
+            'starts_at' => now()->addDay()->setTime(13, 0),
+            'duration_minutes' => 30,
+            'status' => 'rescheduled',
+        ]);
+
+        $todayOnly = $this->actingAs($admin)->get('/admin/appointments?range=today');
+        $todayOnly->assertOk();
+        $todayOnly->assertSee('Alpha Today');
+        $todayOnly->assertDontSee('Beta Tomorrow');
+
+        $rescheduledOnly = $this->actingAs($admin)->get('/admin/appointments?status=rescheduled');
+        $rescheduledOnly->assertOk();
+        $rescheduledOnly->assertSee('Beta Tomorrow');
+        $rescheduledOnly->assertDontSee('Alpha Today');
+
+        $tomorrowDate = now()->addDay()->toDateString();
+        $byDate = $this->actingAs($admin)->get('/admin/appointments?date=' . $tomorrowDate);
+        $byDate->assertOk();
+        $byDate->assertSee('Beta Tomorrow');
+        $byDate->assertDontSee('Alpha Today');
+    }
+
+    public function test_checking_in_an_accepted_appointment_removes_it_from_awaiting_arrivals(): void
+    {
+        $admin = $this->createVerifiedUser(User::ROLE_ADMIN);
+        $doctor = $this->createVerifiedUser(User::ROLE_OPTOMETRIST);
+        $patient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'CheckIn Ready Patient']);
+
+        $appointment = Appointment::create([
+            'user_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'service' => 'Comprehensive Eye Exam',
+            'starts_at' => now()->setTime(11, 0),
+            'duration_minutes' => 30,
+            'status' => 'confirmed',
+        ]);
+
+        $this->actingAs($admin)->get('/admin/appointments')
+            ->assertOk()
+            ->assertSee('CheckIn Ready Patient');
+
+        $this->actingAs($admin)->post("/admin/queue/check-in/{$appointment->id}")
+            ->assertRedirect();
+
+        $this->assertNotNull($appointment->fresh()->checked_in_at);
+        $this->assertSame('in_progress', $appointment->fresh()->status);
+
+        $afterCheckIn = $this->actingAs($admin)->get('/admin/appointments');
+        $afterCheckIn->assertOk()
+            ->assertSee('No awaiting arrivals found')
+            ->assertDontSee('Comprehensive Eye Exam');
+    }
+}

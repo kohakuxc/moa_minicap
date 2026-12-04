@@ -72,7 +72,7 @@
                 </a>
                 <a class="patient-nav-link {{ request()->routeIs('admin.appointments.index') ? 'active' : '' }}"
                     href="{{ route('admin.appointments.index') }}">
-                    <span class="nav-icon"><i class="bx bx-calendar-check"></i></span>All Appointments
+                    <span class="nav-icon"><i class="bx bx-calendar-check"></i></span>Awaiting Arrivals
                 </a>
 
                 <span class="patient-nav-label patient-nav-label-spaced">Clinical Modules</span>

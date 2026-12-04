@@ -201,7 +201,7 @@
                 <h2>Today's Active Appointments</h2>
                 <p>Snapshot of today's upcoming and in-progress visits.</p>
             </div>
-            <a href="{{ route('admin.appointments.index') }}" class="button dash-btn-secondary">Manage All <i class="bx bx-right-arrow-alt"></i></a>
+            <a href="{{ route('admin.appointments.index') }}" class="button dash-btn-secondary">Awaiting Arrivals <i class="bx bx-right-arrow-alt"></i></a>
         </div>
         <div class="admin-record-list">
             @forelse($upcomingToday as $appointment)

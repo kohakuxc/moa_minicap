@@ -332,4 +332,22 @@ class PatientController extends Controller
 
         return back()->with('success', 'Appointment cancelled.');
     }
+
+    public function markNotificationRead(Request $request, string $notification)
+    {
+        $request->user()
+            ->unreadNotifications()
+            ->where('id', $notification)
+            ->first()
+            ?->markAsRead();
+
+        return back();
+    }
+
+    public function markAllNotificationsRead(Request $request)
+    {
+        $request->user()->unreadNotifications()->update(['read_at' => now()]);
+
+        return back();
+    }
 }

@@ -98,6 +98,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('/appointment-slots', [AppointmentController::class, 'slots'])->name('appointments.slots');
     Route::patch('/profile', [PatientController::class, 'updateProfile'])->name('profile.update');
     Route::delete('/appointments/{appointment}', [PatientController::class, 'cancelAppointment'])->name('appointments.cancel');
+    Route::post('/notifications/{notification}/read', [PatientController::class, 'markNotificationRead'])->name('patient.notifications.read');
+    Route::post('/notifications/read-all', [PatientController::class, 'markAllNotificationsRead'])->name('patient.notifications.read-all');
 });
 
 // Admin & Staff Internal Clinic Routes

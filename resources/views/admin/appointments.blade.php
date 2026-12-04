@@ -1,60 +1,52 @@
 @extends('admin.layout')
 
-@section('title', $mode === 'requests' ? 'Pending Appointment Requests' : 'Appointments Management')
+@section('title', 'Pending Appointment Requests')
 
 @section('content')
-<div class="admin-page-head">
+<div class="admin-page-head arrivals-head">
     <div>
-        @if($mode === 'requests')
-            <h1>Pending appointment <em>requests.</em></h1>
-            <p>Review incoming patient booking requests, inspect digital intake details, and confirm, reschedule, or decline visits.</p>
-        @else
-            <h1>Appointments <em>management.</em></h1>
-            <p>Accept, reschedule, cancel, or complete patient appointments and review pre-visit digital intake notes.</p>
-        @endif
+        <h1>Pending appointment <em>requests.</em></h1>
+        <p>Review incoming patient booking requests, approve visits directly into Awaiting Arrivals, or cancel with a reason to notify the patient.</p>
     </div>
-    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-        @if($mode === 'requests')
-            <a href="{{ route('admin.appointments.index') }}" class="button button-quiet" style="gap: 6px; padding: 10px 16px; font-size: 13px; border-radius: 8px; background: #FAF7F2; color: var(--ink); border: 1px solid #D5CBC0;">
-                <i class="bx bx-calendar-check"></i> View All Appointments
-            </a>
-        @else
-            <a href="{{ route('admin.appointments.requests') }}" class="button button-quiet" style="gap: 6px; padding: 10px 16px; font-size: 13px; border-radius: 8px; background: #FAF7F2; color: var(--ink); border: 1px solid #D5CBC0;">
-                <i class="bx bx-calendar-exclamation"></i> Pending Requests ({{ $counts['requested'] }})
-            </a>
-        @endif
-        <a href="{{ route('admin.queue') }}" class="button button-teal" style="gap: 6px; padding: 10px 16px; font-size: 13px; border-radius: 8px;">
-            <i class="bx bx-list-ol"></i> Front-Desk Queue
+    <div class="arrivals-head-actions">
+        <a href="{{ route('admin.appointments.index') }}" class="button arrivals-btn-outline">
+            <i class="bx bx-calendar-check"></i>
+            <span>Awaiting Arrivals</span>
+            <span class="arrivals-count-chip" style="background: #e8eeff; color: var(--ink);">{{ $counts['awaiting'] ?? $counts['confirmed'] }}</span>
+        </a>
+        <a href="{{ route('admin.queue') }}" class="button button-teal arrivals-btn-solid">
+            <i class="bx bx-list-ol"></i>
+            <span>Front-Desk Queue</span>
         </a>
     </div>
 </div>
 
 @if(session('success'))
-    <p class="portal-feedback" role="status" style="border-left: 4px solid var(--moa-teal); background: rgba(100, 188, 180, 0.12); color: #164e63;">
+    <p class="portal-feedback arrivals-feedback-success" role="status">
         <i class="bx bx-check-circle"></i> {{ session('success') }}
     </p>
 @endif
 
 @if($errors->any())
     <div class="admin-validation" role="alert">
-        <strong>Check appointment update:</strong>
+        <strong>Check appointment action:</strong>
         <span>{{ $errors->first() }}</span>
     </div>
 @endif
 
 <!-- Summary KPIs -->
-<div class="kpi-grid-5" style="margin-bottom: 20px;">
+<div class="kpi-grid-5 arrivals-kpi-grid">
     <div class="kpi-card-custom kpi-appointments">
         <div class="kpi-header"><span>Pending Requests</span><i class="bx bx-time-five" style="color: #D97706;"></i></div>
         <div class="kpi-value">{{ $counts['requested'] }}</div>
-        <div class="kpi-sub">Awaiting clinic confirmation</div>
+        <div class="kpi-sub">Awaiting accept or cancel decision</div>
     </div>
-    <div class="kpi-card-custom kpi-lab">
-        <div class="kpi-header"><span>Confirmed</span><i class="bx bx-check-circle" style="color: var(--moa-teal);"></i></div>
-        <div class="kpi-value">{{ $counts['confirmed'] }}</div>
-        <div class="kpi-sub">Scheduled & approved visits</div>
-    </div>
-    <div class="kpi-card-custom">
+    <a href="{{ route('admin.appointments.index') }}" class="kpi-card-custom kpi-lab arrivals-kpi-link" title="Open Awaiting Arrivals">
+        <div class="kpi-header"><span>Awaiting Arrivals</span><i class="bx bx-check-circle" style="color: var(--moa-teal);"></i></div>
+        <div class="kpi-value">{{ $counts['awaiting'] ?? $counts['confirmed'] }}</div>
+        <div class="kpi-sub">Approved &amp; scheduled visits &rarr;</div>
+    </a>
+    <div class="kpi-card-custom kpi-revenue">
         <div class="kpi-header"><span>Today's Total</span><i class="bx bx-calendar" style="color: var(--moa-bronze);"></i></div>
         <div class="kpi-value">{{ $counts['today'] }}</div>
         <div class="kpi-sub">Appointments on today's calendar</div>
@@ -66,150 +58,289 @@
     </div>
 </div>
 
-<!-- Filter Bar -->
-<section class="admin-panel" style="margin-top: 0;">
-    <form method="GET" action="{{ $mode === 'requests' ? route('admin.appointments.requests') : route('admin.appointments.index') }}" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 18px;">
-        <label style="flex: 2; min-width: 220px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-            Search Patient / Service
-            <input type="text" name="q" value="{{ $search }}" placeholder="Patient name, contact no., email, or service..." style="padding: 9px 11px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
+<!-- Filter Bar & Request Queue -->
+<section class="admin-panel arrivals-panel">
+    <form method="GET" action="{{ route('admin.appointments.requests') }}" class="req-filter-form">
+        <label class="arrivals-filter-field arrivals-filter-search">
+            <span>Search Patient / Service</span>
+            <div class="arrivals-input-wrap">
+                <i class="bx bx-search"></i>
+                <input type="text" name="q" value="{{ $search }}" placeholder="Patient name, contact no., email, or service...">
+            </div>
         </label>
-        @if($mode !== 'requests')
-        <label style="flex: 1; min-width: 160px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-            Status
-            <select name="status" style="padding: 9px 11px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
-                <option value="">All Statuses</option>
-                <option value="requested" @selected($statusFilter === 'requested')>Requested</option>
-                <option value="confirmed" @selected($statusFilter === 'confirmed')>Confirmed</option>
-                <option value="in_progress" @selected($statusFilter === 'in_progress')>In Progress</option>
-                <option value="completed" @selected($statusFilter === 'completed')>Completed</option>
-                <option value="rescheduled" @selected($statusFilter === 'rescheduled')>Rescheduled</option>
-                <option value="rejected" @selected($statusFilter === 'rejected')>Rejected</option>
-                <option value="cancelled" @selected($statusFilter === 'cancelled')>Cancelled</option>
-                <option value="no_show" @selected($statusFilter === 'no_show')>No-Show</option>
-            </select>
+        <label class="arrivals-filter-field">
+            <span>Appointment Date</span>
+            <input type="date" name="date" value="{{ $dateFilter }}">
         </label>
-        @endif
-        <label style="flex: 1; min-width: 150px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-            Appointment Date
-            <input type="date" name="date" value="{{ $dateFilter }}" style="padding: 9px 11px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
-        </label>
-        <div style="display: flex; gap: 8px;">
-            <button type="submit" class="button button-teal" style="padding: 9px 18px; min-height: 39px; border-radius: 8px; font-size: 13px; gap: 6px;">Filter</button>
-            @if($search !== '' || ($mode !== 'requests' && $statusFilter !== '') || $dateFilter !== '')
-                <a href="{{ $mode === 'requests' ? route('admin.appointments.requests') : route('admin.appointments.index') }}" class="button button-quiet" style="padding: 9px 14px; min-height: 39px; border-radius: 8px; font-size: 13px; background: #FAF7F2; color: var(--ink); border: 1px solid #D5CBC0;">Reset</a>
+        <div class="arrivals-filter-actions">
+            <button type="submit" class="button button-teal arrivals-btn-solid">Filter</button>
+            @if($search !== '' || $dateFilter !== '')
+                <a href="{{ route('admin.appointments.requests') }}" class="button arrivals-btn-outline">Reset</a>
             @endif
         </div>
     </form>
 
-    <div class="admin-record-list">
+    <div class="req-list">
         @forelse($appointments as $appointment)
-        <article class="admin-appointment-card">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap;">
-                <div style="display: flex; gap: 14px; align-items: flex-start; flex: 1; min-width: 260px;">
-                    <div class="admin-record-date" style="flex-shrink: 0;">
-                        <strong>{{ $appointment->starts_at->format('d') }}</strong>
-                        <span>{{ $appointment->starts_at->format('M') }}</span>
-                    </div>
-                    <div class="admin-appointment-main" style="min-width: 0;">
-                        <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--moa-bronze); margin-bottom: 2px;">
-                            {{ $appointment->starts_at->format('l, M j, Y · g:i A') }} ({{ $appointment->duration_minutes }} min)
+            @php
+                $scheduleLabel = $appointment->starts_at->format('l, M j, Y · g:i A') . ' (' . $appointment->duration_minutes . ' min)';
+                $patientName = $appointment->user?->name ?? 'Patient';
+            @endphp
+            <article class="arrival-card req-card" data-request-card="{{ $appointment->id }}">
+                <div class="arrival-card-main">
+                    <div class="arrival-schedule-col">
+                        <div class="arrival-date-badge">
+                            <strong>{{ $appointment->starts_at->format('d') }}</strong>
+                            <span>{{ $appointment->starts_at->format('M') }}</span>
                         </div>
-                        <h3 style="margin: 2px 0 4px; font-size: 20px; line-height: 1.15;">
-                            @if($appointment->user)
-                                <a href="{{ route('admin.patients.show', $appointment->user) }}" style="color: inherit; text-decoration: underline; text-decoration-color: #D5CBC0;">
-                                    {{ $appointment->user->name }}
-                                </a>
-                            @else
-                                Patient
-                            @endif
-                        </h3>
-                        <p style="margin: 2px 0; font-size: 13px; color: var(--ink);">
-                            <strong>{{ $appointment->service }}</strong>
-                            {{ $appointment->doctor ? ' · Dr./Opt. ' . $appointment->doctor->name : '' }}
-                        </p>
-                        <small style="display: block; margin-top: 2px; font-size: 12px; color: var(--moa-slate);">
-                            Contact: {{ $appointment->user?->phone ?: 'No phone' }} · {{ $appointment->user?->email ?: 'No email' }}
-                        </small>
+                        <div class="arrival-time-meta">
+                            <strong>{{ $appointment->starts_at->format('g:i A') }}</strong>
+                            <span>{{ $appointment->duration_minutes }} min &middot; {{ $appointment->starts_at->format('D, Y') }}</span>
+                        </div>
                     </div>
-                </div>
 
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <span class="record-status status-{{ $appointment->status }}" style="border-radius: 6px; padding: 6px 10px;">{{ ucfirst(str_replace('_', ' ', $appointment->status)) }}</span>
-                    @if($appointment->status === 'requested')
-                        <form method="POST" action="{{ route('admin.appointments.update', $appointment) }}" style="margin: 0;">
+                    <div class="arrival-info-col">
+                        <div class="arrival-title-row">
+                            <h3>
+                                @if($appointment->user)
+                                    <a href="{{ route('admin.patients.show', $appointment->user) }}">{{ $patientName }}</a>
+                                @else
+                                    {{ $patientName }}
+                                @endif
+                            </h3>
+                            <span class="record-status status-{{ $appointment->status }}">
+                                {{ ucfirst(str_replace('_', ' ', $appointment->status)) }}
+                            </span>
+                        </div>
+
+                        <p class="arrival-service-line">
+                            <strong>{{ $appointment->service }}</strong>
+                            @if($appointment->doctor)
+                                <span>&middot; Dr./Opt. {{ $appointment->doctor->name }}</span>
+                            @endif
+                        </p>
+
+                        <div class="arrival-contact-row">
+                            <span><i class="bx bx-phone"></i> {{ $appointment->user?->phone ?: 'No phone' }}</span>
+                            <span><i class="bx bx-envelope"></i> {{ $appointment->user?->email ?: 'No email' }}</span>
+                        </div>
+
+                        @if($appointment->notes || $appointment->reason || $appointment->digitalIntake)
+                            <details class="arrival-intake">
+                                <summary>
+                                    <i class="bx bx-notepad"></i>
+                                    <span>View Patient Notes &amp; Digital Intake</span>
+                                </summary>
+                                <div class="arrival-intake-grid">
+                                    @if($appointment->notes)
+                                        <div><strong>Booking Notes:</strong> {{ $appointment->notes }}</div>
+                                    @endif
+                                    @if($appointment->reason)
+                                        <div><strong>Note:</strong> {{ $appointment->reason }}</div>
+                                    @endif
+                                    @if($appointment->digitalIntake)
+                                        @php($intake = $appointment->digitalIntake)
+                                        <div><strong>Symptoms:</strong> {{ $intake->symptoms ?: '—' }}</div>
+                                        <div><strong>Medical History:</strong> {{ $intake->medical_history ?: '—' }}</div>
+                                        <div><strong>Ocular History:</strong> {{ $intake->ocular_history ?: '—' }}</div>
+                                        <div><strong>Current Medications:</strong> {{ $intake->current_medications ?: '—' }}</div>
+                                        <div><strong>Allergies:</strong> {{ $intake->allergies ?: '—' }}</div>
+                                        <div><strong>Glasses Wear Duration:</strong> {{ $intake->glassesWearDurationLabel() ?: '—' }}</div>
+                                    @endif
+                                </div>
+                            </details>
+                        @endif
+                    </div>
+
+                    <div class="arrival-actions-col req-decision-actions">
+                        <form method="POST" action="{{ route('admin.appointments.update', $appointment) }}" style="margin: 0;" data-admin-form>
                             @csrf
                             @method('PATCH')
                             <input type="hidden" name="status" value="confirmed">
-                            <button type="submit" class="button button-teal" style="font-size: 12.5px; font-weight: 600; padding: 8px 14px; border-radius: 8px; gap: 6px;">
-                                <i class="bx bx-check"></i> Accept
+                            <button type="submit" class="button button-teal arrivals-btn-solid req-btn-accept" data-admin-submit>
+                                <i class="bx bx-check"></i>
+                                <span>Accept</span>
                             </button>
                         </form>
+                        <button type="button"
+                                class="button req-btn-cancel"
+                                data-open-cancel-modal
+                                data-action="{{ route('admin.appointments.update', $appointment) }}"
+                                data-appointment-id="{{ $appointment->id }}"
+                                data-patient-name="{{ $patientName }}"
+                                data-service="{{ $appointment->service }}"
+                                data-schedule="{{ $scheduleLabel }}">
+                            <i class="bx bx-x"></i>
+                            <span>Cancel</span>
+                        </button>
+                    </div>
+                </div>
+            </article>
+        @empty
+            <div class="arrivals-empty">
+                <div class="arrivals-empty-icon"><i class="bx bx-check-double"></i></div>
+                <h3>No pending appointment requests</h3>
+                <p>
+                    @if($search !== '' || $dateFilter !== '')
+                        No pending requests match your current search or date filter.
+                    @else
+                        All incoming patient requests have been reviewed. Accepted visits are ready in Awaiting Arrivals.
                     @endif
-                    @if($appointment->user && in_array($appointment->status, ['confirmed', 'rescheduled'], true))
-                        <form method="POST" action="{{ route('admin.queue.check-in', $appointment) }}" style="margin: 0;">
-                            @csrf
-                            <button type="submit" class="button button-quiet" style="font-size: 12.5px; font-weight: 600; padding: 8px 14px; border-radius: 8px; gap: 6px; background: #FAF7F2; color: var(--ink); border: 1px solid #D5CBC0;">
-                                <i class="bx bx-log-in-circle"></i> Check In
-                            </button>
-                        </form>
+                </p>
+                <div class="arrivals-empty-actions">
+                    @if($search !== '' || $dateFilter !== '')
+                        <a href="{{ route('admin.appointments.requests') }}" class="button button-teal arrivals-btn-solid">Reset Filters</a>
                     @endif
+                    <a href="{{ route('admin.appointments.index') }}" class="button arrivals-btn-outline">View Awaiting Arrivals</a>
                 </div>
             </div>
-
-            <!-- Notes & Digital Intake Summary -->
-            @if($appointment->notes || $appointment->reason || $appointment->digitalIntake)
-            <details style="width: 100%; box-sizing: border-box; background: #FAF7F2; border: 1px solid #E5DFD7; border-radius: 10px; padding: 10px 14px; font-size: 12.5px;">
-                <summary style="cursor: pointer; font-weight: 600; color: var(--moa-bronze);">
-                    View Patient Notes &amp; Digital Intake
-                </summary>
-                <div style="margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px;">
-                    @if($appointment->notes)
-                        <div><strong>Booking Notes:</strong> {{ $appointment->notes }}</div>
-                    @endif
-                    @if($appointment->reason)
-                        <div><strong>Status / Cancellation Reason:</strong> {{ $appointment->reason }}</div>
-                    @endif
-                    @if($appointment->digitalIntake)
-                        @php($intake = $appointment->digitalIntake)
-                        <div><strong>Symptoms:</strong> {{ $intake->symptoms ?: '—' }}</div>
-                        <div><strong>Medical History:</strong> {{ $intake->medical_history ?: '—' }}</div>
-                        <div><strong>Ocular History:</strong> {{ $intake->ocular_history ?: '—' }}</div>
-                        <div><strong>Current Medications:</strong> {{ $intake->current_medications ?: '—' }}</div>
-                        <div><strong>Allergies:</strong> {{ $intake->allergies ?: '—' }}</div>
-                        <div><strong>Glasses Wear Duration:</strong> {{ $intake->glassesWearDurationLabel() ?: '—' }}</div>
-                    @endif
-                </div>
-            </details>
-            @endif
-
-            <!-- Update / Reschedule / Cancel Form -->
-            <form class="admin-update-form" method="POST" action="{{ route('admin.appointments.update', $appointment) }}" data-admin-form style="padding-top: 10px; border-top: 1px dashed #EAE4DC;">
-                @csrf
-                @method('PATCH')
-                <select name="status" aria-label="Appointment status">
-                    <option value="requested" @selected($appointment->status === 'requested')>Requested</option>
-                    <option value="confirmed" @selected($appointment->status === 'confirmed')>Confirmed</option>
-                    <option value="in_progress" @selected($appointment->status === 'in_progress')>In progress</option>
-                    <option value="completed" @selected($appointment->status === 'completed')>Completed</option>
-                    <option value="rescheduled" @selected($appointment->status === 'rescheduled')>Rescheduled</option>
-                    <option value="rejected" @selected($appointment->status === 'rejected')>Rejected</option>
-                    <option value="cancelled" @selected($appointment->status === 'cancelled')>Cancelled</option>
-                    <option value="no_show" @selected($appointment->status === 'no_show')>No-Show</option>
-                </select>
-                <input type="datetime-local" name="starts_at" value="{{ $appointment->starts_at->format('Y-m-d\TH:i') }}" aria-label="Appointment time">
-                <textarea name="reason" rows="1" data-auto-grow class="auto-grow-textarea" placeholder="Reason (required for cancel, reject, or reschedule)" aria-label="Reason">{{ $appointment->reason }}</textarea>
-                <button class="button button-quiet" type="submit" data-admin-submit>Save Update</button>
-            </form>
-        </article>
-        @empty
-        <div class="admin-empty">
-            {{ $mode === 'requests' ? 'No pending appointment requests at the moment.' : 'No appointments match your current filters.' }}
-        </div>
         @endforelse
     </div>
 
-    <div style="margin-top: 16px;">
-        {{ $appointments->links() }}
-    </div>
+    @if($appointments->hasPages())
+        <div class="arrivals-pagination">
+            {{ $appointments->links() }}
+        </div>
+    @endif
 </section>
 @endsection
+
+@push('modals')
+<div class="modal-backdrop req-modal-backdrop" data-cancel-request-modal hidden>
+    <section class="modal req-modal" role="dialog" aria-modal="true" aria-labelledby="cancel-request-title" aria-describedby="cancel-request-desc">
+        <button class="modal-close" type="button" data-close-cancel-modal aria-label="Close cancellation dialog">&times;</button>
+        <div class="req-modal-kicker">
+            <i class="bx bx-calendar-x"></i> Cancel Appointment Request
+        </div>
+        <h2 id="cancel-request-title">Write cancellation reason</h2>
+        <p id="cancel-request-desc" class="req-modal-sub">
+            The patient will receive an email, SMS, and portal notification explaining why this request was cancelled.
+        </p>
+
+        <div class="req-modal-summary">
+            <strong data-modal-patient>Patient</strong>
+            <span data-modal-service>Service</span>
+            <small data-modal-schedule>Schedule</small>
+        </div>
+
+        <form method="POST" action="{{ old('appointment_id') ? route('admin.appointments.update', old('appointment_id')) : '' }}" data-cancel-modal-form>
+            @csrf
+            @method('PATCH')
+            <input type="hidden" name="status" value="cancelled">
+            <input type="hidden" name="appointment_id" value="{{ old('appointment_id') }}" data-modal-appointment-id>
+
+            <label class="req-modal-field">
+                <span>Cancellation Reason <strong style="color: #dc2626;">*</strong></span>
+                <textarea name="reason"
+                          rows="3"
+                          required
+                          minlength="{{ \App\Support\BookingRules::CANCELLATION_REASON_MIN }}"
+                          maxlength="1000"
+                          data-modal-reason
+                          placeholder="Explain why the clinic is unable to accommodate this request (min. {{ \App\Support\BookingRules::CANCELLATION_REASON_MIN }} characters)...">{{ old('reason') }}</textarea>
+                @if($errors->has('reason'))
+                    <small class="req-modal-error" data-modal-error>{{ $errors->first('reason') }}</small>
+                @else
+                    <small class="req-modal-hint">Minimum {{ \App\Support\BookingRules::CANCELLATION_REASON_MIN }} characters. This message is shared with the patient.</small>
+                @endif
+            </label>
+
+            <div class="req-modal-actions">
+                <button type="button" class="button arrivals-btn-outline" data-close-cancel-modal>Keep Request</button>
+                <button type="submit" class="button req-btn-cancel-confirm">
+                    <i class="bx bx-send"></i> Cancel &amp; Notify Patient
+                </button>
+            </div>
+        </form>
+    </section>
+</div>
+@endpush
+
+@push('scripts')
+<script>
+    (() => {
+        const backdrop = document.querySelector('[data-cancel-request-modal]');
+        if (!backdrop) return;
+
+        const form = backdrop.querySelector('[data-cancel-modal-form]');
+        const idInput = backdrop.querySelector('[data-modal-appointment-id]');
+        const patientEl = backdrop.querySelector('[data-modal-patient]');
+        const serviceEl = backdrop.querySelector('[data-modal-service]');
+        const scheduleEl = backdrop.querySelector('[data-modal-schedule]');
+        const reasonInput = backdrop.querySelector('[data-modal-reason]');
+        let lastTrigger = null;
+
+        const openModal = ({ action, appointmentId, patientName, service, schedule, preserveReason = false }) => {
+            if (action) form.setAttribute('action', action);
+            if (appointmentId) idInput.value = appointmentId;
+            if (patientName) patientEl.textContent = patientName;
+            if (service) serviceEl.textContent = service;
+            if (schedule) scheduleEl.textContent = schedule;
+            if (!preserveReason) {
+                reasonInput.value = '';
+            }
+
+            backdrop.hidden = false;
+            document.body.style.overflow = 'hidden';
+            requestAnimationFrame(() => {
+                backdrop.classList.add('is-open');
+                reasonInput.focus();
+            });
+        };
+
+        const closeModal = () => {
+            backdrop.classList.remove('is-open');
+            document.body.style.overflow = '';
+            window.setTimeout(() => {
+                if (!backdrop.classList.contains('is-open')) {
+                    backdrop.hidden = true;
+                    lastTrigger?.focus();
+                }
+            }, 220);
+        };
+
+        document.querySelectorAll('[data-open-cancel-modal]').forEach((button) => {
+            button.addEventListener('click', () => {
+                lastTrigger = button;
+                openModal({
+                    action: button.dataset.action,
+                    appointmentId: button.dataset.appointmentId,
+                    patientName: button.dataset.patientName,
+                    service: button.dataset.service,
+                    schedule: button.dataset.schedule,
+                });
+            });
+        });
+
+        backdrop.querySelectorAll('[data-close-cancel-modal]').forEach((button) => {
+            button.addEventListener('click', closeModal);
+        });
+
+        backdrop.addEventListener('click', (event) => {
+            if (event.target === backdrop) {
+                closeModal();
+            }
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && !backdrop.hidden) {
+                closeModal();
+            }
+        });
+
+        @if(old('appointment_id') && $errors->has('reason'))
+            const failedBtn = document.querySelector('[data-open-cancel-modal][data-appointment-id="{{ old('appointment_id') }}"]');
+            if (failedBtn) {
+                openModal({
+                    action: failedBtn.dataset.action,
+                    appointmentId: failedBtn.dataset.appointmentId,
+                    patientName: failedBtn.dataset.patientName,
+                    service: failedBtn.dataset.service,
+                    schedule: failedBtn.dataset.schedule,
+                    preserveReason: true,
+                });
+            }
+        @endif
+    })();
+</script>
+@endpush

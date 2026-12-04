@@ -20,6 +20,7 @@
     <div class="patient-portal">
         @include('partials.patient-topbar')
         <main class="patient-content">
+            @include('partials.patient-notifications')
             @yield('content')
         </main>
     </div>
