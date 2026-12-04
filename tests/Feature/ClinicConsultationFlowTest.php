@@ -34,6 +34,8 @@ class ClinicConsultationFlowTest extends TestCase
 
     public function test_full_clinic_flow_from_pending_request_to_permanent_records_and_returning_habitual_rx(): void
     {
+        $this->travelTo(now()->startOfDay()->setTime(9, 0));
+
         $receptionist = $this->createVerifiedUser(User::ROLE_RECEPTIONIST, ['name' => 'Rec Ana']);
         $doctor = $this->createVerifiedUser(User::ROLE_OPTOMETRIST, ['name' => 'Dr. Moa']);
         $patient = $this->createVerifiedUser(User::ROLE_PATIENT, [

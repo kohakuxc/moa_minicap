@@ -19,6 +19,8 @@ class QueueController extends Controller
     {
         Gate::authorize('viewAny', QueueTicket::class);
 
+        Appointment::markExpiredAsNoShow();
+
         $today = now()->toDateString();
 
         // Today's tickets separated by status

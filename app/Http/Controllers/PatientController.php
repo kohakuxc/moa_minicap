@@ -32,6 +32,8 @@ class PatientController extends Controller
             return redirect()->route('profile.create');
         }
 
+        Appointment::markExpiredAsNoShow();
+
         // Active Lab Orders for Eyewear Tracker
         $activeLabOrders = LabOrder::with(['frame', 'lensCatalog', 'prescription'])
             ->where('patient_id', $user->id)
@@ -165,6 +167,8 @@ class PatientController extends Controller
 
     public function upcomingAppointments(Request $request)
     {
+        Appointment::markExpiredAsNoShow();
+
         return view('patient.appointments.upcoming', [
             'user' => $request->user(),
             'appointments' => $request->user()->appointments()
@@ -210,6 +214,8 @@ class PatientController extends Controller
 
     public function visitHistory(Request $request)
     {
+        Appointment::markExpiredAsNoShow();
+
         $appointments = $request->user()->appointments()
             ->with(['clinicService', 'invoices.items'])
             ->where(function ($query) {

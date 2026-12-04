@@ -18,6 +18,8 @@ class AdminAppointmentController extends Controller
 {
     public function index(Request $request)
     {
+        Appointment::markExpiredAsNoShow();
+
         $acceptedStatuses = ['confirmed', 'rescheduled'];
         $statusFilter = trim((string) $request->query('status', ''));
         if (! in_array($statusFilter, $acceptedStatuses, true)) {
@@ -126,6 +128,8 @@ class AdminAppointmentController extends Controller
 
     public function requests(Request $request)
     {
+        Appointment::markExpiredAsNoShow();
+
         return $this->renderAppointments($request, 'requests');
     }
 

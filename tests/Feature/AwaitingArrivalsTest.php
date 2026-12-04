@@ -30,6 +30,8 @@ class AwaitingArrivalsTest extends TestCase
 
     public function test_awaiting_arrivals_shows_only_accepted_un_checked_in_appointments_grouped_by_date(): void
     {
+        $this->travelTo(now()->startOfDay()->setTime(9, 0));
+
         $admin = $this->createVerifiedUser(User::ROLE_ADMIN);
         $doctor = $this->createVerifiedUser(User::ROLE_OPTOMETRIST, ['name' => 'Dr. Elena Cruz']);
 
@@ -136,6 +138,8 @@ class AwaitingArrivalsTest extends TestCase
 
     public function test_awaiting_arrivals_supports_range_status_and_date_filters(): void
     {
+        $this->travelTo(now()->startOfDay()->setTime(9, 0));
+
         $admin = $this->createVerifiedUser(User::ROLE_ADMIN);
         $doctor = $this->createVerifiedUser(User::ROLE_OPTOMETRIST);
 
@@ -179,6 +183,8 @@ class AwaitingArrivalsTest extends TestCase
 
     public function test_checking_in_an_accepted_appointment_removes_it_from_awaiting_arrivals(): void
     {
+        $this->travelTo(now()->startOfDay()->setTime(9, 0));
+
         $admin = $this->createVerifiedUser(User::ROLE_ADMIN);
         $doctor = $this->createVerifiedUser(User::ROLE_OPTOMETRIST);
         $patient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'CheckIn Ready Patient']);
@@ -254,6 +260,82 @@ class AwaitingArrivalsTest extends TestCase
         $this->assertDatabaseHas('queue_tickets', [
             'ticket_number' => 'W-002',
             'patient_name' => 'Today Walk-In',
+        ]);
+    }
+
+    public function test_appointments_are_automatically_marked_no_show_exactly_one_hour_after_scheduled_time(): void
+    {
+        $baseDay = now()->startOfDay();
+        $this->travelTo($baseDay->copy()->setTime(11, 59));
+
+        $admin = $this->createVerifiedUser(User::ROLE_ADMIN);
+        $doctor = $this->createVerifiedUser(User::ROLE_OPTOMETRIST);
+
+        $gracePatient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Grace Period Patient']);
+        $expiredSameDayPatient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Expired Same Day Patient']);
+        $earlierDatePatient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Earlier Date Patient']);
+        $checkedInPatient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Already Arrived Patient']);
+
+        // 59 minutes past 11:00 AM -> still within grace period
+        $graceAppointment = Appointment::create([
+            'user_id' => $gracePatient->id,
+            'doctor_id' => $doctor->id,
+            'service' => 'Comprehensive Eye Exam',
+            'starts_at' => $baseDay->copy()->setTime(11, 0),
+            'duration_minutes' => 30,
+            'status' => 'confirmed',
+        ]);
+
+        // 1 hour and 0 minutes past 10:59 AM -> overdue
+        $expiredSameDay = Appointment::create([
+            'user_id' => $expiredSameDayPatient->id,
+            'doctor_id' => $doctor->id,
+            'service' => 'Contact Lens Fitting',
+            'starts_at' => $baseDay->copy()->setTime(10, 59),
+            'duration_minutes' => 30,
+            'status' => 'rescheduled',
+        ]);
+
+        // Earlier date (e.g. a month ago) -> overdue
+        $earlierDate = Appointment::create([
+            'user_id' => $earlierDatePatient->id,
+            'doctor_id' => $doctor->id,
+            'service' => 'Pediatric Vision Check',
+            'starts_at' => $baseDay->copy()->subDays(10)->setTime(23, 3),
+            'duration_minutes' => 30,
+            'status' => 'confirmed',
+        ]);
+
+        // Already checked in -> never marked no_show
+        $checkedIn = Appointment::create([
+            'user_id' => $checkedInPatient->id,
+            'doctor_id' => $doctor->id,
+            'service' => 'Frame Styling',
+            'starts_at' => $baseDay->copy()->setTime(9, 0),
+            'duration_minutes' => 30,
+            'status' => 'confirmed',
+            'checked_in_at' => $baseDay->copy()->setTime(9, 5),
+        ]);
+
+        $response = $this->actingAs($admin)->get('/admin/appointments');
+        $response->assertOk();
+        $response->assertSee('Grace Period Patient');
+        $response->assertDontSee('Expired Same Day Patient');
+        $response->assertDontSee('Earlier Date Patient');
+
+        $this->assertSame('confirmed', $graceAppointment->fresh()->status);
+        $this->assertSame('no_show', $expiredSameDay->fresh()->status);
+        $this->assertSame('no_show', $earlierDate->fresh()->status);
+        $this->assertSame('confirmed', $checkedIn->fresh()->status);
+
+        // Advance 1 minute to 12:00 PM (exactly 1 hour after 11:00 AM) -> graceAppointment is now marked no_show
+        $this->travelTo($baseDay->copy()->setTime(12, 0));
+        $this->artisan('appointments:mark-no-shows')->assertExitCode(0);
+
+        $this->assertSame('no_show', $graceAppointment->fresh()->status);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'appointment.auto_marked_no_show',
+            'subject_id' => $graceAppointment->id,
         ]);
     }
 }

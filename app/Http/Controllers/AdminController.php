@@ -25,6 +25,8 @@ class AdminController extends Controller
 {
     public function index(Request $request)
     {
+        Appointment::markExpiredAsNoShow();
+
         $today = now()->toDateString();
 
         $lowStockFramesCount = Frame::where('is_active', true)

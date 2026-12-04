@@ -50,6 +50,7 @@ class AppointmentController extends Controller
         }
 
         // One active appointment per account.
+        Appointment::markExpiredAsNoShow();
         $existing = BookingRules::activeAppointmentFor($request->user());
         $cancelReason = trim((string) ($validated['cancellation_reason'] ?? ''));
         if ($existing) {
