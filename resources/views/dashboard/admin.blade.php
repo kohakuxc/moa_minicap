@@ -94,7 +94,7 @@
 <div class="kpi-grid-5">
     <div class="kpi-card-custom kpi-appointments">
         <div class="kpi-header">
-            <span>Today's Appointments</span>
+            <span>Upcoming Appointments</span>
             <span style="color: var(--moa-teal); font-size: 16px;"><i class="bx bx-calendar"></i></span>
         </div>
         <div class="kpi-value">{{ $kpis['today_appointments'] }}</div>

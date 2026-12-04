@@ -5643,3 +5643,57 @@ pre,
         padding: 24px 20px;
     }
 }
+
+/* --- Clinical Examination Required Fields Modal --- */
+.is-ehr-missing {
+    border-color: #dc2626 !important;
+    background: #fff8f8 !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12) !important;
+}
+.ehr-incomplete-modal {
+    max-width: 500px;
+}
+.ehr-modal-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+.ehr-missing-box {
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #f8faff;
+    border: 1px solid #e1e8f7;
+}
+.ehr-missing-box strong {
+    display: block;
+    font-size: 12.5px;
+    color: var(--ink);
+    margin-bottom: 8px;
+}
+.ehr-missing-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 180px;
+    overflow-y: auto;
+}
+.ehr-missing-list li {
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+    font-size: 11.5px;
+    font-weight: 600;
+}

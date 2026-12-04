@@ -149,4 +149,16 @@ class OpticalRefractionValidationTest extends TestCase
             'pd' => 63.5,
         ]);
     }
+
+    public function test_clinical_page_renders_empty_fields_popup_modal_guard(): void
+    {
+        $optometrist = $this->createOptometrist();
+
+        $response = $this->actingAs($optometrist)->get('/admin/clinical');
+
+        $response->assertOk();
+        $response->assertSee('data-ehr-form', false);
+        $response->assertSee('data-ehr-incomplete-modal', false);
+        $response->assertSee('Please fill all text boxes');
+    }
 }

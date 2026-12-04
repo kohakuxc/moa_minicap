@@ -4,11 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\Appointment;
 use App\Models\AuditLog;
+use App\Models\ClinicalExamination;
 use App\Models\Consultation;
+use App\Models\Prescription;
 use App\Models\QueueTicket;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
@@ -62,6 +66,10 @@ class ConsultationController extends Controller
         $statusFilter = trim((string) $request->query('status', ''));
         $typeFilter = trim((string) $request->query('patient_type', ''));
         $dateFilter = trim((string) $request->query('date', ''));
+        $queueFilter = trim((string) $request->query('queue_status', ''));
+        if (! in_array($queueFilter, [QueueTicket::STATUS_WAITING, QueueTicket::STATUS_IN_CONSULTATION], true)) {
+            $queueFilter = '';
+        }
 
         $consultations = Consultation::with(['patient', 'createdBy', 'optometrist'])
             ->when($search !== '', function ($query) use ($search): void {
@@ -88,38 +96,79 @@ class ConsultationController extends Controller
 
         $editingConsultation = null;
         if ($consultationId = $request->query('edit')) {
-            $editingConsultation = Consultation::with(['patient', 'appointment', 'queueTicket', 'optometrist', 'createdBy'])
+            $editingConsultation = Consultation::with(['patient', 'appointment', 'queueTicket', 'optometrist', 'createdBy', 'clinicalExamination'])
                 ->find($consultationId);
         }
 
         $prefill = $this->buildPrefill($request, $editingConsultation);
-        $formData = $this->sharedFormData();
+        $formData = $this->sharedFormData($queueFilter);
+
+        $hasSelectedPatientContext = $editingConsultation !== null
+            || $request->filled('queue_ticket_id')
+            || $request->filled('patient_id')
+            || $request->filled('appointment_id')
+            || old('patient_name') !== null;
 
         return view('admin.consultations.index', array_merge($formData, [
             'consultations' => $consultations,
             'editingConsultation' => $editingConsultation,
             'prefill' => $prefill,
+            'showForm' => $hasSelectedPatientContext,
+            'queueFilter' => $queueFilter,
             'filters' => [
                 'q' => $search,
                 'status' => $statusFilter,
                 'patient_type' => $typeFilter,
                 'date' => $dateFilter,
             ],
-            'stats' => [
-                'total' => Consultation::count(),
-                'today' => Consultation::whereDate('consultation_date', now()->toDateString())->count(),
-                'intake' => Consultation::where('status', Consultation::STATUS_INTAKE)->count(),
-                'completed' => Consultation::where('status', Consultation::STATUS_COMPLETED)->count(),
-            ],
+            'stats' => $this->consultationStats(),
         ]));
+    }
+
+    public function start(Request $request, QueueTicket $queueTicket)
+    {
+        Gate::authorize('create', Consultation::class);
+
+        if ($queueTicket->status === QueueTicket::STATUS_WAITING) {
+            $queueTicket->update([
+                'status' => QueueTicket::STATUS_IN_CONSULTATION,
+                'called_at' => $queueTicket->called_at ?? now(),
+            ]);
+
+            AuditLog::record($request->user(), 'queue_ticket.status_updated:in_consultation', $queueTicket);
+        }
+
+        $existing = Consultation::query()
+            ->where(function ($query) use ($queueTicket): void {
+                $query->where('queue_ticket_id', $queueTicket->id);
+                if ($queueTicket->appointment_id) {
+                    $query->orWhere('appointment_id', $queueTicket->appointment_id);
+                }
+            })
+            ->latest('id')
+            ->first();
+
+        if ($existing) {
+            return redirect()
+                ->route('admin.consultations.show', $existing)
+                ->with('success', "Consultation resumed for {$queueTicket->patient_name} ({$queueTicket->ticket_number}).");
+        }
+
+        return redirect()
+            ->route('admin.consultations.index', array_filter([
+                'queue_ticket_id' => $queueTicket->id,
+                'patient_id' => $queueTicket->patient_id,
+                'appointment_id' => $queueTicket->appointment_id,
+            ]))
+            ->with('success', "Consultation started for {$queueTicket->patient_name} ({$queueTicket->ticket_number}). Status changed to In Consultation.");
     }
 
     public function show(Request $request, Consultation $consultation)
     {
         Gate::authorize('view', $consultation);
 
-        $consultation->load(['patient', 'appointment.digitalIntake', 'queueTicket', 'createdBy', 'updatedBy', 'optometrist']);
-        $formData = $this->sharedFormData();
+        $consultation->load(['patient', 'appointment.digitalIntake', 'queueTicket', 'createdBy', 'updatedBy', 'optometrist', 'clinicalExamination']);
+        $formData = $this->sharedFormData('');
 
         return view('admin.consultations.index', array_merge($formData, [
             'consultations' => Consultation::with(['patient', 'createdBy', 'optometrist'])
@@ -128,13 +177,10 @@ class ConsultationController extends Controller
                 ->paginate(12),
             'editingConsultation' => $consultation,
             'prefill' => $this->buildPrefill($request, $consultation),
+            'showForm' => true,
+            'queueFilter' => '',
             'filters' => ['q' => '', 'status' => '', 'patient_type' => '', 'date' => ''],
-            'stats' => [
-                'total' => Consultation::count(),
-                'today' => Consultation::whereDate('consultation_date', now()->toDateString())->count(),
-                'intake' => Consultation::where('status', Consultation::STATUS_INTAKE)->count(),
-                'completed' => Consultation::where('status', Consultation::STATUS_COMPLETED)->count(),
-            ],
+            'stats' => $this->consultationStats(),
         ]));
     }
 
@@ -146,14 +192,26 @@ class ConsultationController extends Controller
         $canEditClinical = $user->isOptometrist();
         $validated = $this->validateConsultation($request, null, $canEditClinical);
 
-        $payload = $this->preparePayload($validated, $user, $canEditClinical, null);
-        $consultation = Consultation::create($payload);
+        $consultation = DB::transaction(function () use ($validated, $user, $canEditClinical): Consultation {
+            $payload = $this->preparePayload($validated, $user, $canEditClinical, null);
+            $consultation = Consultation::create($payload);
 
-        AuditLog::record($user, 'consultation.created', $consultation);
+            AuditLog::record($user, 'consultation.created', $consultation);
+
+            if ($canEditClinical && $consultation->status === Consultation::STATUS_COMPLETED) {
+                $this->syncCompletedConsultationRecords($consultation, $user);
+            }
+
+            return $consultation;
+        });
+
+        $msg = $consultation->status === Consultation::STATUS_COMPLETED
+            ? "Consultation {$consultation->record_number} completed and saved to Patients, EHR & Refraction, and Prescriptions."
+            : "Consultation {$consultation->record_number} saved for {$consultation->patient_name}.";
 
         return redirect()
             ->route('admin.consultations.show', $consultation)
-            ->with('success', "Consultation {$consultation->record_number} saved for {$consultation->patient_name}.");
+            ->with('success', $msg);
     }
 
     public function update(Request $request, Consultation $consultation)
@@ -164,14 +222,24 @@ class ConsultationController extends Controller
         $canEditClinical = $user->isOptometrist();
         $validated = $this->validateConsultation($request, $consultation, $canEditClinical);
 
-        $payload = $this->preparePayload($validated, $user, $canEditClinical, $consultation);
-        $consultation->update($payload);
+        DB::transaction(function () use ($validated, $user, $canEditClinical, $consultation): void {
+            $payload = $this->preparePayload($validated, $user, $canEditClinical, $consultation);
+            $consultation->update($payload);
 
-        AuditLog::record($user, 'consultation.updated', $consultation);
+            AuditLog::record($user, 'consultation.updated', $consultation);
+
+            if ($canEditClinical && $consultation->status === Consultation::STATUS_COMPLETED) {
+                $this->syncCompletedConsultationRecords($consultation, $user);
+            }
+        });
+
+        $msg = $consultation->fresh()->status === Consultation::STATUS_COMPLETED
+            ? "Consultation {$consultation->record_number} completed and saved to Patients, EHR & Refraction, and Prescriptions."
+            : "Consultation {$consultation->record_number} updated.";
 
         return redirect()
             ->route('admin.consultations.show', $consultation)
-            ->with('success', "Consultation {$consultation->record_number} updated.");
+            ->with('success', $msg);
     }
 
     public function print(Consultation $consultation)
@@ -303,11 +371,37 @@ class ConsultationController extends Controller
         return $validated;
     }
 
-    private function sharedFormData(): array
+    private function consultationStats(): array
     {
-        $queuePatients = QueueTicket::with(['appointment', 'patient', 'clinicService'])
+        $today = now()->toDateString();
+
+        return [
+            'waiting' => QueueTicket::whereDate('check_in_time', $today)
+                ->where('status', QueueTicket::STATUS_WAITING)
+                ->count(),
+            'in_consultation' => QueueTicket::whereDate('check_in_time', $today)
+                ->where('status', QueueTicket::STATUS_IN_CONSULTATION)
+                ->count(),
+            'completed_today' => Consultation::whereDate('consultation_date', $today)
+                ->where('status', Consultation::STATUS_COMPLETED)
+                ->count(),
+            'total' => Consultation::count(),
+            'today' => Consultation::whereDate('consultation_date', $today)->count(),
+            'intake' => Consultation::where('status', Consultation::STATUS_INTAKE)->count(),
+            'completed' => Consultation::where('status', Consultation::STATUS_COMPLETED)->count(),
+        ];
+    }
+
+    private function sharedFormData(string $queueFilter = ''): array
+    {
+        $statuses = $queueFilter !== ''
+            ? [$queueFilter]
+            : [QueueTicket::STATUS_WAITING, QueueTicket::STATUS_IN_CONSULTATION];
+
+        $queuePatients = QueueTicket::with(['appointment.digitalIntake', 'patient', 'clinicService'])
             ->whereDate('check_in_time', now()->toDateString())
-            ->whereIn('status', [QueueTicket::STATUS_WAITING, QueueTicket::STATUS_IN_CONSULTATION])
+            ->whereIn('status', $statuses)
+            ->orderByRaw("CASE WHEN status = 'waiting' THEN 0 ELSE 1 END")
             ->orderBy('check_in_time')
             ->get();
 
@@ -354,8 +448,11 @@ class ConsultationController extends Controller
 
         $patient = $patientId ? User::find($patientId) : null;
         $appointment = $appointmentId ? Appointment::with(['user', 'digitalIntake'])->find($appointmentId) : null;
-        $queueTicket = $queueTicketId ? QueueTicket::with(['patient', 'clinicService'])->find($queueTicketId) : null;
+        $queueTicket = $queueTicketId ? QueueTicket::with(['patient', 'clinicService', 'appointment.digitalIntake', 'appointment.user'])->find($queueTicketId) : null;
 
+        if (! $appointment && $queueTicket?->appointment) {
+            $appointment = $queueTicket->appointment;
+        }
         if (! $patient && $appointment?->user) {
             $patient = $appointment->user;
         }
@@ -366,17 +463,30 @@ class ConsultationController extends Controller
         $previous = $patient
             ? Consultation::where('patient_id', $patient->id)->latest('consultation_date')->latest('id')->first()
             : null;
+        $previousExam = $patient
+            ? ClinicalExamination::where('patient_id', $patient->id)->latest('created_at')->latest('id')->first()
+            : null;
+        $previousRxOd = $patient
+            ? Prescription::where('user_id', $patient->id)->where('eye', 'OD')->latest('issued_at')->latest('id')->first()
+            : null;
+        $previousRxOs = $patient
+            ? Prescription::where('user_id', $patient->id)->where('eye', 'OS')->latest('issued_at')->latest('id')->first()
+            : null;
+
+        $isReturning = $previous !== null || $previousExam !== null || $previousRxOd !== null || $previousRxOs !== null;
+
+        $habitualPrefill = $this->resolveHabitualRxPrefill($previous, $previousExam, $previousRxOd, $previousRxOs);
 
         $intake = $appointment?->digitalIntake;
         $birthday = $patient?->date_of_birth ?? $previous?->birthday;
 
-        return [
+        return array_merge([
             'patient_id' => $patient?->id,
             'appointment_id' => $appointment?->id,
             'queue_ticket_id' => $queueTicket?->id,
             'record_number' => Consultation::generateRecordNumber(),
             'consultation_date' => now()->toDateString(),
-            'patient_type' => $previous ? Consultation::PATIENT_TYPE_OLD : Consultation::PATIENT_TYPE_NEW,
+            'patient_type' => $isReturning ? Consultation::PATIENT_TYPE_OLD : Consultation::PATIENT_TYPE_NEW,
             'patient_name' => $patient?->name ?? $queueTicket?->patient_name ?? $request->query('patient_name', ''),
             'address' => $previous?->address ?? '',
             'birthday' => $birthday?->toDateString() ?? '',
@@ -391,6 +501,235 @@ class ConsultationController extends Controller
             'ocular_history' => $intake?->ocular_history ?? $previous?->ocular_history ?? '',
             'medication' => $intake?->current_medications ?? $previous?->medication ?? '',
             'medical_history' => $intake?->medical_history ?? $previous?->medical_history ?? '',
+        ], $habitualPrefill);
+    }
+
+    /**
+     * Load a returning patient's previous eye grade into Habitual Rx fields.
+     *
+     * @return array<string, mixed>
+     */
+    private function resolveHabitualRxPrefill(
+        ?Consultation $previous,
+        ?ClinicalExamination $previousExam,
+        ?Prescription $previousRxOd,
+        ?Prescription $previousRxOs
+    ): array {
+        if ($previous && ($previous->manifest_od_sph !== null || $previous->manifest_os_sph !== null || $previous->manifest_od_cyl !== null || $previous->manifest_os_cyl !== null)) {
+            return [
+                'habitual_od_sph' => $previous->manifest_od_sph,
+                'habitual_od_cyl' => $previous->manifest_od_cyl,
+                'habitual_od_axis' => $previous->manifest_od_axis,
+                'habitual_od_add' => $previous->manifest_od_add ?? $previous->manifest_add,
+                'habitual_od_va' => $previous->manifest_od_va,
+                'habitual_od_pd' => $previous->manifest_od_pd,
+                'habitual_os_sph' => $previous->manifest_os_sph,
+                'habitual_os_cyl' => $previous->manifest_os_cyl,
+                'habitual_os_axis' => $previous->manifest_os_axis,
+                'habitual_os_add' => $previous->manifest_os_add ?? $previous->manifest_add,
+                'habitual_os_va' => $previous->manifest_os_va,
+                'habitual_os_pd' => $previous->manifest_os_pd,
+            ];
+        }
+
+        if ($previousExam && ($previousExam->sph_od !== null || $previousExam->sph_os !== null || $previousExam->cyl_od !== null || $previousExam->cyl_os !== null)) {
+            return [
+                'habitual_od_sph' => $previousExam->sph_od,
+                'habitual_od_cyl' => $previousExam->cyl_od,
+                'habitual_od_axis' => $previousExam->axis_od,
+                'habitual_od_add' => $previousExam->add_od,
+                'habitual_od_va' => $previousExam->visual_acuity_od,
+                'habitual_od_pd' => $previousExam->pd,
+                'habitual_os_sph' => $previousExam->sph_os,
+                'habitual_os_cyl' => $previousExam->cyl_os,
+                'habitual_os_axis' => $previousExam->axis_os,
+                'habitual_os_add' => $previousExam->add_os,
+                'habitual_os_va' => $previousExam->visual_acuity_os,
+                'habitual_os_pd' => $previousExam->pd,
+            ];
+        }
+
+        if ($previousRxOd || $previousRxOs) {
+            return [
+                'habitual_od_sph' => $previousRxOd?->sphere,
+                'habitual_od_cyl' => $previousRxOd?->cylinder,
+                'habitual_od_axis' => $previousRxOd?->axis,
+                'habitual_od_add' => $previousRxOd?->add,
+                'habitual_od_pd' => $previousRxOd?->pd,
+                'habitual_os_sph' => $previousRxOs?->sphere,
+                'habitual_os_cyl' => $previousRxOs?->cylinder,
+                'habitual_os_axis' => $previousRxOs?->axis,
+                'habitual_os_add' => $previousRxOs?->add,
+                'habitual_os_pd' => $previousRxOs?->pd,
+            ];
+        }
+
+        if ($previous) {
+            return [
+                'habitual_od_sph' => $previous->habitual_od_sph,
+                'habitual_od_cyl' => $previous->habitual_od_cyl,
+                'habitual_od_axis' => $previous->habitual_od_axis,
+                'habitual_od_add' => $previous->habitual_od_add,
+                'habitual_od_va' => $previous->habitual_od_va,
+                'habitual_od_pd' => $previous->habitual_od_pd,
+                'habitual_os_sph' => $previous->habitual_os_sph,
+                'habitual_os_cyl' => $previous->habitual_os_cyl,
+                'habitual_os_axis' => $previous->habitual_os_axis,
+                'habitual_os_add' => $previous->habitual_os_add,
+                'habitual_os_va' => $previous->habitual_os_va,
+                'habitual_os_pd' => $previous->habitual_os_pd,
+            ];
+        }
+
+        return [];
+    }
+
+    /**
+     * Save a completed consultation into Patients, EHR & Refraction, and Prescriptions,
+     * and mark linked queue tickets and appointments completed.
+     */
+    private function syncCompletedConsultationRecords(Consultation $consultation, User $optometrist): void
+    {
+        $consultation->loadMissing(['patient', 'appointment', 'queueTicket', 'clinicalExamination']);
+
+        // 1. Patients: update missing profile attributes & complete visit history
+        if ($consultation->patient) {
+            $patient = $consultation->patient;
+            $profileUpdates = [];
+
+            if (! $patient->date_of_birth && $consultation->birthday) {
+                $profileUpdates['date_of_birth'] = $consultation->birthday->toDateString();
+            }
+
+            if (blank($patient->phone) && filled($consultation->contact_no)) {
+                $phoneTaken = User::where('phone', $consultation->contact_no)
+                    ->where('id', '!=', $patient->id)
+                    ->exists();
+                if (! $phoneTaken) {
+                    $profileUpdates['phone'] = $consultation->contact_no;
+                }
+            }
+
+            if ($profileUpdates !== []) {
+                $patient->update($profileUpdates);
+            }
+        }
+
+        if ($consultation->appointment && ! in_array($consultation->appointment->status, ['cancelled', 'rejected'], true)) {
+            $consultation->appointment->update(['status' => 'completed']);
+        }
+
+        $ticket = $consultation->queueTicket;
+        if (! $ticket && $consultation->appointment_id) {
+            $ticket = QueueTicket::where('appointment_id', $consultation->appointment_id)->latest('id')->first();
+        }
+        if ($ticket && ! in_array($ticket->status, [QueueTicket::STATUS_CANCELLED, QueueTicket::STATUS_NO_SHOW], true)) {
+            $ticket->update([
+                'status' => QueueTicket::STATUS_COMPLETED,
+                'completed_at' => $ticket->completed_at ?? now(),
+            ]);
+        }
+
+        Cache::forget('admin.dashboard.kpis.' . now()->toDateString());
+
+        if (! $consultation->patient_id) {
+            return;
+        }
+
+        // 2. EHR & Refraction: create or update ClinicalExamination
+        $exam = $consultation->clinicalExamination;
+        $signatureToken = $exam?->digital_signature_token ?: hash('sha256', implode('|', [
+            $consultation->patient_id,
+            $optometrist->id,
+            $consultation->manifest_od_sph ?? '0',
+            $consultation->manifest_od_cyl ?? '0',
+            $consultation->manifest_os_sph ?? '0',
+            $consultation->manifest_os_cyl ?? '0',
+            $consultation->record_number,
+            config('app.key'),
+        ]));
+
+        $examPayload = [
+            'patient_id' => $consultation->patient_id,
+            'optometrist_id' => $consultation->optometrist_id ?: $optometrist->id,
+            'appointment_id' => $consultation->appointment_id,
+            'chief_complaint' => $consultation->chief_complaint ?: $consultation->reason_for_visit,
+            'visual_acuity_od' => $consultation->manifest_od_va ?: $consultation->va_uncorrected_od,
+            'visual_acuity_os' => $consultation->manifest_os_va ?: $consultation->va_uncorrected_os,
+            'sph_od' => $consultation->manifest_od_sph,
+            'cyl_od' => $consultation->manifest_od_cyl,
+            'axis_od' => $consultation->manifest_od_axis,
+            'add_od' => $consultation->manifest_od_add ?? $consultation->manifest_add,
+            'sph_os' => $consultation->manifest_os_sph,
+            'cyl_os' => $consultation->manifest_os_cyl,
+            'axis_os' => $consultation->manifest_os_axis,
+            'add_os' => $consultation->manifest_os_add ?? $consultation->manifest_add,
+            'pd' => $consultation->effectiveBinocularPd(),
+            'slit_lamp_notes' => $consultation->ocular_history,
+            'diagnosis' => $consultation->remarks ?: $consultation->reason_for_visit,
+            'management_plan' => $consultation->remarks,
+            'digital_signature_token' => $signatureToken,
+            'signed_at' => $exam?->signed_at ?? now(),
         ];
+
+        if ($exam) {
+            $exam->update($examPayload);
+        } else {
+            $exam = ClinicalExamination::create($examPayload);
+            $consultation->updateQuietly(['clinical_examination_id' => $exam->id]);
+            AuditLog::record($optometrist, 'clinical_examination.signed_and_recorded', $exam);
+        }
+
+        // 3. Prescriptions: create or update verified OD / OS Prescription records
+        $issuedDate = ($consultation->consultation_date ?? now())->toDateString();
+        $expiresDate = ($consultation->consultation_date ?? now())->copy()->addYears(2)->toDateString();
+        $rxNotes = "Consultation {$consultation->record_number}" . ($consultation->remarks ? " — {$consultation->remarks}" : '');
+
+        $eyes = [
+            'OD' => [
+                'sphere' => $consultation->manifest_od_sph,
+                'cylinder' => $consultation->manifest_od_cyl,
+                'axis' => $consultation->manifest_od_axis,
+                'add' => $consultation->manifest_od_add ?? $consultation->manifest_add,
+                'pd' => $consultation->manifest_od_pd ?? $consultation->effectiveBinocularPd(),
+            ],
+            'OS' => [
+                'sphere' => $consultation->manifest_os_sph,
+                'cylinder' => $consultation->manifest_os_cyl,
+                'axis' => $consultation->manifest_os_axis,
+                'add' => $consultation->manifest_os_add ?? $consultation->manifest_add,
+                'pd' => $consultation->manifest_os_pd ?? $consultation->effectiveBinocularPd(),
+            ],
+        ];
+
+        foreach ($eyes as $eye => $rx) {
+            if ($rx['sphere'] === null && $rx['cylinder'] === null) {
+                continue;
+            }
+
+            $prescription = Prescription::updateOrCreate(
+                [
+                    'examination_id' => $exam->id,
+                    'eye' => $eye,
+                ],
+                [
+                    'user_id' => $consultation->patient_id,
+                    'doctor_id' => $consultation->optometrist_id ?: $optometrist->id,
+                    'rx_type' => 'spectacle',
+                    'sphere' => $rx['sphere'],
+                    'cylinder' => $rx['cylinder'],
+                    'axis' => $rx['axis'],
+                    'add' => $rx['add'],
+                    'pd' => $rx['pd'],
+                    'notes' => $rxNotes,
+                    'signature_token' => $signatureToken,
+                    'is_verified' => true,
+                    'issued_at' => $issuedDate,
+                    'expires_at' => $expiresDate,
+                ]
+            );
+
+            AuditLog::record($optometrist, 'prescription.' . strtolower($eye) . '_issued', $prescription);
+        }
     }
 }

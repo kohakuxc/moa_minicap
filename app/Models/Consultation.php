@@ -27,6 +27,7 @@ class Consultation extends Model
         'patient_id',
         'appointment_id',
         'queue_ticket_id',
+        'clinical_examination_id',
         'created_by',
         'updated_by',
         'optometrist_id',
@@ -133,6 +134,11 @@ class Consultation extends Model
     public function queueTicket(): BelongsTo
     {
         return $this->belongsTo(QueueTicket::class);
+    }
+
+    public function clinicalExamination(): BelongsTo
+    {
+        return $this->belongsTo(ClinicalExamination::class);
     }
 
     public function createdBy(): BelongsTo

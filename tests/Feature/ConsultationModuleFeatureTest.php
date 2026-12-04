@@ -29,8 +29,9 @@ class ConsultationModuleFeatureTest extends TestCase
         $this->get('/admin/consultations')->assertRedirect('/login');
         $this->actingAs($patient)->get('/admin/consultations')->assertForbidden();
 
-        // Receptionist sees intake mode banner and disabled clinical inputs
-        $recPage = $this->actingAs($receptionist)->get('/admin/consultations');
+        // Receptionist sees intake mode banner and disabled clinical inputs when opening a patient's form
+        $samplePatient = $this->verifiedUser(User::ROLE_PATIENT);
+        $recPage = $this->actingAs($receptionist)->get('/admin/consultations?patient_id=' . $samplePatient->id);
         $recPage->assertOk();
         $recPage->assertSee('Front-Desk Intake Mode');
 

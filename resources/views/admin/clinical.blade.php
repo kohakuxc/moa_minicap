@@ -41,7 +41,7 @@
 </div>
 @endif
 
-<form method="POST" action="{{ route('admin.examinations.store') }}" data-admin-form>
+<form method="POST" action="{{ route('admin.examinations.store') }}" data-admin-form data-ehr-form novalidate>
     @csrf
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 24px;">
@@ -92,7 +92,7 @@
                         <small style="color: #3D342C;">
                             Patient: {{ $selectedConsultation->patient_name }} ({{ ucfirst($selectedConsultation->patient_type) }})
                             @if(! $selectedConsultation->patient_id)
-                                · <em>Walk-in without portal account — select/create patient above to save EHR exam.</em>
+                                · <em>Select a registered patient account above to link this EHR exam.</em>
                             @endif
                         </small>
                         <div style="margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(22,78,99,0.25); font-size: 12px;">
@@ -305,3 +305,149 @@
     {{ $recentExaminations->links() }}
 </section>
 @endsection
+
+@push('modals')
+<div class="modal-backdrop req-modal-backdrop" data-ehr-incomplete-modal hidden>
+    <section class="modal req-modal ehr-incomplete-modal" role="dialog" aria-modal="true" aria-labelledby="ehr-incomplete-title" aria-describedby="ehr-incomplete-desc">
+        <button class="modal-close" type="button" data-close-ehr-modal aria-label="Close alert">&times;</button>
+        <div class="ehr-modal-kicker">
+            <i class="bx bx-error-circle"></i> Incomplete Clinical Record
+        </div>
+        <h2 id="ehr-incomplete-title">Please fill all text boxes</h2>
+        <p id="ehr-incomplete-desc" class="req-modal-sub">
+            All clinical examination fields and text boxes must be filled in before you can sign and record this examination.
+        </p>
+
+        <div class="ehr-missing-box">
+            <strong data-ehr-missing-count>Empty fields remaining:</strong>
+            <ul class="ehr-missing-list" data-ehr-missing-list></ul>
+        </div>
+
+        <div class="req-modal-actions">
+            <button type="button" class="button button-teal arrivals-btn-solid" data-close-ehr-modal>
+                <i class="bx bx-edit-alt"></i> Fill Missing Fields
+            </button>
+        </div>
+    </section>
+</div>
+@endpush
+
+@push('scripts')
+<script>
+    (() => {
+        const form = document.querySelector('[data-ehr-form]');
+        const backdrop = document.querySelector('[data-ehr-incomplete-modal]');
+        if (!form || !backdrop) return;
+
+        const missingList = backdrop.querySelector('[data-ehr-missing-list]');
+        const missingCount = backdrop.querySelector('[data-ehr-missing-count]');
+        let firstMissingField = null;
+
+        const FIELD_LABELS = {
+            sph_od: 'OD Sphere (SPH)',
+            cyl_od: 'OD Cylinder (CYL)',
+            axis_od: 'OD Axis (0-180°)',
+            add_od: 'OD Add (ADD)',
+            sph_os: 'OS Sphere (SPH)',
+            cyl_os: 'OS Cylinder (CYL)',
+            axis_os: 'OS Axis (0-180°)',
+            add_os: 'OS Add (ADD)',
+        };
+
+        const getFieldLabel = (el) => {
+            if (FIELD_LABELS[el.name]) return FIELD_LABELS[el.name];
+            const label = el.closest('label');
+            if (!label) return el.name || 'Field';
+            const clone = label.cloneNode(true);
+            clone.querySelectorAll('input, select, textarea').forEach((child) => child.remove());
+            return clone.textContent.replace(/\s+/g, ' ').trim() || el.name;
+        };
+
+        const getRequiredFields = () => Array.from(
+            form.querySelectorAll('select[name="patient_id"], input[type="text"], input[type="number"], textarea')
+        );
+
+        const openModal = (missing) => {
+            firstMissingField = missing[0]?.el || null;
+            if (missingCount) {
+                missingCount.textContent = `${missing.length} empty ${missing.length === 1 ? 'field' : 'fields'} remaining:`;
+            }
+            if (missingList) {
+                missingList.innerHTML = '';
+                missing.forEach(({ label }) => {
+                    const li = document.createElement('li');
+                    li.textContent = label;
+                    missingList.appendChild(li);
+                });
+            }
+
+            backdrop.hidden = false;
+            document.body.style.overflow = 'hidden';
+            requestAnimationFrame(() => {
+                backdrop.classList.add('is-open');
+                backdrop.querySelector('[data-close-ehr-modal]:not(.modal-close)')?.focus();
+            });
+        };
+
+        const closeModal = () => {
+            backdrop.classList.remove('is-open');
+            document.body.style.overflow = '';
+            window.setTimeout(() => {
+                if (!backdrop.classList.contains('is-open')) {
+                    backdrop.hidden = true;
+                    if (firstMissingField) {
+                        firstMissingField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        firstMissingField.focus({ preventScroll: true });
+                    }
+                }
+            }, 220);
+        };
+
+        form.addEventListener('submit', (event) => {
+            const missing = [];
+
+            getRequiredFields().forEach((el) => {
+                const isEmpty = (el.value ?? '').trim() === '';
+                el.classList.toggle('is-ehr-missing', isEmpty);
+                if (isEmpty) {
+                    missing.push({ el, label: getFieldLabel(el) });
+                }
+            });
+
+            if (missing.length > 0) {
+                event.preventDefault();
+                openModal(missing);
+            }
+        });
+
+        form.addEventListener('input', (event) => {
+            if (event.target.classList?.contains('is-ehr-missing') && event.target.value.trim() !== '') {
+                event.target.classList.remove('is-ehr-missing');
+            }
+        });
+
+        form.addEventListener('change', (event) => {
+            if (event.target.classList?.contains('is-ehr-missing') && event.target.value.trim() !== '') {
+                event.target.classList.remove('is-ehr-missing');
+            }
+        });
+
+        backdrop.querySelectorAll('[data-close-ehr-modal]').forEach((btn) => {
+            btn.addEventListener('click', closeModal);
+        });
+
+        backdrop.addEventListener('click', (event) => {
+            if (event.target === backdrop) {
+                closeModal();
+            }
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && !backdrop.hidden) {
+                closeModal();
+            }
+        });
+    })();
+</script>
+@endpush
+

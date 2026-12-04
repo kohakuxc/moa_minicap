@@ -6,6 +6,16 @@
 @php
     $canEditClinical = auth()->user()->isOptometrist();
     $isEditing = $editingConsultation !== null;
+    $queueFilter = $queueFilter ?? '';
+    $showForm = $showForm ?? $isEditing;
+    $waitingCount = $stats['waiting'] ?? 0;
+    $inConsultationCount = $stats['in_consultation'] ?? 0;
+    $completedTodayCount = $stats['completed_today'] ?? ($stats['completed'] ?? 0);
+    $totalCount = $stats['total'] ?? 0;
+    $todayDate = now()->toDateString();
+    $isCompletedTodayActive = ($filters['status'] ?? '') === 'completed' && ($filters['date'] ?? '') === $todayDate;
+    $isAllActive = $queueFilter === '' && ! array_filter($filters ?? []);
+
     $formAction = $isEditing
         ? route('admin.consultations.update', $editingConsultation)
         : route('admin.consultations.store');
@@ -44,6 +54,7 @@
     .con-box-title {
         font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px;
         color: var(--moa-bronze); margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between;
+        flex-wrap: wrap; gap: 8px;
     }
     .con-rx-table { width: 100%; border-collapse: collapse; font-size: 12px; }
     .con-rx-table th {
@@ -57,39 +68,86 @@
     }
     .con-rx-table td input:disabled { background: #F5F2ED; color: #6E655D; }
     .con-pill {
-        display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+        display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
         text-transform: uppercase; white-space: nowrap;
     }
     .con-pill-new { background: rgba(100, 188, 180, 0.18); color: #164E63; }
     .con-pill-old { background: rgba(240, 186, 127, 0.25); color: #7A5530; }
     .con-pill-intake { background: rgba(217, 119, 6, 0.15); color: #92400E; }
     .con-pill-completed { background: rgba(22, 163, 74, 0.14); color: #166534; }
+    .con-kpi-grid {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; margin-bottom: 20px;
+    }
+    .con-kpi-link {
+        display: flex; flex-direction: column; gap: 4px; padding: 15px 18px; border-radius: 12px;
+        background: #fff; border: 1px solid #e2e8f6; text-decoration: none; color: inherit;
+        transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .con-kpi-link:hover {
+        transform: translateY(-2px); border-color: #b7c8ee; box-shadow: 0 8px 20px rgba(3, 18, 115, 0.06);
+    }
+    .con-kpi-link.is-active {
+        border-color: #4169e1; background: #f5f8ff; box-shadow: 0 6px 18px rgba(65, 105, 225, 0.12);
+    }
+    .con-kpi-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #5b6b92; display: flex; justify-content: space-between; align-items: center; }
+    .con-kpi-val { font: 600 28px/1.1 "Alegreya SC", serif; color: var(--ink); }
+    .con-kpi-sub { font-size: 11.5px; color: #6b7a9e; }
+    .con-waiting-card {
+        background: #fff; border: 1px solid #e2e8f6; border-radius: 14px; padding: 18px 20px; margin-bottom: 22px;
+    }
+    .con-waiting-head {
+        display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
+    }
+    .con-waiting-head h2 { margin: 0; font: 500 22px/1.15 "Alegreya SC", serif; color: var(--ink); }
+    .con-waiting-list { display: grid; gap: 10px; }
+    .con-waiting-row {
+        display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+        padding: 12px 14px; border-radius: 11px; border: 1px solid #e6ecf8; background: #fbfcff;
+        transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .con-waiting-row:hover { border-color: #c5d4f7; box-shadow: 0 4px 12px rgba(3, 18, 115, 0.05); }
+    .con-waiting-left { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 240px; }
+    .con-copy-actions { display: inline-flex; gap: 6px; align-items: center; }
+    .con-copy-btn {
+        display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 6px;
+        border: 1px solid #d5cbc0; background: #fff; color: var(--moa-bronze); font-size: 11px; font-weight: 700;
+        text-transform: none; letter-spacing: 0; cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .con-copy-btn:hover { background: #faf5ee; border-color: var(--moa-bronze); }
 </style>
 
-<div class="admin-page-head">
+<div class="admin-page-head arrivals-head">
     <div>
         <h1>Optometry <em>consultations.</em></h1>
-        <p>Digital M.O.A Optical Clinic Consultation Form — patient intake, ocular/medical history, AR reading, VA without correction, habitual Rx, and manifest refraction.</p>
+        <p>Start consultations for checked-in patients, compare habitual vs. manifest refraction, and save directly to permanent patient, EHR, and prescription records.</p>
     </div>
-    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+    <div class="arrivals-head-actions">
         @if($isEditing)
-            <a href="{{ route('admin.consultations.print', $editingConsultation) }}" target="_blank" class="button button-quiet">
+            <a href="{{ route('admin.consultations.print', $editingConsultation) }}" target="_blank" class="button arrivals-btn-outline">
                 <i class="bx bx-printer"></i> Print Consultation Form
             </a>
             @if($canEditClinical)
-                <a href="{{ route('admin.clinical', ['consultation_id' => $editingConsultation->id]) }}" class="button button-teal">
+                <a href="{{ route('admin.clinical', ['consultation_id' => $editingConsultation->id]) }}" class="button arrivals-btn-outline">
                     <i class="bx bx-pulse"></i> Send to EHR &amp; Refraction
                 </a>
             @endif
-            <a href="{{ route('admin.consultations.index') }}" class="button button-quiet">
-                <i class="bx bx-plus"></i> New Blank Form
+            <a href="{{ route('admin.consultations.index') }}" class="button arrivals-btn-outline">
+                <i class="bx bx-arrow-back"></i> Back to Waiting List
+            </a>
+        @elseif($showForm)
+            <a href="{{ route('admin.consultations.index') }}" class="button arrivals-btn-outline">
+                <i class="bx bx-x"></i> Close Form
             </a>
         @endif
+        <a href="{{ route('admin.appointments.index') }}" class="button button-teal arrivals-btn-solid">
+            <i class="bx bx-calendar-check"></i> Awaiting Arrivals
+        </a>
     </div>
 </div>
 
 @if(session('success'))
-    <p class="portal-feedback" role="status" style="border-left: 4px solid var(--moa-teal); background: rgba(100, 188, 180, 0.12); color: #164e63;">
+    <p class="portal-feedback arrivals-feedback-success" role="status">
         <i class="bx bx-check-circle"></i> {{ session('success') }}
     </p>
 @endif
@@ -101,67 +159,123 @@
     </div>
 @endif
 
-<!-- KPI Strip -->
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px;">
-    <div class="admin-panel" style="margin: 0; padding: 14px 16px;">
-        <small style="color: var(--moa-slate); font-weight: 600;">TOTAL RECORDS</small>
-        <div style="font-size: 24px; font-weight: 700; color: var(--moa-dark);">{{ $stats['total'] }}</div>
-    </div>
-    <div class="admin-panel" style="margin: 0; padding: 14px 16px;">
-        <small style="color: var(--moa-slate); font-weight: 600;">TODAY'S CONSULTATIONS</small>
-        <div style="font-size: 24px; font-weight: 700; color: var(--moa-bronze);">{{ $stats['today'] }}</div>
-    </div>
-    <div class="admin-panel" style="margin: 0; padding: 14px 16px;">
-        <small style="color: var(--moa-slate); font-weight: 600;">AWAITING REFRACTION</small>
-        <div style="font-size: 24px; font-weight: 700; color: #92400E;">{{ $stats['intake'] }}</div>
-    </div>
-    <div class="admin-panel" style="margin: 0; padding: 14px 16px;">
-        <small style="color: var(--moa-slate); font-weight: 600;">COMPLETED</small>
-        <div style="font-size: 24px; font-weight: 700; color: #166534;">{{ $stats['completed'] }}</div>
-    </div>
+<!-- Clickable Status KPI Strip -->
+<div class="con-kpi-grid" aria-label="Consultation status filters">
+    <a href="{{ route('admin.consultations.index', ['queue_status' => 'waiting']) }}"
+       class="con-kpi-link {{ $queueFilter === 'waiting' ? 'is-active' : '' }}">
+        <span class="con-kpi-label"><span>Waiting</span><i class="bx bx-time-five" style="color: #d97706;"></i></span>
+        <strong class="con-kpi-val">{{ $waitingCount }}</strong>
+        <span class="con-kpi-sub">Checked-in &amp; ready for doctor</span>
+    </a>
+    <a href="{{ route('admin.consultations.index', ['queue_status' => 'in_consultation']) }}"
+       class="con-kpi-link {{ $queueFilter === 'in_consultation' ? 'is-active' : '' }}">
+        <span class="con-kpi-label"><span>In Consultation</span><i class="bx bx-user-voice" style="color: #4169e1;"></i></span>
+        <strong class="con-kpi-val">{{ $inConsultationCount }}</strong>
+        <span class="con-kpi-sub">Currently being examined</span>
+    </a>
+    <a href="{{ route('admin.consultations.index', ['status' => 'completed', 'date' => $todayDate]) }}"
+       class="con-kpi-link {{ $isCompletedTodayActive ? 'is-active' : '' }}">
+        <span class="con-kpi-label"><span>Completed Today</span><i class="bx bx-check-circle" style="color: #16a34a;"></i></span>
+        <strong class="con-kpi-val">{{ $completedTodayCount }}</strong>
+        <span class="con-kpi-sub">Saved to permanent records</span>
+    </a>
+    <a href="{{ route('admin.consultations.index') }}"
+       class="con-kpi-link {{ $isAllActive ? 'is-active' : '' }}">
+        <span class="con-kpi-label"><span>All Records</span><i class="bx bx-folder-open" style="color: var(--moa-bronze);"></i></span>
+        <strong class="con-kpi-val">{{ $totalCount }}</strong>
+        <span class="con-kpi-sub">Show full archive</span>
+    </a>
 </div>
 
-<!-- Queue Patient Quick Picker -->
-@if($queuePatients->isNotEmpty())
-<div style="background: rgba(240, 186, 127, 0.18); border: 1px solid var(--moa-gold); border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
-    <div>
-        <strong style="color: var(--moa-bronze);">Today's Queue:</strong>
-        <span style="font-size: 13px; color: #555; margin-left: 6px;">Click a patient to start a pre-filled consultation form:</span>
+<!-- Waiting for Doctor Queue (Always at the Very Top) -->
+<section class="con-waiting-card" aria-label="Waiting for doctor">
+    <div class="con-waiting-head">
+        <div>
+            <h2>
+                @if($queueFilter === 'waiting')
+                    Waiting for Doctor
+                @elseif($queueFilter === 'in_consultation')
+                    Currently In Consultation
+                @else
+                    Waiting for Doctor
+                @endif
+            </h2>
+            <p style="margin: 2px 0 0; font-size: 12.5px; color: #5b6b92;">
+                Checked-in scheduled appointments ready for optometry examination.
+            </p>
+        </div>
+        @if($queueFilter !== '')
+            <a href="{{ route('admin.consultations.index') }}" class="button arrivals-btn-outline" style="min-height: 32px; padding: 5px 12px; font-size: 12px;">Show All Active</a>
+        @endif
     </div>
-    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-        @foreach($queuePatients as $qp)
-            <a href="{{ route('admin.consultations.index', ['patient_id' => $qp->patient_id, 'appointment_id' => $qp->appointment_id, 'queue_ticket_id' => $qp->id, 'patient_name' => $qp->patient_name]) }}"
-               class="button button-quiet" style="font-size: 12px; padding: 5px 12px; background: #fff; border-color: var(--moa-gold);">
-                <span class="ticket-badge" style="font-size: 11px; padding: 2px 5px; margin-right: 4px;">{{ $qp->ticket_number }}</span>
-                {{ $qp->patient_name }}
-            </a>
-        @endforeach
-    </div>
-</div>
-@endif
 
-<!-- Optometry Consultation Form -->
+    <div class="con-waiting-list">
+        @forelse($queuePatients as $qp)
+            @php
+                $reasonText = $qp->appointment?->service
+                    ?? $qp->clinicService?->name
+                    ?? 'Scheduled Eye Care Visit';
+                $intakeSymptoms = $qp->appointment?->digitalIntake?->symptoms;
+                $isInConsult = $qp->status === \App\Models\QueueTicket::STATUS_IN_CONSULTATION;
+            @endphp
+            <div class="con-waiting-row">
+                <div class="con-waiting-left">
+                    <span class="ticket-badge" style="font-size: 13px; padding: 6px 10px;">{{ $qp->ticket_number }}</span>
+                    <div style="min-width: 0;">
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <strong style="font-size: 15px; color: var(--ink);">{{ $qp->patient_name }}</strong>
+                            <span class="con-pill {{ $isInConsult ? 'con-pill-new' : 'con-pill-intake' }}">
+                                {{ $isInConsult ? 'In Consultation' : 'Waiting' }}
+                            </span>
+                        </div>
+                        <div style="font-size: 12.5px; color: #364772; margin-top: 2px;">
+                            <strong>Reason:</strong> {{ $reasonText }}
+                            @if($intakeSymptoms)
+                                &middot; <em>{{ \Illuminate\Support\Str::limit($intakeSymptoms, 70) }}</em>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+                <form method="POST" action="{{ route('admin.consultations.start', $qp) }}" style="margin: 0;">
+                    @csrf
+                    <button type="submit" class="button button-teal arrivals-btn-solid" style="padding: 8px 16px; font-size: 12.5px;">
+                        <i class="bx {{ $isInConsult ? 'bx-edit-alt' : 'bx-play-circle' }}"></i>
+                        <span>{{ $isInConsult ? 'Resume Consultation' : 'Start Consultation' }}</span>
+                    </button>
+                </form>
+            </div>
+        @empty
+            <div class="admin-empty" style="padding: 18px 12px;">
+                No checked-in patients waiting right now. Check in arriving patients on <a href="{{ route('admin.appointments.index') }}" style="text-decoration: underline; color: var(--bronze);">Awaiting Arrivals</a>.
+            </div>
+        @endforelse
+    </div>
+</section>
+
+<!-- Optometry Consultation Form (Hidden by Default until Start Consultation or Record Open) -->
+@if($showForm)
 <section class="admin-panel" style="margin-top: 0;">
     <div class="admin-section-head" style="border-bottom: 2px solid var(--moa-bronze); padding-bottom: 12px; margin-bottom: 18px;">
         <div>
             <h2 style="margin-bottom: 2px;">
-                {{ $isEditing ? 'Consultation Record: ' . $editingConsultation->record_number : 'New Optometry Consultation Form' }}
+                {{ $isEditing ? 'Consultation Record: ' . $editingConsultation->record_number : 'Active Consultation Form' }}
             </h2>
-            <p>Matches M.O.A Optical Clinic Consultation Form. Select a registered patient or type walk-in details directly.</p>
+            <p>Patient details and habitual eye grade are pre-loaded automatically. Enter AR Reading, VA, Manifest Refraction, and Remarks, then click Save &amp; Complete Consultation.</p>
         </div>
-        @if($isEditing)
-            <div style="display: flex; gap: 8px; align-items: center;">
-                <span class="con-pill {{ $editingConsultation->patient_type === 'old' ? 'con-pill-old' : 'con-pill-new' }}">
-                    {{ ucfirst($editingConsultation->patient_type) }} Patient
-                </span>
+        <div style="display: flex; gap: 8px; align-items: center;">
+            @php($badgeType = $val('patient_type', 'new'))
+            <span class="con-pill {{ $badgeType === 'old' ? 'con-pill-old' : 'con-pill-new' }}">
+                {{ ucfirst($badgeType) }} Patient
+            </span>
+            @if($isEditing)
                 <span class="con-pill {{ $editingConsultation->status === 'completed' ? 'con-pill-completed' : 'con-pill-intake' }}">
                     {{ $editingConsultation->status === 'completed' ? 'Completed' : 'Intake' }}
                 </span>
-            </div>
-        @endif
+            @endif
+        </div>
     </div>
 
-    <form method="POST" action="{{ $formAction }}" data-admin-form>
+    <form method="POST" action="{{ $formAction }}" data-admin-form data-consultation-form novalidate>
         @csrf
         @if($isEditing)
             @method('PATCH')
@@ -173,9 +287,9 @@
         <!-- Top Form Header: Patient Link, Old/New, Date, Record No. -->
         <div style="display: grid; grid-template-columns: minmax(220px, 2fr) auto 1fr 1fr; gap: 14px; align-items: end; background: #FAF7F2; border: 1px solid #E5DFD7; border-radius: 10px; padding: 14px; margin-bottom: 18px;">
             <label class="con-field">
-                Registered Patient (Optional)
+                Scheduled Patient
                 <select name="patient_id" id="con_patient_select" class="con-select">
-                    <option value="">-- Walk-in / Unregistered --</option>
+                    <option value="">-- Select Registered Patient --</option>
                     @foreach($allPatients as $pat)
                         <option value="{{ $pat->id }}"
                                 data-name="{{ $pat->name }}"
@@ -212,9 +326,8 @@
             </label>
         </div>
 
-        <!-- Demographics & History: Left & Right Columns matching Paper Form -->
+        <!-- Demographics & History -->
         <div class="con-grid-2" style="margin-bottom: 20px;">
-            <!-- Left Column -->
             <div class="con-box" style="display: flex; flex-direction: column; gap: 11px;">
                 <h3 class="con-box-title">Patient Info &amp; Primary History</h3>
 
@@ -241,7 +354,7 @@
 
                 <label class="con-field">
                     Reason for Visit
-                    <input type="text" name="reason_for_visit" class="con-input" value="{{ $val('reason_for_visit') }}" placeholder="e.g. Eye checkup, new glasses, blurry vision">
+                    <input type="text" name="reason_for_visit" class="con-input" value="{{ $val('reason_for_visit') }}" placeholder="e.g. Comprehensive eye exam">
                 </label>
 
                 <label class="con-field">
@@ -260,7 +373,6 @@
                 </label>
             </div>
 
-            <!-- Right Column -->
             <div class="con-box" style="display: flex; flex-direction: column; gap: 11px;">
                 <h3 class="con-box-title">Contact &amp; Associated History</h3>
 
@@ -302,7 +414,6 @@
             </div>
         </div>
 
-        <!-- Bottom Optical Measurements Box (Matches Bottom Half of Paper Form) -->
         @if(! $canEditClinical)
             <div style="background: #F8F5F0; border: 1px solid #DFD7CD; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; font-size: 13px; color: #52483F;">
                 <i class="bx bx-lock-alt"></i> <strong>Front-Desk Intake Mode:</strong> You can save and edit patient demographics &amp; history above. Optical measurements below (AR Reading, VA w/o Correction, Habitual Rx, Manifest Refraction, and Remarks) are completed by an Optometrist or Administrator.
@@ -370,7 +481,12 @@
             <!-- Bottom Right: Habitual Rx & Manifest Refraction -->
             <div class="con-box" style="display: flex; flex-direction: column; gap: 16px;">
                 <div>
-                    <h3 class="con-box-title">Habitual Rx</h3>
+                    <h3 class="con-box-title">
+                        <span>Habitual Rx</span>
+                        @if($val('patient_type', 'new') === 'old')
+                            <span class="con-pill con-pill-old" style="text-transform: none; font-size: 10.5px;">Loaded from prior visit</span>
+                        @endif
+                    </h3>
                     <table class="con-rx-table">
                         <thead>
                             <tr>
@@ -407,7 +523,19 @@
                 </div>
 
                 <div>
-                    <h3 class="con-box-title">Manifest Refraction</h3>
+                    <h3 class="con-box-title">
+                        <span>Manifest Refraction</span>
+                        @if($canEditClinical)
+                            <span class="con-copy-actions">
+                                <button type="button" class="con-copy-btn" data-copy-ar title="Copy SPH, CYL, AXIS from AR Reading">
+                                    <i class="bx bx-copy"></i> Copy AR
+                                </button>
+                                <button type="button" class="con-copy-btn" data-copy-old-rx title="Copy values from Habitual Rx">
+                                    <i class="bx bx-history"></i> Copy Old Rx
+                                </button>
+                            </span>
+                        @endif
+                    </h3>
                     <table class="con-rx-table">
                         <thead>
                             <tr>
@@ -442,21 +570,11 @@
                         </tbody>
                     </table>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px;">
-                        <label class="con-field">
+                    <div style="margin-top: 10px;">
+                        <label class="con-field" style="max-width: 220px;">
                             Binocular ADD (Near)
                             <input type="number" step="0.25" min="0" max="10" name="manifest_add" class="con-input" value="{{ $val('manifest_add') }}" placeholder="e.g. +1.50" @disabled(! $canEditClinical)>
                         </label>
-                        @if($canEditClinical)
-                            <label class="con-field">
-                                Consultation Status
-                                <select name="status" class="con-select">
-                                    @php($currentStatus = $val('status', $isEditing ? $editingConsultation->status : 'intake'))
-                                    <option value="intake" @selected($currentStatus === 'intake')>Intake / In Progress</option>
-                                    <option value="completed" @selected($currentStatus === 'completed')>Completed</option>
-                                </select>
-                            </label>
-                        @endif
                     </div>
                 </div>
             </div>
@@ -470,22 +588,31 @@
                         · Optometrist: <strong>{{ $editingConsultation->optometrist->name }}</strong>
                     @endif
                 @else
-                    Saving creates a permanent consultation record in the clinic archive.
+                    Completing this checkup automatically saves into Patients, EHR &amp; Refraction, and Prescriptions.
                 @endif
             </div>
-            <button type="submit" class="button button-teal button-primary" data-admin-submit style="padding: 10px 22px;">
-                {{ $isEditing ? 'Update Consultation Form' : 'Save Consultation Form' }} <i class="bx bx-check"></i>
-            </button>
+            @if($canEditClinical)
+                <button type="submit" name="status" value="completed" class="button button-teal arrivals-btn-solid" data-admin-submit style="padding: 10px 22px;">
+                    <i class="bx bx-check-circle"></i>
+                    <span>Save &amp; Complete Consultation</span>
+                </button>
+            @else
+                <button type="submit" class="button button-teal arrivals-btn-solid" data-admin-submit style="padding: 10px 22px;">
+                    <i class="bx bx-check"></i>
+                    <span>Save Patient Intake</span>
+                </button>
+            @endif
         </div>
     </form>
 </section>
+@endif
 
 <!-- Consultation Records Archive & Search -->
 <section class="admin-panel" style="margin-top: 24px;">
     <div class="admin-section-head">
         <div>
             <h2>Consultation records</h2>
-            <p>Search by patient name, record number, or contact number. Open any record to update, print, or send to EHR &amp; Refraction.</p>
+            <p>Search completed and active consultation records by patient name, record number, or contact number.</p>
         </div>
     </div>
 
@@ -561,6 +688,32 @@
 </section>
 @endsection
 
+@push('modals')
+<div class="modal-backdrop req-modal-backdrop" data-con-incomplete-modal hidden>
+    <section class="modal req-modal ehr-incomplete-modal" role="dialog" aria-modal="true" aria-labelledby="con-incomplete-title" aria-describedby="con-incomplete-desc">
+        <button class="modal-close" type="button" data-close-con-modal aria-label="Close alert">&times;</button>
+        <div class="ehr-modal-kicker">
+            <i class="bx bx-error-circle"></i> Incomplete Consultation Form
+        </div>
+        <h2 id="con-incomplete-title">Please fill all boxes</h2>
+        <p id="con-incomplete-desc" class="req-modal-sub">
+            You need to fill these boxes before saving and completing the consultation.
+        </p>
+
+        <div class="ehr-missing-box">
+            <strong data-con-missing-count>Empty boxes remaining:</strong>
+            <ul class="ehr-missing-list" data-con-missing-list></ul>
+        </div>
+
+        <div class="req-modal-actions">
+            <button type="button" class="button button-teal arrivals-btn-solid" data-close-con-modal>
+                <i class="bx bx-edit-alt"></i> Fill Missing Boxes
+            </button>
+        </div>
+    </section>
+</div>
+@endpush
+
 @push('scripts')
 <script>
     (function () {
@@ -606,6 +759,187 @@
                 }
             @endif
         });
+
+        const copyFieldPairs = (pairs) => {
+            pairs.forEach(([sourceName, targetName]) => {
+                const src = document.querySelector(`[name="${sourceName}"]`);
+                const dst = document.querySelector(`[name="${targetName}"]`);
+                if (src && dst) {
+                    dst.value = src.value;
+                    if (dst.value.trim() !== '') {
+                        dst.classList.remove('is-ehr-missing');
+                    }
+                }
+            });
+        };
+
+        document.querySelector('[data-copy-ar]')?.addEventListener('click', () => {
+            copyFieldPairs([
+                ['ar_od_sph', 'manifest_od_sph'],
+                ['ar_od_cyl', 'manifest_od_cyl'],
+                ['ar_od_axis', 'manifest_od_axis'],
+                ['ar_os_sph', 'manifest_os_sph'],
+                ['ar_os_cyl', 'manifest_os_cyl'],
+                ['ar_os_axis', 'manifest_os_axis'],
+            ]);
+        });
+
+        document.querySelector('[data-copy-old-rx]')?.addEventListener('click', () => {
+            copyFieldPairs([
+                ['habitual_od_sph', 'manifest_od_sph'],
+                ['habitual_od_cyl', 'manifest_od_cyl'],
+                ['habitual_od_axis', 'manifest_od_axis'],
+                ['habitual_od_add', 'manifest_od_add'],
+                ['habitual_od_va', 'manifest_od_va'],
+                ['habitual_od_pd', 'manifest_od_pd'],
+                ['habitual_os_sph', 'manifest_os_sph'],
+                ['habitual_os_cyl', 'manifest_os_cyl'],
+                ['habitual_os_axis', 'manifest_os_axis'],
+                ['habitual_os_add', 'manifest_os_add'],
+                ['habitual_os_va', 'manifest_os_va'],
+                ['habitual_os_pd', 'manifest_os_pd'],
+            ]);
+        });
+
+        const conForm = document.querySelector('[data-consultation-form]');
+        const conBackdrop = document.querySelector('[data-con-incomplete-modal]');
+        if (conForm && conBackdrop) {
+            const missingList = conBackdrop.querySelector('[data-con-missing-list]');
+            const missingCount = conBackdrop.querySelector('[data-con-missing-count]');
+            let firstMissingField = null;
+
+            const CON_FIELD_LABELS = {
+                patient_id: 'Scheduled Patient',
+                record_number: 'Record No.',
+                ar_od_sph: 'AR OD SPH',
+                ar_od_cyl: 'AR OD CYL',
+                ar_od_axis: 'AR OD AXIS',
+                ar_os_sph: 'AR OS SPH',
+                ar_os_cyl: 'AR OS CYL',
+                ar_os_axis: 'AR OS AXIS',
+                va_uncorrected_ph: 'VA W/O Correction (PH)',
+                va_uncorrected_od: 'VA W/O Correction (OD)',
+                va_uncorrected_os: 'VA W/O Correction (OS)',
+                habitual_od_sph: 'Habitual OD SPH',
+                habitual_od_cyl: 'Habitual OD CYL',
+                habitual_od_axis: 'Habitual OD AXIS',
+                habitual_od_add: 'Habitual OD ADD',
+                habitual_od_va: 'Habitual OD VA',
+                habitual_od_pd: 'Habitual OD PD',
+                habitual_os_sph: 'Habitual OS SPH',
+                habitual_os_cyl: 'Habitual OS CYL',
+                habitual_os_axis: 'Habitual OS AXIS',
+                habitual_os_add: 'Habitual OS ADD',
+                habitual_os_va: 'Habitual OS VA',
+                habitual_os_pd: 'Habitual OS PD',
+                manifest_od_sph: 'Manifest OD SPH',
+                manifest_od_cyl: 'Manifest OD CYL',
+                manifest_od_axis: 'Manifest OD AXIS',
+                manifest_od_add: 'Manifest OD ADD',
+                manifest_od_va: 'Manifest OD VA',
+                manifest_od_pd: 'Manifest OD PD',
+                manifest_os_sph: 'Manifest OS SPH',
+                manifest_os_cyl: 'Manifest OS CYL',
+                manifest_os_axis: 'Manifest OS AXIS',
+                manifest_os_add: 'Manifest OS ADD',
+                manifest_os_va: 'Manifest OS VA',
+                manifest_os_pd: 'Manifest OS PD',
+                manifest_add: 'Binocular ADD (Near)',
+            };
+
+            const OPTIONAL_FIELDS = new Set(['ar_od_notes', 'ar_os_notes', 'record_number']);
+
+            const getConFieldLabel = (el) => {
+                if (CON_FIELD_LABELS[el.name]) return CON_FIELD_LABELS[el.name];
+                const label = el.closest('label');
+                if (!label) return el.name || 'Field';
+                const clone = label.cloneNode(true);
+                clone.querySelectorAll('input, select, textarea').forEach((child) => child.remove());
+                return clone.textContent.replace(/\s+/g, ' ').trim() || el.name;
+            };
+
+            const getCheckedInputs = () => Array.from(
+                conForm.querySelectorAll('input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]), select, textarea')
+            ).filter((el) => !el.disabled && !OPTIONAL_FIELDS.has(el.name));
+
+            const openConModal = (missing) => {
+                firstMissingField = missing[0]?.el || null;
+                if (missingCount) {
+                    missingCount.textContent = `${missing.length} unfilled ${missing.length === 1 ? 'box' : 'boxes'} remaining:`;
+                }
+                if (missingList) {
+                    missingList.innerHTML = '';
+                    missing.forEach(({ label }) => {
+                        const li = document.createElement('li');
+                        li.textContent = label;
+                        missingList.appendChild(li);
+                    });
+                }
+
+                conBackdrop.hidden = false;
+                document.body.style.overflow = 'hidden';
+                requestAnimationFrame(() => {
+                    conBackdrop.classList.add('is-open');
+                    conBackdrop.querySelector('[data-close-con-modal]:not(.modal-close)')?.focus();
+                });
+            };
+
+            const closeConModal = () => {
+                conBackdrop.classList.remove('is-open');
+                document.body.style.overflow = '';
+                window.setTimeout(() => {
+                    if (!conBackdrop.classList.contains('is-open')) {
+                        conBackdrop.hidden = true;
+                        if (firstMissingField) {
+                            firstMissingField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            firstMissingField.focus({ preventScroll: true });
+                        }
+                    }
+                }, 220);
+            };
+
+            conForm.addEventListener('submit', (event) => {
+                const missing = [];
+
+                getCheckedInputs().forEach((el) => {
+                    const isEmpty = (el.value ?? '').trim() === '';
+                    el.classList.toggle('is-ehr-missing', isEmpty);
+                    if (isEmpty) {
+                        missing.push({ el, label: getConFieldLabel(el) });
+                    }
+                });
+
+                if (missing.length > 0) {
+                    event.preventDefault();
+                    openConModal(missing);
+                }
+            });
+
+            const clearMissingState = (event) => {
+                if (event.target.classList?.contains('is-ehr-missing') && (event.target.value ?? '').trim() !== '') {
+                    event.target.classList.remove('is-ehr-missing');
+                }
+            };
+
+            conForm.addEventListener('input', clearMissingState);
+            conForm.addEventListener('change', clearMissingState);
+
+            conBackdrop.querySelectorAll('[data-close-con-modal]').forEach((btn) => {
+                btn.addEventListener('click', closeConModal);
+            });
+
+            conBackdrop.addEventListener('click', (event) => {
+                if (event.target === conBackdrop) {
+                    closeConModal();
+                }
+            });
+
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && !conBackdrop.hidden) {
+                    closeConModal();
+                }
+            });
+        }
     })();
 </script>
 @endpush

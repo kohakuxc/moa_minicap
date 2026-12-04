@@ -130,6 +130,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     // 3b. Optometry Consultation Form Module (All Clinic Staff)
     Route::prefix('consultations')->name('consultations.')->group(function (): void {
         Route::get('/', [ConsultationController::class, 'index'])->name('index');
+        Route::post('/start/{queueTicket}', [ConsultationController::class, 'start'])->name('start');
         Route::post('/', [ConsultationController::class, 'store'])->name('store');
         Route::get('/{consultation}', [ConsultationController::class, 'show'])->name('show');
         Route::patch('/{consultation}', [ConsultationController::class, 'update'])->name('update');
