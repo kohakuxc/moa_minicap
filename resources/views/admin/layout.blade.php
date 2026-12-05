@@ -126,6 +126,10 @@
                     href="{{ route('admin.patients.index') }}">
                     <span class="nav-icon"><i class="bx bx-user"></i></span>Patients
                 </a>
+                <a class="patient-nav-link {{ request()->routeIs('admin.patient-records.*') ? 'active' : '' }}"
+                    href="{{ route('admin.patient-records.index') }}">
+                    <span class="nav-icon"><i class="bx bx-spreadsheet"></i></span>Patient Records
+                </a>
                 <a class="patient-nav-link {{ request()->routeIs('admin.prescriptions.*') ? 'active' : '' }}"
                     href="{{ route('admin.prescriptions.index') }}">
                     <span class="nav-icon"><i class="bx bx-file-blank"></i></span>Prescriptions

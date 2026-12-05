@@ -96,11 +96,6 @@ class Frame extends Model
         return $this->hasMany(LabOrder::class);
     }
 
-    public function tryOnReservations(): HasMany
-    {
-        return $this->hasMany(TryOnReservation::class);
-    }
-
     public function stockMovements(): MorphMany
     {
         return $this->morphMany(StockMovement::class, 'stockable')->latest('occurred_at');

@@ -133,11 +133,6 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(LabOrder::class, 'optician_id');
     }
 
-    public function tryOnReservations(): HasMany
-    {
-        return $this->hasMany(TryOnReservation::class, 'patient_id');
-    }
-
     public function queueTickets(): HasMany
     {
         return $this->hasMany(QueueTicket::class, 'patient_id');

@@ -123,20 +123,6 @@
         @endforeach
     @endif
 
-    <!-- Active In-Store Reservations -->
-    @if(isset($activeReservations) && $activeReservations->isNotEmpty())
-        <div style="background: rgba(240, 186, 127, 0.18); border: 1px solid var(--moa-gold); border-radius: 10px; padding: 14px 18px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-            <div>
-                <strong style="color: var(--moa-bronze);">In-Store Try-On Reservations Active:</strong>
-                <span style="font-size: 13px; margin-left: 6px;">
-                    @foreach($activeReservations as $res)
-                        "{{ $res->frame->brand }} {{ $res->frame->model_name }}" (Held until {{ $res->reserved_until->format('M d, g:i A') }}){{ ! $loop->last ? ' · ' : '' }}
-                    @endforeach
-                </span>
-            </div>
-        </div>
-    @endif
-
     <!-- Upcoming Appointment Focal Card -->
     <section class="overview-focal-card">
         <div class="overview-focal-header">

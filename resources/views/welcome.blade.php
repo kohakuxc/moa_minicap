@@ -30,8 +30,8 @@
                 </a>
                 <nav class="main-nav" id="main-navigation" aria-label="Main navigation">
                     <a class="active" href="#home">Home</a>
-                    <a href="#catalog">Catalog</a>
-                    <a href="#services">Services</a>
+                    <a href="{{ route('patient.eyewear', [], false) }}">Catalog</a>
+                    <a href="{{ route('patient.care-services', [], false) }}">Services</a>
                     <a href="#about">Our story</a>
                 </nav>
                 <div class="header-actions">
@@ -39,8 +39,9 @@
                         <a class="text-button"
                             href="{{ auth()->user()->isStaff() ? route('admin.dashboard', [], false) : route('dashboard', [], false) }}">{{ auth()->user()->isStaff() ? 'Dashboard' : 'My Account' }}</a>
                         @if(auth()->user()->isStaff())
-                            <button class="button button-teal button-small" data-open-booking>Book an appointment
-                                <span>↗</span></button>
+                            <a class="button button-teal button-small"
+                                href="{{ route('admin.appointments.index', [], false) }}">Manage appointments
+                                <span>↗</span></a>
                         @else
                             <a class="button button-teal button-small"
                                 href="{{ route('dashboard', [], false) }}">Go to Patient Portal
@@ -48,8 +49,9 @@
                         @endif
                     @else
                         <button class="text-button" data-open-auth>Log in</button>
-                        <button class="button button-teal button-small" data-open-booking>Book an appointment
-                            <span>↗</span></button>
+                        <a class="button button-teal button-small"
+                            href="{{ route('register', [], false) }}">Book an appointment
+                            <span>↗</span></a>
                     @endauth
                 </div>
                 <button class="menu-button" type="button" data-menu-toggle aria-expanded="false"
@@ -145,10 +147,6 @@
                 </div>
             </section>
 
-            <section class="experience-section" id="services">
-
-            </section>
-
         </main>
         <footer><a class="brand"
                 href="{{ auth()->check() ? (auth()->user()->isStaff() ? route('admin.dashboard', [], false) : '#home') : '#home' }}"><span
@@ -156,108 +154,6 @@
                 Clinic. See beautifully.</span><span>COA · Quezon City</span></footer>
     </div>
 
-    <div class="modal-backdrop" data-modal="booking" hidden>
-        <div class="modal booking-modal" role="dialog" aria-modal="true" aria-labelledby="booking-title">
-            <button class="modal-close" data-close-modal>×</button>
-            <div class="modal-kicker">M.O.A APPOINTMENTS</div>
-            <h2 id="booking-title">Let’s find your<br><em>clearer day.</em></h2>
-            <div class="stepper"><span class="step active">01 <b>Date</b></span><span class="step">02
-                    <b>Care</b></span><span class="step">03 <b>Account</b></span></div>
-            <form id="booking-form">
-                <div class="booking-step active-step" data-step="1"><label>Choose your date and time</label>
-                    @php($calendar = \App\Support\BookingRules::monthCalendar())
-                    <p class="date-rules-note" style="font-size:12px;margin:0 0 10px;opacity:.75;">Appointments must be
-                        booked at least {{ \App\Support\BookingRules::LEAD_DAYS }} days ahead, max
-                        {{ \App\Support\BookingRules::DAILY_LIMIT }} per day. No clinic on Mondays &amp; Fridays;
-                        closed on Nov 1–2, Dec 24–25, and Jan 1–2. Consultations are offered at 10:00 AM,
-                        1:00 PM, and 3:00 PM.</p>
-                    <div class="cal-shell" data-modal-calendar data-prev-month="{{ $calendar['prevMonth'] }}"
-                        data-next-month="{{ $calendar['nextMonth'] }}">
-                        <div class="cal-header">
-                            <button type="button" class="cal-nav" data-modal-cal-prev {{ $calendar['canPrev'] ? '' : 'disabled' }} aria-label="Previous month">
-                                <i class="bx bx-chevron-left"></i>
-                            </button>
-                            <h3 class="cal-title" data-modal-cal-title>{{ $calendar['monthLabel'] }}</h3>
-                            <button type="button" class="cal-nav" data-modal-cal-next aria-label="Next month">
-                                <i class="bx bx-chevron-right"></i>
-                            </button>
-                        </div>
-                        <div class="cal-weekdays" aria-hidden="true">
-                            <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
-                        </div>
-                        <div class="cal-grid" data-modal-cal-grid role="group" aria-label="Choose an appointment date">
-                            @foreach($calendar['days'] as $day)
-                                <button type="button"
-                                    class="cal-day {{ $day['in_month'] ? '' : 'outside' }} {{ $day['is_today'] ? 'is-today' : '' }} {{ $day['status'] === 'full' ? 'is-full' : '' }} {{ $day['available'] ? '' : 'unavailable' }}"
-                                    data-day="{{ $day['date'] }}" data-reason="{{ $day['reason'] ?? '' }}"
-                                    aria-label="{{ \Carbon\Carbon::parse($day['date'])->format('l, F j, Y') }}{{ $day['available'] ? '' : ' (Unavailable)' }}">
-                                    <strong>{{ $day['day'] }}</strong>
-                                    @if($day['is_today'])
-                                        <small>Today</small>
-                                    @elseif(!$day['in_month'])
-                                        <small>{{ $day['month'] }}</small>
-                                    @elseif($day['status'] === 'full')
-                                        <small>Full</small>
-                                    @elseif($day['status'] === 'closed')
-                                        <small>Closed</small>
-                                    @endif
-                                </button>
-                            @endforeach
-                        </div>
-                    </div>
-                    <div class="cal-legend">
-                        <span class="cal-legend-item"><i class="cal-swatch avail"></i> Open</span>
-                        <span class="cal-legend-item"><i class="cal-swatch sel"></i> Selected</span>
-                        <span class="cal-legend-item"><i class="cal-swatch unavail"></i> Unavailable / Closed</span>
-                        <span class="cal-legend-item"><i class="cal-swatch full"></i> Fully Booked</span>
-                    </div>
-                    <p class="date-reason" data-date-reason role="alert" hidden></p>
-                    <div class="times"><button type="button" class="time selected" data-time="10:00">10:00
-                            AM</button><button type="button" class="time" data-time="13:00">1:00 PM</button><button
-                            type="button" class="time" data-time="15:00">3:00 PM</button></div>
-                </div>
-                <div class="booking-step" data-step="2"><label>What can we help with?</label>
-                    <div class="choice-grid"><button type="button" class="choice selected"
-                            data-choice="Comprehensive eye exam"><b>◉</b><span><strong>Eye exam</strong><small>45 min ·
-                                    PHP850</small></span></button><button type="button" class="choice"
-                            data-choice="Special case examination"><b>✦</b><span><strong>Special case
-                                    exam</strong><small>For specific concerns</small></span></button><button
-                            type="button" class="choice" data-choice="Frame styling"><b>✧</b><span><strong>Frame
-                                    styling</strong><small>30 min · Complimentary</small></span></button></div>
-                </div>
-                <div class="booking-step" data-step="3"><label>Create an account or log in to continue</label>
-                    <p class="modal-intro">Your selected time will be checked again before the appointment is confirmed.
-                    </p><label class="check-row"><input type="checkbox" required> I agree to receive appointment
-                        reminders.</label>
-                </div>
-                <div class="form-actions"><button type="button" class="button button-quiet" data-prev
-                        hidden>Back</button><button type="button" class="button button-teal" data-next>Continue</button>
-                </div>
-            </form>
-            <div class="replace-panel" data-replace-panel hidden>
-                <h3>One appointment per account</h3>
-                <p data-replace-policy></p>
-                <p class="replace-current"><strong>Your current appointment:</strong><br><span
-                        data-replace-current></span></p>
-                <label>Reason for cancelling your current appointment
-                    <textarea rows="3" maxlength="500" data-replace-reason
-                        placeholder="e.g. I need a different date"></textarea>
-                </label>
-                <label class="check-row"><input type="checkbox" data-replace-agree> I understand the policy and agree to
-                    cancel my previous appointment to book this new one.</label>
-                <p class="date-reason" data-replace-error role="alert" hidden></p>
-                <div class="form-actions"><button type="button" class="button button-quiet" data-replace-keep>Keep my
-                        current appointment</button><button type="button" class="button button-teal"
-                        data-replace-confirm>Cancel previous &amp; book new</button></div>
-            </div>
-            <div class="booking-success" hidden>
-                <div class="success-icon">✓</div>
-                <h3>You’re all booked.</h3>
-                <p>We’ll see you Tuesday, June 24 at 9:00 AM. A confirmation is on its way to your inbox.</p><button
-                    class="button button-dark" data-close-modal>Done</button>
-            </div>
-        </div>
-    </div>
     <div class="modal-backdrop" data-modal="auth" hidden>
         <div class="modal auth-modal">
             <button class="modal-close" data-close-modal aria-label="Close authentication dialog">×</button>
@@ -272,26 +168,7 @@
                     <button type="submit" class="button button-teal">Log in</button>
                 </form>
                 <p class="form-foot"><a class="auth-link" href="/forgot-password">Forgot your password?</a></p>
-                <p class="form-foot">New to M.O.A? <a class="auth-link" href="/register">Create an account</a></p>
-            </div>
-            <div class="auth-view" data-auth-view="register" hidden>
-                <div class="modal-kicker">JOIN OCULO</div>
-                <h2>Make room for<br><em>clearer days.</em></h2>
-                <p class="modal-intro">Create your patient account to manage appointments, prescriptions, and saved
-                    frames.</p>
-                <form data-auth-form="register">
-                    <input type="text" name="name" required placeholder="Full name">
-                    <input type="email" name="email" required placeholder="Email address">
-                    <input type="tel" name="phone" required placeholder="Phone number">
-                    <input type="password" name="password" required minlength="8"
-                        placeholder="Password (8+ characters)">
-                    <input type="password" name="password_confirmation" required minlength="8"
-                        placeholder="Confirm password">
-                    <p class="auth-error" data-auth-error="register" role="alert" hidden></p>
-                    <button type="submit" class="button button-teal">Create account</button>
-                </form>
-                <p class="form-foot">Already have an account? <button type="button" class="auth-link"
-                        data-auth-switch="login">Log in</button></p>
+                <p class="form-foot">New to M.O.A? <a class="auth-link" href="{{ route('register', [], false) }}">Create an account</a></p>
             </div>
         </div>
     </div>

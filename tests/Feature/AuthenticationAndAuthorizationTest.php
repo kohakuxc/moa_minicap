@@ -270,7 +270,7 @@ class AuthenticationAndAuthorizationTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors(['phone']);
     }
 
-    public function test_completed_patient_login_goes_to_dashboard(): void
+    public function test_completed_patient_login_goes_to_landing_page(): void
     {
         $user = User::factory()->create([
             'email' => 'complete@example.com',
@@ -281,7 +281,7 @@ class AuthenticationAndAuthorizationTest extends TestCase
         $this->postJson('/auth/login', [
             'email' => $user->email,
             'password' => 'Password123!',
-        ])->assertOk()->assertJsonPath('redirect', '/dashboard');
+        ])->assertOk()->assertJsonPath('redirect', '/');
     }
 
     public function test_completed_patient_cannot_reopen_profile_setup(): void
@@ -292,6 +292,27 @@ class AuthenticationAndAuthorizationTest extends TestCase
         ]);
 
         $this->actingAs($user)->get('/profile/create')->assertRedirect('/dashboard');
+    }
+
+    public function test_initial_profile_completion_redirects_to_appointment_creation(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'New Patient',
+            'date_of_birth' => '1996-06-15',
+            'email' => 'newpatient@example.com',
+            'phone' => '+639175550188',
+            'email_verified_at' => now(),
+            'profile_completed_at' => null,
+        ]);
+
+        $this->actingAs($user)->patch('/profile', [
+            'name' => 'New Patient',
+            'date_of_birth' => '1996-06-15',
+            'email' => 'newpatient@example.com',
+            'phone' => '0917-555-0188',
+        ])->assertRedirect(route('patient.appointments.create'));
+
+        $this->assertNotNull($user->fresh()->profile_completed_at);
     }
 
     public function test_password_reset_request_is_generic(): void

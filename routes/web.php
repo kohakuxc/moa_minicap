@@ -12,6 +12,7 @@ use App\Http\Controllers\ConsultationController;
 use App\Http\Controllers\DispensingController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\LabOrderController;
+use App\Http\Controllers\MasterPatientRecordsController;
 use App\Http\Controllers\PatientController;
 use App\Http\Controllers\PatientRecordsController;
 use App\Http\Controllers\PrescriptionRecordsController;
@@ -24,6 +25,9 @@ use Illuminate\Support\Facades\Artisan;
 Route::get('/', function () {
     return view('welcome');
 });
+
+Route::get('/eyewear', [PatientController::class, 'eyewear'])->name('patient.eyewear');
+Route::get('/care-services', [PatientController::class, 'careServices'])->name('patient.care-services');
 
 Route::get('/appointment-calendar', [AppointmentController::class, 'calendar'])
     ->name('appointments.calendar');
@@ -87,9 +91,6 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('/profile', [PatientController::class, 'profile'])->name('patient.profile');
     Route::get('/dashboard', [PatientController::class, 'dashboard'])->name('dashboard');
     Route::get('/appointments/create', [PatientController::class, 'createAppointment'])->name('patient.appointments.create');
-    Route::get('/eyewear', [PatientController::class, 'eyewear'])->name('patient.eyewear');
-    Route::post('/eyewear/reserve/{frame}', [PatientController::class, 'reserveTryOn'])->name('patient.eyewear.reserve');
-    Route::get('/care-services', [PatientController::class, 'careServices'])->name('patient.care-services');
     Route::get('/appointments/upcoming', [PatientController::class, 'upcomingAppointments'])->name('patient.appointments.upcoming');
     Route::get('/prescriptions', [PatientController::class, 'prescriptions'])->name('patient.prescriptions');
     Route::get('/prescriptions/{prescription}/print', [PatientController::class, 'printPrescription'])->name('patient.prescriptions.print');
@@ -178,10 +179,14 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::post('/billing/reconcile', [BillingController::class, 'reconcileDaily'])->name('billing.reconcile');
     Route::post('/billing/refund/{invoice}', [BillingController::class, 'approveRefund'])->name('billing.refund');
 
-    // 7b. Records Module (Patients, Prescriptions, Audit Logs)
+    // 7b. Records Module (Patients, Patient Records, Prescriptions, Audit Logs)
     Route::prefix('patients')->name('patients.')->group(function (): void {
         Route::get('/', [PatientRecordsController::class, 'index'])->name('index');
         Route::get('/{user}', [PatientRecordsController::class, 'show'])->name('show');
+    });
+    Route::prefix('patient-records')->name('patient-records.')->group(function (): void {
+        Route::get('/', [MasterPatientRecordsController::class, 'index'])->name('index');
+        Route::get('/export', [MasterPatientRecordsController::class, 'export'])->name('export');
     });
     Route::get('/prescriptions', [PrescriptionRecordsController::class, 'index'])->name('prescriptions.index');
     Route::get('/prescriptions/{prescription}/print', [PrescriptionRecordsController::class, 'print'])->name('prescriptions.print');

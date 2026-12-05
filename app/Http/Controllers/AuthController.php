@@ -633,7 +633,7 @@ class AuthController extends Controller
             'user' => $request->user()->only(['id', 'name', 'email', 'phone', 'role']),
             'redirect' => $request->user()->isStaff()
                 ? '/admin'
-                : ($request->user()->profile_completed_at ? '/dashboard' : '/profile/create'),
+                : ($request->user()->profile_completed_at ? '/' : '/profile/create'),
         ]);
     }
 

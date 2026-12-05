@@ -33,7 +33,6 @@ model User {
   digitalIntakes        DigitalIntake[]
   labOrders             LabOrder[]              @relation("PatientLabOrders")
   assignedLabOrders     LabOrder[]              @relation("OpticianLabOrders")
-  tryOnReservations     TryOnReservation[]
   queueTickets          QueueTicket[]
   invoices              Invoice[]               @relation("PatientInvoices")
   createdInvoices       Invoice[]               @relation("StaffCreatedInvoices")
@@ -257,7 +256,6 @@ model Frame {
   updated_at        DateTime?
 
   labOrders         LabOrder[]
-  tryOnReservations TryOnReservation[]
 
   @@index([brand, category, is_active])
   @@index([shape, material, gender])
@@ -307,22 +305,6 @@ model LabOrder {
 
   @@index([patient_id, status])
   @@map("lab_orders")
-}
-
-model TryOnReservation {
-  id             BigInt    @id @default(autoincrement())
-  patient_id     BigInt
-  patient        User      @relation(fields: [patient_id], references: [id], onDelete: Cascade)
-  frame_id       BigInt
-  frame          Frame     @relation(fields: [frame_id], references: [id], onDelete: Cascade)
-  status         String    @default("reserved")
-  reserved_until DateTime
-  notes          String?
-  created_at     DateTime?
-  updated_at     DateTime?
-
-  @@index([patient_id, status])
-  @@map("try_on_reservations")
 }
 
 model QueueTicket {

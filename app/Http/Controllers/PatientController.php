@@ -8,7 +8,6 @@ use App\Models\ClinicService;
 use App\Models\Frame;
 use App\Models\LabOrder;
 use App\Models\Prescription;
-use App\Models\TryOnReservation;
 use App\Models\User;
 use App\Support\BookingRules;
 use App\Support\IdentityNormalizer;
@@ -46,12 +45,6 @@ class PatientController extends Controller
             ->latest('created_at')
             ->get();
 
-        $activeReservations = TryOnReservation::with('frame')
-            ->where('patient_id', $user->id)
-            ->where('status', 'reserved')
-            ->where('reserved_until', '>=', now())
-            ->get();
-
         $appointments = $user->appointments()->orderBy('starts_at')->get();
         $upcoming = $appointments->filter(
             fn ($a) => $a->starts_at >= now() && in_array($a->status, BookingRules::ACTIVE_STATUSES, true)
@@ -68,7 +61,6 @@ class PatientController extends Controller
             'latestPastVisit' => $pastAppointments->sortByDesc('starts_at')->first(),
             'nextAppointment' => $upcoming->first(),
             'activeLabOrders' => $activeLabOrders,
-            'activeReservations' => $activeReservations,
         ]);
     }
 
@@ -106,53 +98,21 @@ class PatientController extends Controller
         }
 
         if ($search = $request->query('q')) {
-            $query->where(function ($q) use ($search) {
-                $q->where('brand', 'ILIKE', "%{$search}%")
-                  ->orWhere('model_name', 'ILIKE', "%{$search}%")
-                  ->orWhere('color', 'ILIKE', "%{$search}%");
+            $likeOperator = $query->getConnection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+            $query->where(function ($q) use ($search, $likeOperator) {
+                $q->where('brand', $likeOperator, "%{$search}%")
+                  ->orWhere('model_name', $likeOperator, "%{$search}%")
+                  ->orWhere('color', $likeOperator, "%{$search}%");
             });
         }
 
         $frames = $query->orderBy('stock_quantity', 'desc')->paginate(9)->withQueryString();
 
-        $userReservations = $request->user()
-            ? $request->user()->tryOnReservations()->where('status', 'reserved')->pluck('frame_id')->toArray()
-            : [];
-
         return view('patient.eyewear', [
             'user' => $request->user(),
             'frames' => $frames,
-            'userReservations' => $userReservations,
             'filters' => $request->only(['shape', 'category', 'material', 'gender', 'q']),
         ]);
-    }
-
-    public function reserveTryOn(Request $request, Frame $frame)
-    {
-        $user = $request->user();
-
-        // Check if already reserved
-        $existing = TryOnReservation::where('patient_id', $user->id)
-            ->where('frame_id', $frame->id)
-            ->where('status', 'reserved')
-            ->where('reserved_until', '>=', now())
-            ->first();
-
-        if ($existing) {
-            return back()->with('info', "You already have '{$frame->brand} {$frame->model_name}' reserved until " . $existing->reserved_until->format('M d, g:i A') . '.');
-        }
-
-        $reservation = TryOnReservation::create([
-            'patient_id' => $user->id,
-            'frame_id' => $frame->id,
-            'status' => 'reserved',
-            'reserved_until' => now()->addHours(48),
-            'notes' => 'Reserved via online eyewear showcase for in-store fitting.',
-        ]);
-
-        AuditLog::record($user, 'try_on_reservation.created', $reservation);
-
-        return back()->with('success', "Frame '{$frame->brand} {$frame->model_name}' reserved for in-store try-on! Held for 48 hours until " . $reservation->reserved_until->format('M d, g:i A') . '.');
     }
 
     public function careServices(Request $request)
@@ -310,8 +270,8 @@ class PatientController extends Controller
         ])->forceFill(['profile_completed_at' => now()])->save();
 
         return redirect()
-            ->route($wasCompleted ? 'patient.profile' : 'dashboard')
-            ->with('success', 'Profile saved.');
+            ->route($wasCompleted ? 'patient.profile' : 'patient.appointments.create')
+            ->with('success', $wasCompleted ? 'Profile saved.' : 'Profile saved! You can now schedule your appointment.');
     }
 
     public function cancelAppointment(Request $request, Appointment $appointment)
