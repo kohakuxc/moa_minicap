@@ -232,11 +232,6 @@ class MasterPatientRecordService
             }
         }
 
-        $scheduledMinutes = $appt?->duration_minutes ?? $clinicService?->duration_minutes;
-        if ($scheduledMinutes !== null) {
-            $parts[] = "Scheduled: {$scheduledMinutes} min";
-        }
-
         $doctorName = $this->val($c->optometrist?->name ?? $exam?->optometrist?->name ?? $appt?->specialist);
         if ($doctorName !== '') {
             $parts[] = "Doctor: {$doctorName}";
@@ -293,17 +288,8 @@ class MasterPatientRecordService
             }
 
             if ($c->status === Consultation::STATUS_COMPLETED) {
-                $scheduledMinutes = $appt?->duration_minutes ?? $appt?->clinicService?->duration_minutes ?? $ticket?->clinicService?->duration_minutes;
-
-                return $scheduledMinutes !== null
-                    ? "< 1 min (Scheduled: {$scheduledMinutes} min)"
-                    : '< 1 min';
+                return '< 1 min';
             }
-        }
-
-        $scheduledMinutes = $appt?->duration_minutes ?? $appt?->clinicService?->duration_minutes ?? $ticket?->clinicService?->duration_minutes;
-        if ($scheduledMinutes !== null) {
-            return "{$scheduledMinutes} min (Scheduled)";
         }
 
         return '';

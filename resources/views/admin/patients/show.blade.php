@@ -85,7 +85,7 @@
             <div>
                 <strong>{{ $appt->service }}</strong>
                 <div style="font-size: 12.5px; color: var(--moa-slate);">
-                    {{ $appt->starts_at->format('M j, Y · g:i A') }} ({{ $appt->duration_minutes }} min)
+                    {{ $appt->starts_at->format('M j, Y · g:i A') }}
                     {{ $appt->doctor ? ' · Dr./Opt. ' . $appt->doctor->name : '' }}
                 </div>
                 @if($appt->notes)

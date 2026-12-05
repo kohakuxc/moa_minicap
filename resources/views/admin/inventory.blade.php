@@ -143,6 +143,9 @@
     <button type="button" class="inv-tab {{ $activeTab === 'catalog' ? 'is-active' : '' }}" data-inv-tab="catalog">
         <i class="bx bx-box"></i> Catalog &amp; Adjustments
     </button>
+    <button type="button" class="inv-tab {{ $activeTab === 'frames' ? 'is-active' : '' }}" data-inv-tab="frames">
+        <i class="bx bx-glasses"></i> Optical Frames Stock ({{ $frames->count() }})
+    </button>
     <button type="button" class="inv-tab {{ $activeTab === 'batches' ? 'is-active' : '' }}" data-inv-tab="batches">
         <i class="bx bx-calendar-exclamation"></i> Batches ({{ $batches->count() }})@if(($expiredBatches->count() + $expiringSoonBatches->count()) > 0)<span class="inv-badge inv-badge-warn" style="margin-left: 2px;">{{ $expiredBatches->count() + $expiringSoonBatches->count() }} alert</span>@endif
     </button>
@@ -608,6 +611,113 @@
     </section>
 </div>
 
+<!-- TAB 2B: OPTICAL FRAMES STOCK -->
+<div id="tab-frames" class="{{ $activeTab === 'frames' ? '' : 'inv-panel-hidden' }}">
+    <section class="admin-panel" style="margin-top: 0;">
+        <div class="admin-section-head" style="flex-wrap: wrap; gap: 14px;">
+            <div>
+                <h2>Optical frames stock</h2>
+                <p>Quick frame stock lookup, new SKU registration, and +5 unit restock controls.</p>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <form method="GET" action="{{ route('admin.inventory.index') }}" style="display: flex; gap: 6px; margin: 0;">
+                    <input type="hidden" name="tab" value="frames">
+                    <input type="hidden" name="year" value="{{ $year }}">
+                    <input type="text" name="q" value="{{ $search }}" placeholder="Search SKU, brand, model..." class="inv-input" style="width: 210px;">
+                    <button type="submit" class="button button-quiet">Filter</button>
+                    @if($search !== '')
+                        <a href="{{ route('admin.inventory.index', ['tab' => 'frames', 'year' => $year]) }}" class="button button-quiet">Reset</a>
+                    @endif
+                </form>
+                @if($canManageCatalog)
+                <details style="position: relative;" data-inv-popover>
+                    <summary class="button button-teal" style="cursor: pointer;"><i class="bx bx-plus"></i> New Frame SKU</summary>
+                    <div style="position: absolute; right: 0; top: 100%; width: min(380px, calc(100vw - 32px)); background: #fff; border: 1px solid #DFD7CD; border-radius: 12px; padding: 18px; box-shadow: 0 10px 28px rgba(0,0,0,0.14); z-index: 30; margin-top: 6px; box-sizing: border-box;">
+                        <form method="POST" action="{{ route('admin.inventory.frames.store') }}" style="display: flex; flex-direction: column; gap: 8px;">
+                            @csrf
+                            <input type="hidden" name="_tab" value="frames">
+                            <input type="hidden" name="_year" value="{{ $year }}">
+                            <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">Register Eyewear Frame</div>
+                            <input type="text" name="sku" placeholder="SKU (e.g. MOA-AT-009)" required class="inv-input" style="font-size: 12px;">
+                            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
+                                <input type="text" name="brand" placeholder="Brand" required class="inv-input" style="font-size: 12px;">
+                                <input type="text" name="model_name" placeholder="Model Name" required class="inv-input" style="font-size: 12px;">
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
+                                <select name="category" class="inv-input" style="font-size: 12px;">
+                                    <option value="spectacle">Spectacle</option>
+                                    <option value="sunglasses">Sunglasses</option>
+                                    <option value="reading">Reading</option>
+                                    <option value="kids">Kids</option>
+                                </select>
+                                <select name="shape" class="inv-input" style="font-size: 12px;">
+                                    <option value="rectangular">Rectangular</option>
+                                    <option value="round">Round</option>
+                                    <option value="cat-eye">Cat-Eye</option>
+                                    <option value="aviator">Aviator</option>
+                                    <option value="geometric">Geometric</option>
+                                </select>
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
+                                <input type="text" name="material" placeholder="Material (e.g. titanium)" value="acetate" required class="inv-input" style="font-size: 12px;">
+                                <input type="text" name="color" placeholder="Color" value="Black" required class="inv-input" style="font-size: 12px;">
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;">
+                                <input type="number" name="eye_size" placeholder="Eye mm" value="52" required class="inv-input" style="font-size: 12px;">
+                                <input type="number" name="bridge_size" placeholder="Bridge mm" value="18" required class="inv-input" style="font-size: 12px;">
+                                <input type="number" name="temple_length" placeholder="Temple mm" value="140" required class="inv-input" style="font-size: 12px;">
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
+                                <input type="number" step="0.01" name="retail_price" placeholder="Retail (PHP)" required class="inv-input" style="font-size: 12px;">
+                                <input type="number" step="0.01" name="cost_price" placeholder="Cost (PHP)" class="inv-input" style="font-size: 12px;">
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
+                                <input type="number" name="stock_quantity" placeholder="Initial Stock" value="10" required class="inv-input" style="font-size: 12px;">
+                                <input type="number" name="reorder_threshold" placeholder="Safe Threshold" value="4" required class="inv-input" style="font-size: 12px;">
+                            </div>
+                            <input type="text" name="supplier_name" placeholder="Supplier / Artisan Vendor" class="inv-input" style="font-size: 12px;">
+                            <input type="hidden" name="gender" value="unisex">
+                            <button type="submit" class="button button-teal" style="font-size: 12px; margin-top: 4px;">Save Frame SKU</button>
+                        </form>
+                    </div>
+                </details>
+                @endif
+            </div>
+        </div>
+
+        <div class="admin-record-list">
+            @forelse($frames as $fr)
+            <div class="admin-record" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; gap: 12px; flex-wrap: wrap;">
+                <div>
+                    <div style="font-weight: 700; font-size: 14px;">{{ $fr->brand }} — {{ $fr->model_name }}</div>
+                    <small style="color: var(--moa-slate);">
+                        SKU: {{ $fr->sku }} · {{ $fr->eye_size }}-{{ $fr->bridge_size }}-{{ $fr->temple_length }} · {{ ucfirst($fr->material) }} · {{ ucfirst($fr->color) }}
+                    </small>
+                    <div style="font-weight: 600; color: var(--moa-bronze); font-size: 13px; margin-top: 2px;">
+                        ₱{{ number_format($fr->retail_price, 2) }}
+                    </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="record-status" style="{{ $fr->isLowStock() ? 'background: rgba(224, 86, 76, 0.15); color: #C53030; font-weight: 700;' : '' }}">
+                        {{ $fr->stock_quantity }} in stock
+                    </span>
+                    <form method="POST" action="{{ route('admin.dispensing.frames.adjust', $fr) }}" style="display: flex; gap: 4px; margin: 0;">
+                        @csrf
+                        @method('PATCH')
+                        <input type="hidden" name="adjustment" value="5">
+                        <button type="submit" class="button button-quiet" title="Restock +5 units" style="font-size: 11px; padding: 4px 8px;">
+                            +5
+                        </button>
+                    </form>
+                </div>
+            </div>
+            @empty
+            <div class="admin-empty">No optical frames match your search.</div>
+            @endforelse
+        </div>
+    </section>
+</div>
+
 <!-- TAB 3: LOT / BATCH & EXPIRATION TRACKING -->
 <div id="tab-batches" class="{{ $activeTab === 'batches' ? '' : 'inv-panel-hidden' }}">
     <section class="admin-panel" style="margin-top: 0;">
@@ -879,7 +989,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const target = btn.getAttribute('data-inv-tab');
             document.querySelectorAll('[data-inv-tab]').forEach(b => b.classList.remove('is-active'));
             btn.classList.add('is-active');
-            ['matrix', 'catalog', 'batches', 'ledger', 'suppliers'].forEach(name => {
+            ['matrix', 'catalog', 'frames', 'batches', 'ledger', 'suppliers'].forEach(name => {
                 const el = document.getElementById('tab-' + name);
                 if (el) el.classList.toggle('inv-panel-hidden', name !== target);
             });

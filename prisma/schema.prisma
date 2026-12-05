@@ -25,6 +25,7 @@ model User {
   doctorAppointments    Appointment[]           @relation("DoctorAppointments")
   doctorAvailabilities  DoctorAvailability[]
   doctorLeaveBlocks     DoctorLeaveBlock[]
+  doctorWeeklySchedules DoctorWeeklySchedule[]
   prescriptions         Prescription[]          @relation("PatientPrescriptions")
   authoredPrescriptions Prescription[]          @relation("DoctorPrescriptions")
   clinicalExaminations  ClinicalExamination[]   @relation("PatientExaminations")
@@ -91,6 +92,34 @@ model DoctorLeaveBlock {
 
   @@index([doctor_id, starts_at, ends_at])
   @@map("doctor_leave_blocks")
+}
+
+model DoctorWeeklySchedule {
+  id          BigInt    @id @default(autoincrement())
+  doctor_id   BigInt?
+  doctor      User?     @relation(fields: [doctor_id], references: [id], onDelete: Cascade)
+  day_of_week Int
+  is_open     Boolean   @default(true)
+  slot_times  Json?
+  created_at  DateTime?
+  updated_at  DateTime?
+
+  @@index([doctor_id, day_of_week])
+  @@map("doctor_weekly_schedules")
+}
+
+model ClinicClosedDate {
+  id          BigInt    @id @default(autoincrement())
+  title       String
+  is_recurring Boolean  @default(true)
+  month_day   String?
+  closed_date DateTime? @db.Date
+  created_at  DateTime?
+  updated_at  DateTime?
+
+  @@index([month_day])
+  @@index([closed_date])
+  @@map("clinic_closed_dates")
 }
 
 model Appointment {

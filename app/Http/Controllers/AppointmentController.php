@@ -38,14 +38,23 @@ class AppointmentController extends Controller
             'cancellation_reason' => ['nullable', 'string', 'max:500'],
         ]);
 
+        $doctor = ! empty($validated['doctor_id'])
+            ? User::find($validated['doctor_id'])
+            : User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR])->orderBy('name')->first();
+
         $startsAt = now()->parse($validated['starts_at']);
-        $reason = BookingRules::unavailableReason($startsAt->copy()->setTimezone(config('app.timezone'))->toDateString());
+        $reason = BookingRules::unavailableReason($startsAt->copy()->setTimezone(config('app.timezone'))->toDateString(), null, $doctor?->id);
         if ($reason) {
             throw ValidationException::withMessages(['starts_at' => $reason]);
         }
-        if (! BookingRules::isAllowedSlotTime($startsAt)) {
+        if (! BookingRules::isAllowedSlotTime($startsAt, $doctor?->id)) {
+            $daySlots = collect(BookingRules::slotDefinitionsForDate($startsAt, $doctor?->id))->pluck('label')->all();
+            $slotMsg = $daySlots !== []
+                ? 'Please choose one of the available consultation times for this date: ' . implode(', ', $daySlots) . '.'
+                : 'No consultation times are available for the selected date.';
+
             throw ValidationException::withMessages([
-                'starts_at' => 'Please choose one of the available consultation times: 10:00 AM, 1:00 PM, or 3:00 PM.',
+                'starts_at' => $slotMsg,
             ]);
         }
 
@@ -82,11 +91,6 @@ class AppointmentController extends Controller
             : null;
 
         $serviceName = $clinicService ? $clinicService->name : ($validated['service'] ?? 'Pediatric, Strabismus & Vision Therapy');
-        $durationMinutes = $clinicService ? $clinicService->duration_minutes : 30;
-
-        $doctor = ! empty($validated['doctor_id'])
-            ? User::find($validated['doctor_id'])
-            : User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR])->orderBy('name')->first();
 
         // Check if doctor has a leave block
         if ($doctor) {
@@ -97,9 +101,7 @@ class AppointmentController extends Controller
             abort_if($onLeave, 422, 'The selected specialist is on approved leave at that time. Please pick another date or specialist.');
         }
 
-        $endsAt = $startsAt->copy()->addMinutes($durationMinutes);
-
-        $appointment = DB::transaction(function () use ($request, $validated, $startsAt, $endsAt, $doctor, $clinicService, $serviceName, $durationMinutes, $existing, $cancelReason) {
+        $appointment = DB::transaction(function () use ($request, $validated, $startsAt, $doctor, $clinicService, $serviceName, $existing, $cancelReason) {
             if (DB::connection()->getDriverName() === 'pgsql') {
                 DB::select('select pg_advisory_xact_lock(hashtext(?))', ['patient-appointment-'.$request->user()->id]);
                 DB::select('select pg_advisory_xact_lock(hashtext(?))', ['booking-day-'.$startsAt->toDateString()]);
@@ -127,8 +129,7 @@ class AppointmentController extends Controller
                         $q->where('doctor_id', $doctor->id);
                     }
                 })
-                ->where('starts_at', '<', $endsAt)
-                ->where('starts_at', '>=', $startsAt->copy()->subMinutes(60))
+                ->where('starts_at', $startsAt->toDateTimeString())
                 ->lockForUpdate()
                 ->exists();
 
@@ -142,7 +143,6 @@ class AppointmentController extends Controller
                 'service' => $serviceName,
                 'specialist' => $doctor?->name,
                 'starts_at' => $startsAt,
-                'duration_minutes' => $durationMinutes,
                 'notes' => $validated['notes'] ?? null,
                 'status' => 'requested',
             ]);
@@ -173,17 +173,21 @@ class AppointmentController extends Controller
         });
 
         return $request->expectsJson()
-            ? response()->json(['message' => 'Appointment request received.', 'id' => $appointment->id], 201)
-            : redirect()->route('dashboard')->with('success', 'Appointment successfully requested! Our clinical team has received your pre-visit intake.');
+            ? response()->json(['message' => 'Appointment request received. It is pending approval and you will be notified once the doctor accepts it.', 'id' => $appointment->id], 201)
+            : redirect()->route('dashboard')->with('success', 'Appointment request submitted! Your appointment is currently pending approval — you will be notified as soon as the doctor accepts it.');
     }
 
     public function calendar(Request $request)
     {
         $validated = $request->validate([
             'month' => ['nullable', 'regex:/^\d{4}-\d{2}$/'],
+            'doctor_id' => ['nullable', 'exists:users,id'],
         ]);
 
-        return response()->json(BookingRules::monthCalendar($validated['month'] ?? null));
+        return response()->json(BookingRules::monthCalendar(
+            $validated['month'] ?? null,
+            ! empty($validated['doctor_id']) ? (int) $validated['doctor_id'] : null,
+        ));
     }
 
     public function slots(Request $request)
@@ -196,15 +200,15 @@ class AppointmentController extends Controller
         $date = now()->parse($validated['date'])->toDateString();
         $doctorId = $validated['doctor_id'] ?? null;
 
-        if ($reason = BookingRules::unavailableReason($date)) {
-            return response()->json(['data' => [], 'reason' => $reason]);
-        }
-
         $doctor = $doctorId
             ? User::find($doctorId)
             : User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR])->orderBy('name')->first();
 
-        $slots = collect(BookingRules::slotDefinitions())
+        if ($reason = BookingRules::unavailableReason($date, null, $doctor?->id)) {
+            return response()->json(['data' => [], 'reason' => $reason]);
+        }
+
+        $slots = collect(BookingRules::slotDefinitionsForDate($date, $doctor?->id))
             ->map(function (array $slotDef) use ($date) {
                 $dt = now()->parse("{$date} {$slotDef['value']}");
 

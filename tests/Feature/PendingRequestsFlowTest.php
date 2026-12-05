@@ -45,6 +45,17 @@ class PendingRequestsFlowTest extends TestCase
             'status' => 'requested',
         ]);
 
+        $response = $this->actingAs($patient)->get('/dashboard');
+        $response->assertOk();
+        $response->assertSee('Appointment Request · Pending Approval');
+        $response->assertSee('Waiting for doctor approval:');
+        $response->assertDontSee('Add to calendar');
+
+        $upcoming = $this->actingAs($patient)->get('/appointments/upcoming');
+        $upcoming->assertOk();
+        $upcoming->assertSee('Pending Approval');
+        $upcoming->assertSee('Pending doctor approval');
+
         $response = $this->actingAs($admin)->get('/admin/appointments/requests');
         $response->assertOk();
         $response->assertSee('Pending Flow Patient');

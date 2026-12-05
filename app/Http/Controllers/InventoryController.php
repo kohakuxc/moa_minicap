@@ -112,7 +112,7 @@ class InventoryController extends Controller
         ] : null;
 
         $activeTab = (string) $request->query('tab', 'matrix');
-        if (! in_array($activeTab, ['matrix', 'catalog', 'batches', 'ledger', 'suppliers'], true)) {
+        if (! in_array($activeTab, ['matrix', 'catalog', 'frames', 'batches', 'ledger', 'suppliers'], true)) {
             $activeTab = 'matrix';
         }
 
@@ -524,7 +524,7 @@ class InventoryController extends Controller
 
     protected function redirectToTab(Request $request, string $defaultTab, string $message)
     {
-        $allowedTabs = ['matrix', 'catalog', 'batches', 'ledger', 'suppliers'];
+        $allowedTabs = ['matrix', 'catalog', 'frames', 'batches', 'ledger', 'suppliers'];
         $tab = (string) $request->input('_tab', $defaultTab);
         if (! in_array($tab, $allowedTabs, true)) {
             $tab = $defaultTab;

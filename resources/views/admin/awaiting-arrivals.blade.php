@@ -147,7 +147,7 @@
                                 </div>
                                 <div class="arrival-time-meta">
                                     <strong>{{ $appointment->starts_at->format('g:i A') }}</strong>
-                                    <span>{{ $appointment->duration_minutes }} min &middot; {{ $appointment->starts_at->format('D, Y') }}</span>
+                                    <span>{{ $appointment->starts_at->format('D, Y') }}</span>
                                 </div>
                             </div>
 

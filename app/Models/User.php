@@ -93,6 +93,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(DoctorLeaveBlock::class, 'doctor_id');
     }
 
+    public function weeklySchedules(): HasMany
+    {
+        return $this->hasMany(DoctorWeeklySchedule::class, 'doctor_id');
+    }
+
     public function prescriptions(): HasMany
     {
         return $this->hasMany(Prescription::class);

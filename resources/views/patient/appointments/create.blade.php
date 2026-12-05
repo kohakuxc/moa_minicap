@@ -45,16 +45,7 @@
                     </div>
 
                     <div style="display: flex; flex-direction: column; gap: 14px;">
-                        <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
-                             <span class="required">Optical Service</span>
-                            <select name="service_id" id="service_select" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 14px;">
-                                @foreach($services as $svc)
-                                    <option value="{{ $svc->id }}" data-duration="{{ $svc->duration_minutes }}" data-fee="{{ $svc->fee }}" {{ (string)old('service_id', request('service_id')) === (string)$svc->id ? 'selected' : '' }}>
-                                        {{ $svc->name }} ({{ $svc->duration_minutes }} min · ₱{{ number_format($svc->fee, 2) }})
-                                    </option>
-                                @endforeach
-                            </select>
-                        </label>
+                        @include('patient.appointments._service-picker', ['services' => $services])
 
                         <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
                             Doctor / Optometrist
@@ -74,13 +65,17 @@
                         <span>2.</span> CHOOSE DATE & REAL-TIME SLOT
                     </div>
 
-                    @php($calendar = \App\Support\BookingRules::monthCalendar())
+                    @php
+                        $defaultDoctorId = $doctors->first()?->id;
+                        $calendar = \App\Support\BookingRules::monthCalendar(null, $defaultDoctorId);
+                        $scheduleSummary = \App\Support\BookingRules::scheduleSummary($defaultDoctorId);
+                    @endphp
                     <style>
                         .symptoms-textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-family: inherit; font-size: 13px; line-height: 1.45; resize: none; overflow: hidden; overflow-wrap: break-word; word-break: break-word; }
                     </style>
                     <div style="display: flex; flex-direction: column; gap: 8px; font-weight: 600; font-size: 13px; margin-bottom: 14px;">
                         <span class="required">Date</span>
-                        <small style="font-weight: 400; color: #7a7064;">Appointments must be booked at least {{ \App\Support\BookingRules::LEAD_DAYS }} days in advance, with a maximum of {{ \App\Support\BookingRules::DAILY_LIMIT }} appointments per day. The doctor is not at the clinic every Monday and Friday, and the clinic is closed on Nov 1–2, Dec 24–25, and Jan 1–2. Use the calendar to browse upcoming months and tap any available date.</small>
+                        <small style="font-weight: 400; color: #7a7064;">Appointments must be booked at least {{ \App\Support\BookingRules::LEAD_DAYS }} days in advance, with a maximum of {{ \App\Support\BookingRules::DAILY_LIMIT }} appointments per day. {{ $scheduleSummary['closedWeekdaysText'] }} {{ $scheduleSummary['closedDatesText'] }} Use the calendar to browse upcoming months and tap any available date.</small>
                         <div class="cal-shell" data-calendar data-current-month="{{ $calendar['month'] }}" data-prev-month="{{ $calendar['prevMonth'] }}" data-next-month="{{ $calendar['nextMonth'] }}">
                             <div class="cal-header">
                                 <button type="button" class="cal-nav" data-cal-prev {{ $calendar['canPrev'] ? '' : 'disabled' }} aria-label="Previous month">
@@ -126,7 +121,7 @@
 
                     <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
                         <span class="required">Available Time</span>
-                        <small style="font-weight: 400; color: #7a7064;">Consultation slots are strictly scheduled at 10:00 AM, 1:00 PM, and 3:00 PM due to extended examination duration.</small>
+                        <small style="font-weight: 400; color: #7a7064;">{{ $scheduleSummary['slotTimesSummary'] }}</small>
                         <select name="starts_at" required data-slot-select disabled style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px;">
                             <option>Select a date first</option>
                         </select>
@@ -334,7 +329,10 @@ async function loadCalendarMonth(monthStr) {
     calPrevBtn.disabled = true;
     calNextBtn.disabled = true;
     try {
-        const url = '{{ route('appointments.calendar', [], false) }}?month=' + encodeURIComponent(monthStr);
+        let url = '{{ route('appointments.calendar', [], false) }}?month=' + encodeURIComponent(monthStr);
+        if (doctorSelect?.value) {
+            url += '&doctor_id=' + encodeURIComponent(doctorSelect.value);
+        }
         const response = await fetch(url, { headers: { Accept: 'application/json' } });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.message || 'Unable to load calendar.');
@@ -376,7 +374,12 @@ calendarGrid?.addEventListener('click', (event) => {
     dateInput.value = card.dataset.day;
     loadSlots();
 });
-doctorSelect?.addEventListener('change', loadSlots);
+doctorSelect?.addEventListener('change', async () => {
+    await loadCalendarMonth(calendarShell?.dataset.currentMonth);
+    if (dateInput?.value) {
+        loadSlots();
+    }
+});
 
 bookingForm?.addEventListener('submit', (event) => {
     const flag = document.querySelector('[data-replace-flag]');
@@ -420,6 +423,123 @@ bookingForm?.addEventListener('submit', (event) => {
     @if(session('existing_appointment'))
         modal.hidden = false;
     @endif
+})();
+
+(() => {
+    const picker = document.querySelector('[data-service-picker]');
+    if (!picker) return;
+
+    const hiddenInput = picker.querySelector('#service_select');
+    const trigger = picker.querySelector('[data-service-trigger]');
+    const triggerLabel = picker.querySelector('[data-service-trigger-label]');
+    const menu = picker.querySelector('[data-service-menu]');
+    const options = Array.from(picker.querySelectorAll('[data-service-option]'));
+    const detail = {
+        category: picker.querySelector('[data-detail-category]'),
+        fee: picker.querySelector('[data-detail-fee]'),
+        name: picker.querySelector('[data-detail-name]'),
+        description: picker.querySelector('[data-detail-description]'),
+    };
+    const selectedNoteDesc = document.querySelector('[data-selected-service-desc]');
+
+    const previewOption = (opt) => {
+        if (!opt) return;
+        options.forEach((btn) => btn.classList.toggle('is-hovered', btn === opt));
+        if (detail.category) detail.category.textContent = opt.dataset.category || 'Clinical';
+        if (detail.fee) detail.fee.textContent = opt.dataset.fee || '';
+        if (detail.name) detail.name.textContent = opt.dataset.name || '';
+        if (detail.description) detail.description.textContent = opt.dataset.description || '';
+    };
+
+    const selectOption = (opt) => {
+        if (!opt) return;
+        if (hiddenInput) {
+            hiddenInput.value = opt.dataset.id || '';
+            hiddenInput.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        if (triggerLabel) {
+            triggerLabel.textContent = opt.dataset.label || opt.dataset.name || '';
+        }
+        if (selectedNoteDesc) {
+            selectedNoteDesc.textContent = opt.dataset.description || '';
+        }
+        options.forEach((btn) => {
+            const isMatch = btn === opt;
+            btn.classList.toggle('is-selected', isMatch);
+            btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+            const icon = btn.querySelector('i.bx');
+            if (icon) {
+                icon.className = isMatch ? 'bx bx-check' : 'bx bx-info-circle';
+                icon.style.opacity = isMatch ? '1' : '0.45';
+            }
+        });
+        previewOption(opt);
+    };
+
+    const openMenu = () => {
+        menu.hidden = false;
+        trigger.setAttribute('aria-expanded', 'true');
+        const current = options.find((btn) => btn.classList.contains('is-selected')) || options[0];
+        if (current) {
+            previewOption(current);
+        }
+    };
+
+    const closeMenu = (restoreFocus = false) => {
+        if (menu.hidden) return;
+        menu.hidden = true;
+        trigger.setAttribute('aria-expanded', 'false');
+        options.forEach((btn) => btn.classList.remove('is-hovered'));
+        if (restoreFocus) trigger.focus();
+    };
+
+    trigger.addEventListener('click', () => {
+        if (menu.hidden) openMenu();
+        else closeMenu();
+    });
+
+    trigger.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            if (menu.hidden) openMenu();
+            const currentIdx = options.findIndex((btn) => btn.classList.contains('is-selected'));
+            const target = options[Math.max(0, currentIdx)] || options[0];
+            target?.focus();
+        }
+    });
+
+    options.forEach((opt, idx) => {
+        opt.addEventListener('mouseenter', () => previewOption(opt));
+        opt.addEventListener('focus', () => previewOption(opt));
+        opt.addEventListener('click', () => {
+            selectOption(opt);
+            closeMenu(true);
+        });
+        opt.addEventListener('keydown', (event) => {
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                options[(idx + 1) % options.length]?.focus();
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                options[(idx - 1 + options.length) % options.length]?.focus();
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                closeMenu(true);
+            }
+        });
+    });
+
+    document.addEventListener('click', (event) => {
+        if (!picker.contains(event.target)) {
+            closeMenu(false);
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !menu.hidden) {
+            closeMenu(true);
+        }
+    });
 })();
 </script>
 @endpush

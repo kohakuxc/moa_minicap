@@ -20,7 +20,7 @@
             </div>
             <div class="history-record-main">
                 <div class="eyebrow">
-                    {{ $appointment->starts_at->format('g:i A') }} ({{ $appointment->duration_minutes }} min)
+                    {{ $appointment->starts_at->format('g:i A') }}
                 </div>
                 <h2>{{ $appointment->service }}</h2>
                 <p>

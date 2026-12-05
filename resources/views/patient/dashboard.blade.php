@@ -126,9 +126,13 @@
     <!-- Upcoming Appointment Focal Card -->
     <section class="overview-focal-card">
         <div class="overview-focal-header">
-            <span class="overview-status-eyebrow {{ $nextAppointment && $nextAppointment->status === 'confirmed' ? 'is-confirmed' : '' }}">
+            <span class="overview-status-eyebrow {{ $nextAppointment && $nextAppointment->status === 'confirmed' ? 'is-confirmed' : ($nextAppointment && $nextAppointment->status === 'requested' ? 'is-pending' : '') }}">
                 @if($nextAppointment)
-                    Upcoming Appointment · {{ strtoupper(str_replace('_', ' ', $nextAppointment->status)) }}
+                    @if($nextAppointment->status === 'requested')
+                        Appointment Request · Pending Approval
+                    @else
+                        Upcoming Appointment · {{ strtoupper(str_replace('_', ' ', $nextAppointment->status)) }}
+                    @endif
                 @else
                     Next Appointment
                 @endif
@@ -144,13 +148,19 @@
                 <p class="overview-focal-detail">{{ $nextAppointment ? $nextAppointment->service . ' · ' . $nextAppointment->starts_at->format('g:i A') . ($nextAppointment->specialist ? ' with '.$nextAppointment->specialist : '') : 'Choose a time when you are ready to see the doctor.' }}</p>
                 @if($nextAppointment)
                     <p class="overview-next-meta"><i class="bx bx-map"></i> M.O.A Optical Clinic · Quezon City</p>
+                    @if($nextAppointment->status === 'requested')
+                        <p role="status" style="margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: rgba(240, 186, 127, 0.16); border: 1px solid rgba(159, 101, 44, 0.28); color: #6b4a1f; font-size: 12.5px; line-height: 1.45; max-width: 540px;">
+                            <i class="bx bx-time-five" style="vertical-align: -1px; margin-right: 4px;" aria-hidden="true"></i>
+                            <strong>Waiting for doctor approval:</strong> Your appointment request is still pending. You will be notified as soon as the doctor accepts it.
+                        </p>
+                    @endif
                 @endif
             </div>
 
             @if($nextAppointment)
                 @php
                     $calStart = $nextAppointment->starts_at->copy()->utc();
-                    $calEnd = $calStart->copy()->addMinutes($nextAppointment->duration_minutes ?? 30);
+                    $calEnd = $calStart->copy()->addMinutes(60);
                     $calUrl = 'https://calendar.google.com/calendar/render?'.http_build_query([
                         'action' => 'TEMPLATE',
                         'text' => $nextAppointment->service.' at M.O.A Optical Clinic',
@@ -161,9 +171,11 @@
                 @endphp
                 <div class="overview-focal-controls">
                     <div class="overview-focal-primary-row">
-                        <a class="button button-teal button-small" href="{{ $calUrl }}" target="_blank" rel="noopener">
-                            <i class="bx bx-calendar-plus" aria-hidden="true"></i> Add to calendar
-                        </a>
+                        @if($nextAppointment->status !== 'requested')
+                            <a class="button button-teal button-small" href="{{ $calUrl }}" target="_blank" rel="noopener">
+                                <i class="bx bx-calendar-plus" aria-hidden="true"></i> Add to calendar
+                            </a>
+                        @endif
                         <a class="button button-secondary button-small" href="{{ route('patient.appointments.create', [], false) }}">
                             <i class="bx bx-refresh" aria-hidden="true"></i> Reschedule
                         </a>

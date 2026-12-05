@@ -184,4 +184,18 @@ class BookingRulesTest extends TestCase
     public function test_only_open_statuses_count_as_active(): void
     {
         $this->assertSame(['requested', 'confirmed', 'in_progress'], BookingRules::ACTIVE_STATUSES);
-    }}
+    }
+
+    public function test_normalize_slot_times_and_schedule_summary_defaults(): void
+    {
+        $this->assertSame(
+            ['09:00:00', '13:30:00', '15:00:00'],
+            BookingRules::normalizeSlotTimes(['15:00', '09:00:00', '13:30', '09:00', 'invalid'])
+        );
+
+        $summary = BookingRules::scheduleSummary();
+        $this->assertStringContainsString('Mondays and Fridays', $summary['closedWeekdaysText']);
+        $this->assertStringContainsString('December 25', $summary['closedDatesText']);
+        $this->assertStringContainsString('10:00 AM', $summary['slotTimesSummary']);
+    }
+}

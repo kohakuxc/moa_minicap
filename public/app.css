@@ -2175,7 +2175,7 @@ h2,
     font-style: normal;
 }
 .patient-page-head p {
-    max-width: 560px;
+    max-width: 650px;
     margin: 0;
     color: var(--muted);
     font-size: 13px;
@@ -4340,6 +4340,10 @@ pre,
 .overview-status-eyebrow.is-confirmed {
     background: #e6f4f1;
     color: #164e63;
+}
+.overview-status-eyebrow.is-pending {
+    background: rgba(240, 186, 127, 0.24);
+    color: #7a5530;
 }
 .overview-view-all {
     display: inline-flex;

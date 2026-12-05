@@ -768,18 +768,22 @@ class AuthController extends Controller
         $message = 'If an account exists with that email, a reset link has been sent.';
 
         if (! RateLimiter::tooManyAttempts($key, 3)) {
-            RateLimiter::hit($key, 900);
             if (! $this->attemptMail(
                 fn () => Password::sendResetLink(['email' => $email]),
                 'Failed to send password reset email.',
                 ['email' => $email],
             )) {
+                $tokenTable = (string) config('auth.passwords.users.table', 'password_reset_tokens');
+                DB::table($tokenTable)->where('email', $email)->delete();
+
                 $errorMsg = 'We could not send the reset email right now. Please try again later.';
 
                 return $request->expectsJson()
                     ? response()->json(['message' => $errorMsg], 503)
                     : back()->withErrors(['email' => $errorMsg]);
             }
+
+            RateLimiter::hit($key, 900);
         }
 
         return $request->expectsJson()

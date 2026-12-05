@@ -83,7 +83,7 @@
     <div class="req-list">
         @forelse($appointments as $appointment)
             @php
-                $scheduleLabel = $appointment->starts_at->format('l, M j, Y · g:i A') . ' (' . $appointment->duration_minutes . ' min)';
+                $scheduleLabel = $appointment->starts_at->format('l, M j, Y · g:i A');
                 $patientName = $appointment->user?->name ?? 'Patient';
             @endphp
             <article class="arrival-card req-card" data-request-card="{{ $appointment->id }}">
@@ -95,7 +95,7 @@
                         </div>
                         <div class="arrival-time-meta">
                             <strong>{{ $appointment->starts_at->format('g:i A') }}</strong>
-                            <span>{{ $appointment->duration_minutes }} min &middot; {{ $appointment->starts_at->format('D, Y') }}</span>
+                            <span>{{ $appointment->starts_at->format('D, Y') }}</span>
                         </div>
                     </div>
 

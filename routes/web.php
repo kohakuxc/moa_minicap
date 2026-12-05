@@ -119,6 +119,9 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
 
     // 2. Master Scheduling & Clinic Configuration
     Route::get('/scheduling', [SchedulingController::class, 'index'])->name('scheduling');
+    Route::post('/scheduling/weekly-schedule', [SchedulingController::class, 'updateWeeklySchedule'])->name('scheduling.weekly.update');
+    Route::post('/scheduling/closed-dates', [SchedulingController::class, 'storeClosedDate'])->name('scheduling.closed-dates.store');
+    Route::delete('/scheduling/closed-dates/{closedDate}', [SchedulingController::class, 'destroyClosedDate'])->name('scheduling.closed-dates.destroy');
     Route::post('/scheduling/leave', [SchedulingController::class, 'storeLeaveBlock'])->name('leave.store');
     Route::delete('/scheduling/leave/{leaveBlock}', [SchedulingController::class, 'destroyLeaveBlock'])->name('leave.destroy');
     Route::post('/scheduling/services', [SchedulingController::class, 'storeService'])->name('services.store');

@@ -84,7 +84,7 @@
                             <input type="checkbox" name="service_ids[]" value="{{ $svc->id }}" data-service-price="{{ $svc->fee }}" class="pos-service-check" onchange="updateCartTotal()" @checked(in_array($svc->id, (array) old('service_ids', []))) style="margin-top: 3px;">
                             <span style="flex: 1;">
                                 <strong style="display: block;">{{ $svc->name }}</strong>
-                                <small style="color: var(--moa-slate);">{{ ucfirst($svc->category) }} · {{ $svc->duration_minutes }}m</small>
+                                <small style="color: var(--moa-slate);">{{ ucfirst($svc->category) }}</small>
                                 <div style="font-weight: 700; color: var(--moa-bronze); margin-top: 2px;">₱{{ number_format($svc->fee, 2) }}</div>
                             </span>
                         </label>
@@ -253,146 +253,52 @@
         </form>
     </section>
 
-    <!-- 2. Eyewear Frames Quick Stock Lookup -->
+    <!-- 2. Recent Dispensed Invoices -->
     <section class="admin-panel" style="margin-top: 0;">
-        <div class="admin-section-head" style="flex-direction: column; align-items: stretch; gap: 14px;">
+        <div class="admin-section-head">
             <div>
-                <h2>Optical frames stock</h2>
-                <p>Quick stock lookup. Manage batches, suppliers, &amp; monthly sheets in the Inventory module.</p>
+                <h2>Recent optical &amp; service invoices</h2>
+                <p>Itemized receipts with Cash / GCash payment details and lab job linkages.</p>
             </div>
-            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-                <a href="{{ route('admin.inventory.index') }}" class="button button-quiet" style="font-size: 12px; padding: 9px 14px; gap: 6px; border-radius: 8px; white-space: nowrap; background: #FAF7F2; color: var(--ink); border: 1px solid #D5CBC0;">
-                    <i class="bx bx-package"></i> Open Inventory
-                </a>
-                @can('manageCatalog', \App\Models\Frame::class)
-                <details style="position: relative;">
-                    <summary class="button button-teal" style="font-size: 12px; padding: 9px 14px; gap: 6px; border-radius: 8px; white-space: nowrap; cursor: pointer; list-style: none;"><i class="bx bx-plus"></i> New Frame SKU</summary>
-                    <div style="position: absolute; left: 0; top: 100%; width: min(380px, calc(100vw - 32px)); background: #fff; border: 1px solid #E5DFD7; border-radius: 12px; padding: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); z-index: 20; margin-top: 6px; box-sizing: border-box;">
-                        <form method="POST" action="{{ route('admin.dispensing.frames.store') }}" style="display: flex; flex-direction: column; gap: 8px;">
-                            @csrf
-                            <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">Register Eyewear Frame</div>
-                            <input type="text" name="sku" placeholder="SKU (e.g. MOA-AT-009)" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
-                                <input type="text" name="brand" placeholder="Brand" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                                <input type="text" name="model_name" placeholder="Model Name" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                            </div>
-                            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
-                                <select name="category" style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                                    <option value="spectacle">Spectacle</option>
-                                    <option value="sunglasses">Sunglasses</option>
-                                    <option value="reading">Reading</option>
-                                </select>
-                                <select name="shape" style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                                    <option value="rectangular">Rectangular</option>
-                                    <option value="round">Round</option>
-                                    <option value="cat-eye">Cat-Eye</option>
-                                    <option value="aviator">Aviator</option>
-                                    <option value="geometric">Geometric</option>
-                                </select>
-                            </div>
-                            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
-                                <input type="text" name="material" placeholder="Material (e.g. titanium)" value="acetate" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                                <input type="text" name="color" placeholder="Color" value="Black" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                            </div>
-                            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;">
-                                <input type="number" name="eye_size" placeholder="Eye mm" value="52" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                                <input type="number" name="bridge_size" placeholder="Bridge mm" value="18" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                                <input type="number" name="temple_length" placeholder="Temple mm" value="140" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                            </div>
-                            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
-                                <input type="number" step="0.01" name="retail_price" placeholder="Retail (PHP)" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                                <input type="number" step="0.01" name="cost_price" placeholder="Cost (PHP)" style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                            </div>
-                            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;">
-                                <input type="number" name="stock_quantity" placeholder="Initial Stock" value="10" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                                <input type="number" name="reorder_threshold" placeholder="Safe Threshold" value="4" required style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                            </div>
-                            <input type="text" name="supplier_name" placeholder="Supplier / Artisan Vendor" style="width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; border: 1px solid #DDD; border-radius: 8px; font-size: 12px;">
-                            <input type="hidden" name="gender" value="unisex">
-                            <button type="submit" class="button button-teal" style="font-size: 12px; margin-top: 4px;">Save Frame SKU</button>
-                        </form>
-                    </div>
-                </details>
-                @endcan
-            </div>
+            <a href="{{ route('admin.billing') }}" class="button button-quiet">View Billing &amp; Payments <i class="bx bx-right-arrow-alt"></i></a>
         </div>
 
-        <div class="admin-record-list" style="max-height: 540px; overflow-y: auto;">
-            @foreach($frames as $fr)
-            <div class="admin-record" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 14px;">
+        <div class="admin-record-list">
+            @forelse($recentInvoices as $inv)
+            <div class="admin-record" style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
                 <div>
-                    <div style="font-weight: 700; font-size: 14px;">{{ $fr->brand }} — {{ $fr->model_name }}</div>
-                    <small style="color: var(--moa-slate);">
-                        SKU: {{ $fr->sku }} · {{ $fr->eye_size }}-{{ $fr->bridge_size }}-{{ $fr->temple_length }} · {{ ucfirst($fr->material) }} · {{ ucfirst($fr->color) }}
-                    </small>
-                    <div style="font-weight: 600; color: var(--moa-bronze); font-size: 13px; margin-top: 2px;">
-                        ₱{{ number_format($fr->retail_price, 2) }}
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <strong style="font-size: 14px;">{{ $inv->patient?->name ?? 'Patient' }}</strong>
+                        <span class="staff-role-badge">{{ $inv->invoice_number }}</span>
+                        @if($inv->labOrder)
+                            <span style="font-size: 11px; background: rgba(100, 188, 180, 0.2); color: #164e63; padding: 2px 6px; border-radius: 4px; font-weight: 600;">
+                                Lab: {{ $inv->labOrder->order_number }}
+                            </span>
+                        @endif
                     </div>
+                    <small style="color: var(--moa-slate);">
+                        {{ $inv->created_at->format('M d, Y · g:i A') }} · Method: {{ $inv->paymentMethodLabel() }}
+                        @if($inv->payment_method === 'gcash' && $inv->gcash_reference_number)
+                            · Ref: <strong>{{ $inv->gcash_reference_number }}</strong>
+                        @endif
+                    </small>
                 </div>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <span class="record-status" style="{{ $fr->isLowStock() ? 'background: rgba(224, 86, 76, 0.15); color: #C53030; font-weight: 700;' : '' }}">
-                        {{ $fr->stock_quantity }} in stock
+                <div style="text-align: right;">
+                    <div style="font: 700 16px/1 'Alegreya SC', serif; color: var(--moa-bronze);">
+                        ₱{{ number_format($inv->patient_payable_amount, 2) }}
+                    </div>
+                    <span class="record-status" style="background: rgba(100, 188, 180, 0.15); color: #164e63; font-size: 10px;">
+                        {{ ucfirst($inv->payment_status) }}
                     </span>
-                    <form method="POST" action="{{ route('admin.dispensing.frames.adjust', $fr) }}" style="display: flex; gap: 4px; margin: 0;">
-                        @csrf
-                        @method('PATCH')
-                        <input type="hidden" name="adjustment" value="5">
-                        <button type="submit" class="button button-quiet" title="Restock +5 units" style="font-size: 11px; padding: 4px 8px;">
-                            +5
-                        </button>
-                    </form>
                 </div>
             </div>
-            @endforeach
+            @empty
+            <div class="admin-empty">No invoices created yet.</div>
+            @endforelse
         </div>
+        {{ $recentInvoices->links() }}
     </section>
 </div>
-
-<!-- 3. Recent Dispensed Invoices -->
-<section class="admin-panel" style="margin-top: 24px;">
-    <div class="admin-section-head">
-        <div>
-            <h2>Recent optical &amp; service invoices</h2>
-            <p>Itemized receipts with Cash / GCash payment details and lab job linkages.</p>
-        </div>
-        <a href="{{ route('admin.billing') }}" class="button button-quiet">View Billing &amp; Payments <i class="bx bx-right-arrow-alt"></i></a>
-    </div>
-
-    <div class="admin-record-list">
-        @forelse($recentInvoices as $inv)
-        <div class="admin-record" style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
-            <div>
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <strong style="font-size: 14px;">{{ $inv->patient?->name ?? 'Patient' }}</strong>
-                    <span class="staff-role-badge">{{ $inv->invoice_number }}</span>
-                    @if($inv->labOrder)
-                        <span style="font-size: 11px; background: rgba(100, 188, 180, 0.2); color: #164e63; padding: 2px 6px; border-radius: 4px; font-weight: 600;">
-                            Lab: {{ $inv->labOrder->order_number }}
-                        </span>
-                    @endif
-                </div>
-                <small style="color: var(--moa-slate);">
-                    {{ $inv->created_at->format('M d, Y · g:i A') }} · Method: {{ $inv->paymentMethodLabel() }}
-                    @if($inv->payment_method === 'gcash' && $inv->gcash_reference_number)
-                        · Ref: <strong>{{ $inv->gcash_reference_number }}</strong>
-                    @endif
-                </small>
-            </div>
-            <div style="text-align: right;">
-                <div style="font: 700 16px/1 'Alegreya SC', serif; color: var(--moa-bronze);">
-                    ₱{{ number_format($inv->patient_payable_amount, 2) }}
-                </div>
-                <span class="record-status" style="background: rgba(100, 188, 180, 0.15); color: #164e63; font-size: 10px;">
-                    {{ ucfirst($inv->payment_status) }}
-                </span>
-            </div>
-        </div>
-        @empty
-        <div class="admin-empty">No invoices created yet.</div>
-        @endforelse
-    </div>
-    {{ $recentInvoices->links() }}
-</section>
 @endsection
 
 @push('scripts')

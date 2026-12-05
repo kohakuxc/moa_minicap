@@ -75,7 +75,7 @@ class DatabaseSeeder extends Seeder
                 'category' => 'clinical',
                 'duration_minutes' => 30,
                 'fee' => 1500.00,
-                'description' => 'Pediatric eye evaluation, strabismus assessment, binocular coordination testing, and customized vision therapy.',
+                'description' => 'Eye checkups for children, evaluation of crossed or misaligned eyes (strabismus), eye teaming tests, and guided vision therapy exercises.',
                 'is_active' => true,
             ],
             [
@@ -84,7 +84,7 @@ class DatabaseSeeder extends Seeder
                 'category' => 'clinical',
                 'duration_minutes' => 30,
                 'fee' => 1500.00,
-                'description' => 'Evidence-based myopia progression management and monitoring for children and young adults.',
+                'description' => 'Specialized nearsightedness care for children and young adults to help slow down prescription increases through regular monitoring and tailored lens options.',
                 'is_active' => true,
             ],
             [
@@ -93,7 +93,7 @@ class DatabaseSeeder extends Seeder
                 'category' => 'clinical',
                 'duration_minutes' => 30,
                 'fee' => 1500.00,
-                'description' => 'Specialty rigid gas-permeable (GP) and scleral lens fitting for keratoconus, high astigmatism, and irregular corneas.',
+                'description' => 'Custom-fitted specialty hard (rigid gas-permeable) and scleral contact lenses designed for keratoconus, high astigmatism, and irregular corneas.',
                 'is_active' => true,
             ],
             [
@@ -102,7 +102,7 @@ class DatabaseSeeder extends Seeder
                 'category' => 'clinical',
                 'duration_minutes' => 30,
                 'fee' => 1500.00,
-                'description' => 'Functional vision assessment and optical/non-optical assistive device prescription for visual impairment.',
+                'description' => 'Practical vision assessment and personalized recommendations for magnifiers, telescopes, and assistive tools to help make daily reading and tasks easier.',
                 'is_active' => true,
             ],
             [
@@ -111,7 +111,7 @@ class DatabaseSeeder extends Seeder
                 'category' => 'clinical',
                 'duration_minutes' => 30,
                 'fee' => 1500.00,
-                'description' => 'Ocular prosthetic consultation, fitting, polishing, and socket health evaluation.',
+                'description' => 'Consultation, custom fitting, professional polishing, and eye socket health checkups for ocular prosthetics (artificial eyes).',
                 'is_active' => true,
             ],
             [
@@ -120,7 +120,7 @@ class DatabaseSeeder extends Seeder
                 'category' => 'clinical',
                 'duration_minutes' => 30,
                 'fee' => 1500.00,
-                'description' => 'Comprehensive color vision deficiency testing and occupational screening.',
+                'description' => 'Detailed testing for color vision deficiency (color blindness), including screenings required for school, licensing, or employment.',
                 'is_active' => true,
             ],
             [
@@ -129,7 +129,7 @@ class DatabaseSeeder extends Seeder
                 'category' => 'clinical',
                 'duration_minutes' => 30,
                 'fee' => 1500.00,
-                'description' => 'Stereopsis and binocular depth perception evaluation for clinical and occupational clearance.',
+                'description' => 'Binocular 3D depth perception (stereopsis) testing for visual comfort, clinical evaluation, and workplace or licensing clearance.',
                 'is_active' => true,
             ],
             [
@@ -138,7 +138,7 @@ class DatabaseSeeder extends Seeder
                 'category' => 'clinical',
                 'duration_minutes' => 30,
                 'fee' => 1500.00,
-                'description' => 'Dynamic visual acuity, hand-eye coordination, contrast sensitivity, and performance vision training.',
+                'description' => 'Vision evaluation and training focused on tracking moving targets, hand-eye coordination, contrast sensitivity, and reaction speed for athletes.',
                 'is_active' => true,
             ],
         ];

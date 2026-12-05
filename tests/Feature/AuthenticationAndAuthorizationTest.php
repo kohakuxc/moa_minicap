@@ -322,6 +322,32 @@ class AuthenticationAndAuthorizationTest extends TestCase
             ->assertJson(['message' => 'If an account exists with that email, a reset link has been sent.']);
     }
 
+    public function test_failed_password_reset_mail_clears_token_and_does_not_throttle_retry(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'retry-reset@example.com',
+            'email_verified_at' => now(),
+        ]);
+
+        Notification::shouldReceive('send')
+            ->once()
+            ->andThrow(new \RuntimeException('Mailer unavailable'));
+
+        $this->postJson('/auth/forgot-password', ['email' => $user->email])
+            ->assertStatus(503);
+
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
+
+        Notification::fake();
+
+        $this->postJson('/auth/forgot-password', ['email' => $user->email])
+            ->assertOk()
+            ->assertJson(['message' => 'If an account exists with that email, a reset link has been sent.']);
+
+        $this->assertDatabaseHas('password_reset_tokens', ['email' => $user->email]);
+        Notification::assertSentTo($user, \Illuminate\Auth\Notifications\ResetPassword::class);
+    }
+
     public function test_patient_cannot_access_admin_area(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'patient', 'email_verified_at' => now()]))

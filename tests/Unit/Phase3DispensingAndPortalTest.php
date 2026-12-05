@@ -7,6 +7,7 @@ use App\Models\Frame;
 use App\Models\Invoice;
 use App\Models\LabOrder;
 use App\Models\LensCatalog;
+use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -117,7 +118,7 @@ class Phase3DispensingAndPortalTest extends TestCase
         ]);
 
         $careServicesView->assertSee('Comprehensive Eye Exam');
-        $careServicesView->assertSee('45 Minutes');
+        $careServicesView->assertDontSee('45 Minutes');
         $careServicesView->assertSee('href="/register"', false);
 
         $welcomeView = $this->view('welcome');
@@ -127,5 +128,142 @@ class Phase3DispensingAndPortalTest extends TestCase
         $welcomeView->assertDontSee('id="services"', false);
         $welcomeView->assertDontSee('data-open-booking', false);
         $welcomeView->assertDontSee('data-modal="booking"', false);
+    }
+
+    public function test_optical_frames_stock_is_moved_from_dispensing_to_inventory(): void
+    {
+        $this->withViewErrors([]);
+
+        $admin = new User([
+            'name' => 'Clinic Admin',
+            'email' => 'admin@moaclinic.test',
+            'role' => User::ROLE_ADMIN,
+        ]);
+        $admin->id = 1;
+
+        $frame = new Frame([
+            'sku' => 'MOA-AT-002',
+            'brand' => 'Aether Titanium',
+            'model_name' => 'Aero Square',
+            'category' => 'spectacle',
+            'shape' => 'rectangular',
+            'material' => 'titanium',
+            'color' => 'Brushed Gunmetal',
+            'gender' => 'unisex',
+            'eye_size' => 54,
+            'bridge_size' => 17,
+            'temple_length' => 145,
+            'retail_price' => 5200.00,
+            'stock_quantity' => 13,
+            'reserved_quantity' => 0,
+            'reorder_threshold' => 4,
+        ]);
+        $frame->id = 1;
+
+        $dispensingView = $this->actingAs($admin)->view('admin.dispensing', [
+            'selectedPatient' => null,
+            'patients' => collect(),
+            'services' => collect(),
+            'frames' => collect([$frame]),
+            'activePrescriptions' => collect(),
+            'recentInvoices' => new LengthAwarePaginator(collect(), 0, 10),
+        ]);
+
+        $dispensingView->assertSee('Services &amp; Frames POS', false);
+        $dispensingView->assertSee('Recent optical &amp; service invoices', false);
+        $dispensingView->assertDontSee('Optical frames stock');
+
+        $inventoryView = $this->actingAs($admin)->view('admin.inventory', [
+            'year' => 2026,
+            'search' => '',
+            'categoryFilter' => '',
+            'frames' => collect([$frame]),
+            'items' => collect(),
+            'batches' => collect(),
+            'expiredBatches' => collect(),
+            'expiringSoonBatches' => collect(),
+            'lowStockCount' => 0,
+            'suppliers' => collect(),
+            'purchaseOrders' => collect(),
+            'recentMovements' => collect(),
+            'matrix' => ['months_in_year' => 12, 'item_rows' => [], 'frame_tier_rows' => []],
+            'canViewCosts' => false,
+            'canManageCatalog' => false,
+            'canApproveAdjustments' => false,
+            'valuation' => null,
+            'activeTab' => 'frames',
+        ]);
+
+        $inventoryView->assertSee('Optical Frames Stock (1)');
+        $inventoryView->assertSee('Optical frames stock');
+        $inventoryView->assertSee('Aero Square');
+        $inventoryView->assertSee('13 in stock');
+    }
+
+    public function test_appointment_create_renders_hoverable_service_dropdown_with_details(): void
+    {
+        $service = new ClinicService([
+            'name' => 'Myopia Control',
+            'category' => 'clinical',
+            'duration_minutes' => 30,
+            'fee' => 1500.00,
+            'description' => 'Evidence-based myopia progression management and monitoring for children and young adults.',
+            'is_active' => true,
+        ]);
+        $service->id = 2;
+
+        $view = $this->view('patient.appointments._service-picker', [
+            'services' => collect([$service]),
+        ]);
+
+        $view->assertSee('data-service-picker', false);
+        $view->assertSee('data-service-option', false);
+        $view->assertSee('data-service-detail', false);
+        $view->assertSee('Myopia Control');
+        $view->assertDontSee('30 min');
+        $view->assertSee('Evidence-based myopia progression management and monitoring for children and young adults.');
+    }
+
+    public function test_scheduling_form_has_description_field_and_care_services_fallback_matches_current_services(): void
+    {
+        $this->withViewErrors([]);
+
+        $admin = new User([
+            'name' => 'Clinic Admin',
+            'email' => 'admin@moaclinic.test',
+            'role' => User::ROLE_ADMIN,
+        ]);
+        $admin->id = 1;
+
+        $schedulingView = $this->actingAs($admin)->view('admin.scheduling', [
+            'doctors' => collect(),
+            'selectedDoctor' => null,
+            'weeklySchedule' => \App\Support\BookingRules::defaultWeeklySchedule(),
+            'closedDates' => collect(),
+            'availabilities' => collect(),
+            'leaveBlocks' => collect(),
+            'services' => collect(),
+        ]);
+
+        $schedulingView->assertSee('name="description"', false);
+        $schedulingView->assertSee('Service Description');
+        $schedulingView->assertDontSee('name="duration_minutes"', false);
+        $schedulingView->assertDontSee('Slot Duration');
+        $schedulingView->assertSee('Doctor availability &amp; hours', false);
+        $schedulingView->assertSee('Holidays &amp; constantly closed dates', false);
+        $schedulingView->assertSee('Save Weekly Schedule');
+        $schedulingView->assertSee('Add Closed Date');
+
+        \Illuminate\Support\Facades\Auth::logout();
+
+        $emptyCareServicesView = $this->view('patient.care-services', [
+            'user' => null,
+            'services' => collect(),
+        ]);
+
+        $emptyCareServicesView->assertSee('Pediatric, Strabismus &amp; Vision Therapy', false);
+        $emptyCareServicesView->assertSee('Myopia Control');
+        $emptyCareServicesView->assertSee('Sports Vision');
+        $emptyCareServicesView->assertDontSee('Frame styling');
     }
 }
