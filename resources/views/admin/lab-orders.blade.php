@@ -16,6 +16,13 @@
     </p>
 @endif
 
+@if($errors->any())
+    <div class="admin-validation" role="alert">
+        <strong>Check lab order update:</strong>
+        <span>{{ $errors->first() }}</span>
+    </div>
+@endif
+
 <!-- Pipeline Stage Filter Pills -->
 <div style="display: flex; gap: 10px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 4px;">
     <a href="{{ route('admin.lab-orders') }}" class="button {{ empty($selectedStatus) ? 'button-dark' : 'button-quiet' }}" style="font-size: 12px; padding: 6px 14px;">
@@ -64,9 +71,29 @@
                     <br>
                     <strong>Lenses:</strong> {{ $order->lensCatalog ? $order->lensCatalog->name.' ('.$order->lensCatalog->coating.')' : 'Custom Rx' }}
                     <br>
-                    <strong>Lab Facility:</strong> <span style="color: var(--moa-bronze); font-weight: 600;">{{ $order->lab_vendor }}</span>
+                    <strong>Lab / Supplier:</strong> <span style="color: var(--moa-bronze); font-weight: 600;">{{ $order->lab_vendor }}</span>
+                    @if($order->supplier_email)
+                        · <small style="color: var(--moa-slate);">{{ $order->supplier_email }}</small>
+                    @endif
+                    @if($order->supplier_notified_at)
+                        · <span style="font-size: 11px; color: #0F766E; font-weight: 600;"><i class="bx bx-mail-send"></i> Supplier Emailed {{ $order->supplier_notified_at->format('M d, g:i A') }}</span>
+                    @endif
                     @if($order->estimated_completion_date)
                         · <small style="color: var(--moa-slate);">ETA: {{ $order->estimated_completion_date->format('M d, Y') }}</small>
+                    @endif
+                    @php
+                        $linkedInvoice = $order->invoices->where('payment_status', '!=', 'refunded')->sortByDesc('id')->first();
+                    @endphp
+                    @if($linkedInvoice)
+                        <div style="margin-top: 4px; font-size: 12px;">
+                            <strong>Invoice {{ $linkedInvoice->invoice_number }}:</strong>
+                            @if($linkedInvoice->isPartiallyPaid())
+                                <span style="color: #B45309; font-weight: 700;">50% Down-Payment Paid · Balance Due on Pickup: ₱{{ number_format($linkedInvoice->remainingBalance(), 2) }}</span>
+                                — <a href="{{ route('admin.billing', ['q' => $linkedInvoice->invoice_number]) }}" style="color: #031273; text-decoration: underline; font-weight: 600;">Collect in Billing</a>
+                            @else
+                                <span style="color: #0F766E; font-weight: 600;">Paid in Full (₱{{ number_format($linkedInvoice->patient_payable_amount, 2) }})</span>
+                            @endif
+                        </div>
                     @endif
                 </div>
 
@@ -108,6 +135,14 @@
                     </select>
                     <button type="submit" class="button button-quiet" style="font-size: 11px; padding: 6px 10px;">
                         Update
+                    </button>
+                </form>
+
+                <form method="POST" action="{{ route('admin.lab-orders.email-supplier', $order) }}" style="display: flex; gap: 6px; justify-content: flex-end; align-items: center; margin-top: 8px;">
+                    @csrf
+                    <input type="email" name="supplier_email" value="{{ $order->supplier_email ?? $order->supplier?->email }}" placeholder="supplier@email.com" style="padding: 5px 8px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 11px; width: 170px;">
+                    <button type="submit" class="button button-quiet" style="font-size: 11px; padding: 5px 9px;">
+                        <i class="bx bx-envelope"></i> {{ $order->supplier_notified_at ? 'Resend Email' : 'Email Supplier' }}
                     </button>
                 </form>
             </div>

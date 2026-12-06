@@ -6,6 +6,8 @@ use App\Models\AuditLog;
 use App\Models\Frame;
 use App\Models\InventoryItem;
 use App\Models\Invoice;
+use App\Models\InvoicePayment;
+use App\Models\LabOrder;
 use App\Models\StockMovement;
 use App\Services\InventoryService;
 use Illuminate\Http\Request;
@@ -26,7 +28,7 @@ class BillingController extends Controller
         $methodFilter = trim((string) $request->query('payment_method', ''));
         $search = trim((string) $request->query('q', ''));
 
-        $invoicesQuery = Invoice::with(['patient', 'items', 'creator', 'refundApprover'])
+        $invoicesQuery = Invoice::with(['patient', 'items', 'payments.receiver', 'labOrder', 'creator', 'refundApprover'])
             ->latest('created_at');
 
         if (in_array($methodFilter, [Invoice::METHOD_CASH, Invoice::METHOD_GCASH], true)) {
@@ -56,6 +58,7 @@ class BillingController extends Controller
             ->where('payment_status', Invoice::STATUS_PAID)
             ->count();
         $refundedCount = Invoice::where('payment_status', Invoice::STATUS_REFUNDED)->count();
+        $pendingBalanceCount = Invoice::where('payment_status', Invoice::STATUS_PARTIALLY_PAID)->count();
 
         return view('admin.billing', [
             'invoices' => $invoices,
@@ -66,6 +69,7 @@ class BillingController extends Controller
                 'reconciled_today_count' => $reconciledTodayCount,
                 'unreconciled_count' => $unreconciledCount,
                 'refunded_count' => $refundedCount,
+                'pending_balance_count' => $pendingBalanceCount,
             ],
         ]);
     }
@@ -92,6 +96,94 @@ class BillingController extends Controller
         return back()->with('success', "End-of-day reconciliation complete. {$count} paid transactions balanced and closed.");
     }
 
+    public function collectBalance(Request $request, Invoice $invoice)
+    {
+        Gate::authorize('create', Invoice::class);
+
+        if (! $invoice->isPartiallyPaid()) {
+            return back()->withErrors(['balance' => "Invoice {$invoice->invoice_number} does not have an outstanding pickup balance."]);
+        }
+
+        $validated = $request->validate([
+            'payment_method' => ['required', 'string', 'in:cash,gcash'],
+            'cash_tendered' => ['nullable', 'numeric', 'min:0'],
+            'gcash_reference_number' => ['nullable', 'string', 'max:100', 'required_if:payment_method,gcash'],
+            'gcash_sender_name' => ['nullable', 'string', 'max:150'],
+            'gcash_sender_number' => ['nullable', 'string', 'max:60'],
+            'gcash_receipt' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:8192'],
+            'mark_dispensed' => ['nullable', 'boolean'],
+        ]);
+
+        $balanceDue = $invoice->remainingBalance();
+        $method = $validated['payment_method'];
+        $cashTendered = null;
+        $cashChange = null;
+        $gcashReceiptPath = null;
+
+        if ($method === Invoice::METHOD_CASH) {
+            $cashTendered = isset($validated['cash_tendered']) && $validated['cash_tendered'] !== ''
+                ? round((float) $validated['cash_tendered'], 2)
+                : $balanceDue;
+
+            if ($cashTendered < $balanceDue) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['cash_tendered' => 'Cash tendered (₱' . number_format($cashTendered, 2) . ') cannot be less than remaining pickup balance (₱' . number_format($balanceDue, 2) . ').']);
+            }
+            $cashChange = round($cashTendered - $balanceDue, 2);
+        }
+
+        if ($method === Invoice::METHOD_GCASH && $request->hasFile('gcash_receipt')) {
+            $gcashReceiptPath = Storage::disk('local')->putFile('gcash-receipts', $request->file('gcash_receipt'));
+        }
+
+        DB::transaction(function () use ($request, $invoice, $validated, $balanceDue, $method, $cashTendered, $cashChange, $gcashReceiptPath): void {
+            $gcashRef = $method === Invoice::METHOD_GCASH ? trim((string) ($validated['gcash_reference_number'] ?? '')) : null;
+
+            InvoicePayment::create([
+                'invoice_id' => $invoice->id,
+                'installment_type' => InvoicePayment::TYPE_BALANCE_SETTLEMENT,
+                'amount' => $balanceDue,
+                'payment_method' => $method,
+                'cash_tendered' => $cashTendered,
+                'cash_change' => $cashChange,
+                'gcash_reference_number' => $gcashRef,
+                'gcash_sender_name' => $validated['gcash_sender_name'] ?? null,
+                'gcash_sender_number' => $validated['gcash_sender_number'] ?? null,
+                'gcash_amount' => $method === Invoice::METHOD_GCASH ? $balanceDue : null,
+                'gcash_paid_at' => $method === Invoice::METHOD_GCASH ? now()->format('M d, Y g:i A') : null,
+                'gcash_receipt_path' => $gcashReceiptPath,
+                'received_by' => $request->user()->id,
+                'paid_at' => now(),
+            ]);
+
+            $invoice->update([
+                'total_paid' => $invoice->patient_payable_amount,
+                'balance_due' => 0.00,
+                'payment_status' => Invoice::STATUS_PAID,
+                'payment_method' => $method,
+                'cash_tendered' => $cashTendered,
+                'cash_change' => $cashChange,
+                'gcash_reference_number' => $gcashRef ?: $invoice->gcash_reference_number,
+                'gcash_sender_name' => $validated['gcash_sender_name'] ?? $invoice->gcash_sender_name,
+                'gcash_sender_number' => $validated['gcash_sender_number'] ?? $invoice->gcash_sender_number,
+                'gcash_receipt_path' => $gcashReceiptPath ?: $invoice->gcash_receipt_path,
+            ]);
+
+            if (! empty($validated['mark_dispensed']) && $invoice->labOrder && $invoice->labOrder->status !== LabOrder::STATUS_CANCELLED) {
+                $invoice->labOrder->update([
+                    'status' => LabOrder::STATUS_DISPENSED,
+                    'completed_at' => now(),
+                ]);
+                AuditLog::record($request->user(), 'lab_order.dispensed_at_balance_settlement', $invoice->labOrder);
+            }
+
+            AuditLog::record($request->user(), 'invoice.balance_settled:' . $invoice->invoice_number, $invoice);
+        });
+
+        return back()->with('success', "Remaining balance of ₱" . number_format($balanceDue, 2) . " collected for invoice {$invoice->invoice_number}. Invoice is now Paid in Full.");
+    }
+
     public function approveRefund(Request $request, Invoice $invoice)
     {
         Gate::authorize('approveRefund', Invoice::class);
@@ -103,6 +195,7 @@ class BillingController extends Controller
         DB::transaction(function () use ($request, $invoice, $validated) {
             $invoice->update([
                 'payment_status' => Invoice::STATUS_REFUNDED,
+                'balance_due' => 0.00,
                 'refund_reason' => $validated['refund_reason'],
                 'refund_approved_by' => $request->user()->id,
             ]);

@@ -122,6 +122,16 @@ model ClinicClosedDate {
   @@map("clinic_closed_dates")
 }
 
+model ClinicSetting {
+  id         BigInt    @id @default(autoincrement())
+  key        String    @unique
+  value      String?
+  created_at DateTime?
+  updated_at DateTime?
+
+  @@map("clinic_settings")
+}
+
 model Appointment {
   id               BigInt             @id @default(autoincrement())
   user_id          BigInt
@@ -322,7 +332,11 @@ model LabOrder {
   lensCatalog               LensCatalog? @relation(fields: [lens_catalog_id], references: [id], onDelete: SetNull)
   optician_id               BigInt?
   optician                  User?        @relation("OpticianLabOrders", fields: [optician_id], references: [id], onDelete: SetNull)
+  supplier_id               BigInt?
+  supplier                  Supplier?    @relation(fields: [supplier_id], references: [id], onDelete: SetNull)
   lab_vendor                String       @default("In-House Edging")
+  supplier_email            String?
+  supplier_notified_at      DateTime?
   status                    String       @default("ordered")
   estimated_completion_date DateTime?    @db.Date
   completed_at              DateTime?
@@ -371,6 +385,7 @@ model Invoice {
   discount_amount        Decimal      @default(0.00) @db.Decimal(10, 2)
   patient_payable_amount Decimal      @default(0.00) @db.Decimal(10, 2)
   total_paid             Decimal      @default(0.00) @db.Decimal(10, 2)
+  balance_due            Decimal      @default(0.00) @db.Decimal(10, 2)
   payment_method         String       @default("cash")
   cash_tendered          Decimal?     @db.Decimal(10, 2)
   cash_change            Decimal?     @db.Decimal(10, 2)
@@ -390,10 +405,35 @@ model Invoice {
   created_at             DateTime?
   updated_at             DateTime?
 
-  items InvoiceItem[]
+  items    InvoiceItem[]
+  payments InvoicePayment[]
 
   @@index([patient_id, created_at])
   @@map("invoices")
+}
+
+model InvoicePayment {
+  id                     BigInt    @id @default(autoincrement())
+  invoice_id             BigInt
+  invoice                Invoice   @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  installment_type       String    @default("full")
+  amount                 Decimal   @db.Decimal(10, 2)
+  payment_method         String    @default("cash")
+  cash_tendered          Decimal?  @db.Decimal(10, 2)
+  cash_change            Decimal?  @db.Decimal(10, 2)
+  gcash_reference_number String?
+  gcash_sender_name      String?
+  gcash_sender_number    String?
+  gcash_amount           Decimal?  @db.Decimal(10, 2)
+  gcash_paid_at          String?
+  gcash_receipt_path     String?
+  received_by            BigInt?
+  paid_at                DateTime  @default(now())
+  created_at             DateTime?
+  updated_at             DateTime?
+
+  @@index([invoice_id, paid_at])
+  @@map("invoice_payments")
 }
 
 model InvoiceItem {
@@ -458,6 +498,7 @@ model Supplier {
   frames         Frame[]
   inventoryItems InventoryItem[]
   purchaseOrders PurchaseOrder[]
+  labOrders      LabOrder[]
 
   @@index([name, is_active])
   @@map("suppliers")

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\ClinicService;
+use App\Models\ClinicSetting;
 use App\Models\Frame;
 use App\Models\LabOrder;
 use App\Models\Prescription;
@@ -34,7 +35,7 @@ class PatientController extends Controller
         Appointment::markExpiredAsNoShow();
 
         // Active Lab Orders for Eyewear Tracker
-        $activeLabOrders = LabOrder::with(['frame', 'lensCatalog', 'prescription'])
+        $activeLabOrders = LabOrder::with(['frame', 'lensCatalog', 'prescription', 'invoices'])
             ->where('patient_id', $user->id)
             ->whereIn('status', [
                 LabOrder::STATUS_ORDERED,
@@ -73,6 +74,7 @@ class PatientController extends Controller
             'user' => $request->user(),
             'services' => $services,
             'doctors' => $doctors,
+            'consultationFee' => ClinicSetting::consultationFee(),
             'activeAppointment' => BookingRules::activeAppointmentFor($request->user()),
         ]);
     }
@@ -122,6 +124,7 @@ class PatientController extends Controller
         return view('patient.care-services', [
             'user' => $request->user(),
             'services' => $services,
+            'consultationFee' => ClinicSetting::consultationFee(),
         ]);
     }
 

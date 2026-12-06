@@ -33,7 +33,7 @@ class AppointmentStatusNotification extends Notification
                 ->subject('Your M.O.A appointment has been approved')
                 ->greeting('Hello ' . ($notifiable->name ?? 'Patient') . ',')
                 ->line("Good news! Your appointment request for {$this->appointment->service} on {$schedule} has been approved and added to our Awaiting Arrivals schedule.")
-                ->line('Please arrive 10 minutes before your scheduled time for front-desk check-in.')
+                ->line('Please arrive 30 minutes before your scheduled time for front-desk check-in.')
                 ->action('View Scheduled Appointments', url('/appointments/upcoming'));
         }
 

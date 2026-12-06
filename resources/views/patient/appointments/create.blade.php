@@ -34,7 +34,7 @@
 
     <div class="split-page-grid" style="grid-template-columns: 2fr 1.2fr; gap: 32px;">
         <section class="portal-panel booking-panel" style="padding: 28px;">
-            <form method="POST" action="{{ route('appointments.store', [], false) }}" data-booking-form style="display: flex; flex-direction: column; gap: 20px;">
+            <form method="POST" action="{{ route('appointments.store', [], false) }}" data-booking-form novalidate style="display: flex; flex-direction: column; gap: 20px;">
                 @csrf
                 <input type="hidden" name="replace_existing" value="0" data-replace-flag>
                 <input type="hidden" name="cancellation_reason" value="" data-replace-reason-field>
@@ -45,7 +45,10 @@
                     </div>
 
                     <div style="display: flex; flex-direction: column; gap: 14px;">
-                        @include('patient.appointments._service-picker', ['services' => $services])
+                        @include('patient.appointments._service-picker', [
+                            'services' => $services,
+                            'consultationFee' => $consultationFee ?? \App\Models\ClinicSetting::consultationFee(),
+                        ])
 
                         <label style="display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px;">
                             Doctor / Optometrist
@@ -382,6 +385,39 @@ doctorSelect?.addEventListener('change', async () => {
 });
 
 bookingForm?.addEventListener('submit', (event) => {
+    if (bookingForm.dataset.guardConfirmed === '1') {
+        submitButton.disabled = true;
+        submitButton.setAttribute('aria-busy', 'true');
+        if (submitButton.firstChild) submitButton.firstChild.textContent = '';
+        return;
+    }
+
+    const missing = [];
+    const serviceInput = bookingForm.querySelector('#service_select');
+    const dateValEl = bookingForm.querySelector('[data-slot-date]');
+    const slotSelectEl = bookingForm.querySelector('[data-slot-select]');
+
+    if (!serviceInput || !serviceInput.value.trim()) {
+        missing.push({ el: bookingForm.querySelector('[data-service-trigger]') || serviceInput, label: 'Optical Service' });
+    }
+    if (!dateValEl || !dateValEl.value.trim()) {
+        missing.push({ el: bookingForm.querySelector('.cal-shell') || dateValEl, label: 'Appointment Date' });
+    }
+    if (!slotSelectEl || slotSelectEl.disabled || !slotSelectEl.value.trim()) {
+        slotSelectEl?.classList.add('is-ehr-missing');
+        missing.push({ el: slotSelectEl, label: 'Available Time' });
+    }
+
+    if (missing.length > 0 && window.MOAFormGuard) {
+        event.preventDefault();
+        window.MOAFormGuard.openValidationModal(missing, {
+            kicker: 'Incomplete Appointment Booking',
+            title: 'Please fill all boxes',
+            subtitle: 'Please select a service, date, and available time slot before booking your appointment.',
+        });
+        return;
+    }
+
     const flag = document.querySelector('[data-replace-flag]');
     const modal = document.querySelector('[data-replace-modal]');
     if (modal && flag.value !== '1') {
@@ -391,6 +427,42 @@ bookingForm?.addEventListener('submit', (event) => {
         modal.querySelector('[data-replace-reason]')?.focus();
         return;
     }
+
+    if (window.MOAFormGuard) {
+        event.preventDefault();
+        const escapeB = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const serviceText = bookingForm.querySelector('[data-service-trigger-label]')?.textContent?.trim() || 'Optical Service';
+        const doctorText = doctorSelect?.selectedOptions?.[0]?.textContent?.trim() || 'First Available Doctor / Optometrist';
+        const dateText = dateValEl?.value || '';
+        const slotText = slotSelectEl?.selectedOptions?.[0]?.textContent?.trim() || slotSelectEl?.value || '';
+        const symptomsVal = bookingForm.querySelector('textarea[name="symptoms"]')?.value.trim() || '';
+
+        const rows = [
+            ['Optical Service', serviceText],
+            ['Doctor / Optometrist', doctorText],
+            ['Date', dateText],
+            ['Time Slot', slotText],
+        ];
+        if (symptomsVal) rows.push(['Vision Symptoms', symptomsVal]);
+
+        const summaryHtml = `<table style="width:100%;border-collapse:collapse;font-size:12.5px;">${rows.map(([k, v]) =>
+            `<tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;width:36%;color:#031273;">${escapeB(k)}</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;color:#364772;">${escapeB(v)}</td></tr>`
+        ).join('')}</table>`;
+
+        window.MOAFormGuard.confirmForm(bookingForm, {
+            kicker: 'Ready to Book',
+            title: 'Confirm appointment details',
+            subtitle: 'All required booking details are filled. Please review the details below — are you sure you want to submit this appointment request?',
+            buttonText: 'Confirm & Submit Request',
+            summaryHtml,
+            onConfirm: () => {
+                bookingForm.dataset.guardConfirmed = '1';
+                bookingForm.submit();
+            },
+        });
+        return;
+    }
+
     submitButton.disabled = true;
     submitButton.setAttribute('aria-busy', 'true');
     submitButton.firstChild.textContent = '';
@@ -436,7 +508,6 @@ bookingForm?.addEventListener('submit', (event) => {
     const options = Array.from(picker.querySelectorAll('[data-service-option]'));
     const detail = {
         category: picker.querySelector('[data-detail-category]'),
-        fee: picker.querySelector('[data-detail-fee]'),
         name: picker.querySelector('[data-detail-name]'),
         description: picker.querySelector('[data-detail-description]'),
     };
@@ -446,7 +517,6 @@ bookingForm?.addEventListener('submit', (event) => {
         if (!opt) return;
         options.forEach((btn) => btn.classList.toggle('is-hovered', btn === opt));
         if (detail.category) detail.category.textContent = opt.dataset.category || 'Clinical';
-        if (detail.fee) detail.fee.textContent = opt.dataset.fee || '';
         if (detail.name) detail.name.textContent = opt.dataset.name || '';
         if (detail.description) detail.description.textContent = opt.dataset.description || '';
     };

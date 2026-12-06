@@ -269,7 +269,7 @@
                     <p>All changes require a reason code and write to the immutable ledger. Write-offs &amp; adjustments &gt;5 units require Admin.</p>
                 </div>
             </div>
-            <form method="POST" action="{{ route('admin.inventory.movements.store') }}" style="display: flex; flex-direction: column; gap: 10px;">
+            <form method="POST" action="{{ route('admin.inventory.movements.store') }}" data-form-guard data-guard-kicker="Incomplete Stock Movement" data-confirm-title="Confirm stock movement" data-confirm-button="Record Movement" style="display: flex; flex-direction: column; gap: 10px;">
                 @csrf
                 <input type="hidden" name="_tab" value="catalog">
                 <input type="hidden" name="_year" value="{{ $year }}">
@@ -324,7 +324,7 @@
                     <p>Enter the physical shelf count. Variances &le;5 positive units reconcile immediately; negative/large variances require Admin.</p>
                 </div>
             </div>
-            <form method="POST" action="{{ route('admin.inventory.cycle-count') }}" style="display: flex; flex-direction: column; gap: 10px;">
+            <form method="POST" action="{{ route('admin.inventory.cycle-count') }}" data-form-guard data-guard-kicker="Incomplete Cycle Count" data-confirm-title="Confirm cycle count" data-confirm-button="Submit Cycle Count" style="display: flex; flex-direction: column; gap: 10px;">
                 @csrf
                 <input type="hidden" name="_tab" value="catalog">
                 <input type="hidden" name="_year" value="{{ $year }}">
@@ -368,7 +368,7 @@
                     <details style="position: relative;" data-inv-popover>
                         <summary class="button button-teal" style="cursor: pointer;"><i class="bx bx-plus"></i> New Retail / CL Item</summary>
                         <div style="position: absolute; right: 0; top: 100%; width: min(370px, calc(100vw - 32px)); background: #fff; border: 1px solid #DFD7CD; border-radius: 12px; padding: 16px; box-shadow: 0 10px 28px rgba(0,0,0,0.14); z-index: 30; margin-top: 6px; box-sizing: border-box;">
-                            <form method="POST" action="{{ route('admin.inventory.items.store') }}" style="display: flex; flex-direction: column; gap: 8px;">
+                            <form method="POST" action="{{ route('admin.inventory.items.store') }}" data-form-guard data-guard-kicker="Incomplete Inventory Item" data-confirm-title="Confirm new inventory item" data-confirm-button="Save Item" style="display: flex; flex-direction: column; gap: 8px;">
                                 @csrf
                                 <input type="hidden" name="_tab" value="catalog">
                                 <input type="hidden" name="_year" value="{{ $year }}">
@@ -433,7 +433,7 @@
                     <details style="position: relative;" data-inv-popover>
                         <summary class="button button-quiet" style="cursor: pointer;"><i class="bx bx-plus"></i> New Frame SKU</summary>
                         <div style="position: absolute; right: 0; top: 100%; width: min(370px, calc(100vw - 32px)); background: #fff; border: 1px solid #DFD7CD; border-radius: 12px; padding: 16px; box-shadow: 0 10px 28px rgba(0,0,0,0.14); z-index: 30; margin-top: 6px; box-sizing: border-box;">
-                            <form method="POST" action="{{ route('admin.inventory.frames.store') }}" style="display: flex; flex-direction: column; gap: 8px;">
+                            <form method="POST" action="{{ route('admin.inventory.frames.store') }}" data-form-guard data-guard-kicker="Incomplete Frame SKU" data-confirm-title="Confirm new eyewear frame" data-confirm-button="Save Frame SKU" style="display: flex; flex-direction: column; gap: 8px;">
                                 @csrf
                                 <input type="hidden" name="_tab" value="catalog">
                                 <input type="hidden" name="_year" value="{{ $year }}">
@@ -633,7 +633,7 @@
                 <details style="position: relative;" data-inv-popover>
                     <summary class="button button-teal" style="cursor: pointer;"><i class="bx bx-plus"></i> New Frame SKU</summary>
                     <div style="position: absolute; right: 0; top: 100%; width: min(380px, calc(100vw - 32px)); background: #fff; border: 1px solid #DFD7CD; border-radius: 12px; padding: 18px; box-shadow: 0 10px 28px rgba(0,0,0,0.14); z-index: 30; margin-top: 6px; box-sizing: border-box;">
-                        <form method="POST" action="{{ route('admin.inventory.frames.store') }}" style="display: flex; flex-direction: column; gap: 8px;">
+                        <form method="POST" action="{{ route('admin.inventory.frames.store') }}" data-form-guard data-guard-kicker="Incomplete Frame SKU" data-confirm-title="Confirm new eyewear frame" data-confirm-button="Save Frame SKU" style="display: flex; flex-direction: column; gap: 8px;">
                             @csrf
                             <input type="hidden" name="_tab" value="frames">
                             <input type="hidden" name="_year" value="{{ $year }}">
@@ -850,7 +850,7 @@
             <div class="admin-section-head">
                 <div><h2>Register Supplier</h2><p>Admin-only supplier master directory.</p></div>
             </div>
-            <form method="POST" action="{{ route('admin.inventory.suppliers.store') }}" style="display: flex; flex-direction: column; gap: 8px;">
+            <form method="POST" action="{{ route('admin.inventory.suppliers.store') }}" data-form-guard data-guard-kicker="Incomplete Supplier Form" data-confirm-title="Confirm new supplier" data-confirm-button="Add Supplier" style="display: flex; flex-direction: column; gap: 8px;">
                 @csrf
                 <input type="hidden" name="_tab" value="suppliers">
                 <input type="hidden" name="_year" value="{{ $year }}">
@@ -876,7 +876,7 @@
             <div class="admin-section-head">
                 <div><h2>Create Purchase Order</h2><p>Order restocks from an active supplier.</p></div>
             </div>
-            <form method="POST" action="{{ route('admin.inventory.purchase-orders.store') }}" style="display: flex; flex-direction: column; gap: 8px;">
+            <form method="POST" action="{{ route('admin.inventory.purchase-orders.store') }}" data-form-guard data-guard-kicker="Incomplete Purchase Order" data-confirm-title="Confirm purchase order" data-confirm-button="Issue Purchase Order" style="display: flex; flex-direction: column; gap: 8px;">
                 @csrf
                 <input type="hidden" name="_tab" value="suppliers">
                 <input type="hidden" name="_year" value="{{ $year }}">

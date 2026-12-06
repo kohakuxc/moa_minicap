@@ -189,7 +189,7 @@ class InventoryController extends Controller
             'eye_size' => ['required', 'integer', 'min:30', 'max:75'],
             'bridge_size' => ['required', 'integer', 'min:10', 'max:35'],
             'temple_length' => ['required', 'integer', 'min:100', 'max:170'],
-            'retail_price' => ['required', 'numeric', 'min:0'],
+            'retail_price' => ['required', 'numeric', 'min:2000'],
             'price_tier_label' => ['nullable', 'string', 'max:60'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
             'stock_quantity' => ['required', 'integer', 'min:0'],
@@ -233,7 +233,7 @@ class InventoryController extends Controller
         Gate::authorize('manageCatalog', Frame::class);
 
         $validated = $request->validate([
-            'retail_price' => ['required', 'numeric', 'min:0'],
+            'retail_price' => ['required', 'numeric', 'min:2000'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
             'reorder_threshold' => ['required', 'integer', 'min:0'],
             'price_tier_label' => ['nullable', 'string', 'max:60'],

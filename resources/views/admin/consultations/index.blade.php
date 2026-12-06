@@ -131,6 +131,11 @@
                 <a href="{{ route('admin.clinical', ['consultation_id' => $editingConsultation->id]) }}" class="button arrivals-btn-outline">
                     <i class="bx bx-pulse"></i> Send to EHR &amp; Refraction
                 </a>
+                @if($editingConsultation->patient_id)
+                    <a href="{{ route('admin.dispensing', ['patient_id' => $editingConsultation->patient_id]) }}" class="button arrivals-btn-outline">
+                        <i class="bx bx-cart"></i> Order Frame, Lens &amp; Bill
+                    </a>
+                @endif
             @endif
             <a href="{{ route('admin.consultations.index') }}" class="button arrivals-btn-outline">
                 <i class="bx bx-arrow-back"></i> Back to Waiting List
@@ -668,7 +673,12 @@
                         @if($item->remarks) · <em>{{ \Illuminate\Support\Str::limit($item->remarks, 60) }}</em> @endif
                     </div>
                 </div>
-                <div style="display: flex; gap: 8px; align-items: center;">
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                    @if($item->patient_id)
+                        <a href="{{ route('admin.dispensing', ['patient_id' => $item->patient_id]) }}" class="button button-quiet" style="font-size: 12px; padding: 6px 12px;">
+                            <i class="bx bx-cart"></i> Frame &amp; Billing
+                        </a>
+                    @endif
                     <a href="{{ route('admin.consultations.show', $item) }}" class="button button-quiet" style="font-size: 12px; padding: 6px 12px;">
                         <i class="bx bx-edit-alt"></i> Open
                     </a>
@@ -899,6 +909,10 @@
             };
 
             conForm.addEventListener('submit', (event) => {
+                if (conForm.dataset.guardConfirmed === '1') {
+                    return;
+                }
+
                 const missing = [];
 
                 getCheckedInputs().forEach((el) => {
@@ -912,6 +926,21 @@
                 if (missing.length > 0) {
                     event.preventDefault();
                     openConModal(missing);
+                    return;
+                }
+
+                if (window.MOAFormGuard) {
+                    event.preventDefault();
+                    window.MOAFormGuard.confirmForm(conForm, {
+                        kicker: 'Consultation Complete',
+                        title: 'Confirm consultation details',
+                        subtitle: 'All required consultation boxes are filled. Are you sure you want to save and complete this consultation?',
+                        buttonText: 'Confirm & Save Consultation',
+                        onConfirm: () => {
+                            conForm.dataset.guardConfirmed = '1';
+                            conForm.submit();
+                        },
+                    });
                 }
             });
 

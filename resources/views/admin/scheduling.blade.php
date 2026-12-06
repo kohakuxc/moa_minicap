@@ -101,7 +101,7 @@
             @endif
         </div>
 
-        <form method="POST" action="{{ route('admin.scheduling.weekly.update') }}" style="display: flex; flex-direction: column; gap: 10px;" data-weekly-schedule-form>
+        <form method="POST" action="{{ route('admin.scheduling.weekly.update') }}" style="display: flex; flex-direction: column; gap: 10px;" data-weekly-schedule-form data-form-guard data-confirm-title="Confirm weekly schedule" data-confirm-button="Save Weekly Schedule">
             @csrf
             <input type="hidden" name="doctor_id" value="{{ $selectedDoctor?->id }}">
 
@@ -165,7 +165,7 @@
             </div>
         </div>
 
-        <form method="POST" action="{{ route('admin.scheduling.closed-dates.store') }}" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; background: #FAF7F2; padding: 14px; border-radius: 10px;">
+        <form method="POST" action="{{ route('admin.scheduling.closed-dates.store') }}" data-form-guard data-guard-kicker="Incomplete Closed Date" data-confirm-title="Confirm closed date details" data-confirm-button="Add Closed Date" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; background: #FAF7F2; padding: 14px; border-radius: 10px;">
             @csrf
             <label style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                 Occasion / Reason
@@ -236,7 +236,7 @@
         </div>
     </div>
 
-    <form method="POST" action="{{ route('admin.leave.store') }}" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; margin-bottom: 20px; background: #FAF7F2; padding: 14px; border-radius: 10px;">
+    <form method="POST" action="{{ route('admin.leave.store') }}" data-form-guard data-guard-kicker="Incomplete Leave Block" data-confirm-title="Confirm leave block details" data-confirm-button="Register Leave Block" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; margin-bottom: 20px; background: #FAF7F2; padding: 14px; border-radius: 10px;">
         @csrf
         <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
             Doctor
@@ -287,16 +287,30 @@
     </div>
 </section>
 
-<!-- 4. Clinic Services & Pricing -->
+<!-- 4. Doctor Consultation Fee & Clinical Services -->
 <section class="admin-panel" style="margin-top: 24px;">
     <div class="admin-section-head">
         <div>
-            <h2>Optical services &amp; pricing</h2>
-            <p>Define clinic services and standard pricing.</p>
+            <h2>Doctor consultation fee &amp; clinical services</h2>
+            <p>Set the standard doctor / consultation fee per visit and manage offered clinical services (no separate service fees).</p>
         </div>
     </div>
 
-    <form method="POST" action="{{ route('admin.services.store') }}" style="display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 12px; align-items: end; background: #FAF7F2; padding: 16px; border-radius: 12px; margin-bottom: 20px;">
+    <form method="POST" action="{{ route('admin.scheduling.consultation-fee.update') }}" data-form-guard data-guard-kicker="Incomplete Consultation Fee" data-confirm-title="Confirm consultation fee" data-confirm-button="Save Consultation Fee" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: rgba(100, 188, 180, 0.1); border: 1px solid rgba(100, 188, 180, 0.35); padding: 14px 16px; border-radius: 12px; margin-bottom: 16px;">
+        @csrf
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; min-width: 220px;">
+            Doctor / Consultation Fee (PHP)
+            <input type="number" step="0.01" min="0" name="consultation_fee" value="{{ number_format((float) ($consultationFee ?? \App\Models\ClinicSetting::DEFAULT_CONSULTATION_FEE), 2, '.', '') }}" required style="padding: 8px 10px; border: 1px solid #D5CBC0; border-radius: 8px; background: #fff;">
+        </label>
+        <button class="button button-teal" type="submit" style="padding: 9px 18px;">
+            Save Consultation Fee
+        </button>
+        <small style="color: var(--moa-slate); font-size: 12px; flex: 1 1 260px;">
+            Applied once per consultation visit in Dispensing &amp; Billing POS and shown to patients as the standard doctor fee.
+        </small>
+    </form>
+
+    <form method="POST" action="{{ route('admin.services.store') }}" data-form-guard data-guard-kicker="Incomplete Service Form" data-confirm-title="Confirm new optical service" data-confirm-button="Save Service" style="display: grid; grid-template-columns: 2fr 1fr auto; gap: 12px; align-items: end; background: #FAF7F2; padding: 16px; border-radius: 12px; margin-bottom: 20px;">
         @csrf
         <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
             Service Name
@@ -309,10 +323,6 @@
                 <option value="optical">Optical / Dispensing</option>
                 <option value="consultation">Consultation</option>
             </select>
-        </label>
-        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-            Fee (PHP)
-            <input type="number" step="0.01" name="fee" value="850.00" required style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px;">
         </label>
         <button class="button button-dark" type="submit" style="padding: 9px 18px;">
             Save Service <i class="bx bx-plus"></i>
@@ -329,7 +339,6 @@
                 <tr>
                     <th>Service Name</th>
                     <th>Category</th>
-                    <th>Consultation Fee</th>
                     <th>Status</th>
                     <th>Action</th>
                 </tr>
@@ -342,7 +351,6 @@
                         @if($svc->description)<br><small style="color: var(--moa-slate);">{{ Str::limit($svc->description, 80) }}</small>@endif
                     </td>
                     <td><span class="staff-role-badge">{{ ucfirst($svc->category) }}</span></td>
-                    <td>₱{{ number_format($svc->fee, 2) }}</td>
                     <td>
                         <span class="record-status" style="background: {{ $svc->is_active ? 'rgba(100, 188, 180, 0.18)' : '#eee' }}; color: {{ $svc->is_active ? '#164e63' : '#777' }};">
                             {{ $svc->is_active ? 'Active' : 'Inactive' }}

@@ -38,7 +38,7 @@
             @endif
         </div>
 
-        <form method="POST" action="{{ route('admin.profile.update') }}" style="display: flex; flex-direction: column; gap: 16px;">
+        <form method="POST" action="{{ route('admin.profile.update') }}" data-form-guard data-guard-kicker="Incomplete Profile Form" data-confirm-title="Confirm profile updates" data-confirm-button="Save Profile" style="display: flex; flex-direction: column; gap: 16px;">
             @csrf
             @method('PATCH')
 

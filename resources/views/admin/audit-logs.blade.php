@@ -40,7 +40,6 @@
             <select name="role" style="padding: 8px 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
                 <option value="">All Roles</option>
                 <option value="admin" @selected($filters['role'] === 'admin')>Admin</option>
-                <option value="doctor" @selected($filters['role'] === 'doctor')>Doctor</option>
                 <option value="optometrist" @selected($filters['role'] === 'optometrist')>Optometrist</option>
                 <option value="receptionist" @selected($filters['role'] === 'receptionist')>Receptionist</option>
                 <option value="patient" @selected($filters['role'] === 'patient')>Patient</option>

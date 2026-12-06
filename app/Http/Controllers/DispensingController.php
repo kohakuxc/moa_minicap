@@ -4,15 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\ClinicService;
+use App\Models\ClinicSetting;
 use App\Models\Frame;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
+use App\Models\InvoicePayment;
 use App\Models\LabOrder;
 use App\Models\QueueTicket;
 use App\Models\StockMovement;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Policies\InventoryPolicy;
 use App\Services\InventoryService;
+use App\Services\SupplierOrderNotifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -22,7 +26,8 @@ use Illuminate\Support\Str;
 class DispensingController extends Controller
 {
     public function __construct(
-        protected InventoryService $inventoryService
+        protected InventoryService $inventoryService,
+        protected SupplierOrderNotifier $supplierOrderNotifier
     ) {}
 
     public function index(Request $request)
@@ -35,12 +40,17 @@ class DispensingController extends Controller
         $patients = User::where('role', User::ROLE_PATIENT)->orderBy('name')->get(['id', 'name', 'email', 'phone']);
         $services = ClinicService::where('is_active', true)->orderBy('category')->orderBy('name')->get();
         $frames = Frame::where('is_active', true)->orderBy('brand')->orderBy('model_name')->get();
+        $suppliers = Supplier::where('is_active', true)->orderBy('name')->get(['id', 'name', 'contact_person', 'email']);
+        $dispensingQueue = QueueTicket::with(['patient', 'clinicService'])
+            ->where('status', QueueTicket::STATUS_DISPENSING)
+            ->orderBy('check_in_time')
+            ->get();
 
         $activePrescriptions = $selectedPatient
             ? $selectedPatient->prescriptions()->latest('issued_at')->take(4)->get()
             : collect();
 
-        $recentInvoices = Invoice::with(['patient', 'items', 'labOrder'])
+        $recentInvoices = Invoice::with(['patient', 'items', 'payments', 'labOrder'])
             ->latest('created_at')
             ->paginate(10);
 
@@ -49,8 +59,11 @@ class DispensingController extends Controller
             'patients' => $patients,
             'services' => $services,
             'frames' => $frames,
+            'suppliers' => $suppliers,
+            'dispensingQueue' => $dispensingQueue,
             'activePrescriptions' => $activePrescriptions,
             'recentInvoices' => $recentInvoices,
+            'consultationFee' => ClinicSetting::consultationFee(),
         ]);
     }
 
@@ -70,7 +83,7 @@ class DispensingController extends Controller
             'eye_size' => ['required', 'integer', 'min:30', 'max:75'],
             'bridge_size' => ['required', 'integer', 'min:10', 'max:35'],
             'temple_length' => ['required', 'integer', 'min:100', 'max:170'],
-            'retail_price' => ['required', 'numeric', 'min:0'],
+            'retail_price' => ['required', 'numeric', 'min:2000'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
             'stock_quantity' => ['required', 'integer', 'min:0'],
             'reorder_threshold' => ['required', 'integer', 'min:1'],
@@ -148,7 +161,8 @@ class DispensingController extends Controller
             'frame_ids.*' => ['integer', 'exists:frames,id'],
             'custom_lens_enabled' => ['nullable', 'boolean'],
             'custom_lens_description' => ['nullable', 'string', 'max:200', 'required_if:custom_lens_enabled,1'],
-            'custom_lens_price' => ['nullable', 'numeric', 'min:0', 'required_if:custom_lens_enabled,1'],
+            'custom_lens_price' => ['nullable', 'numeric', 'min:6000', 'required_if:custom_lens_enabled,1'],
+            'payment_plan' => ['nullable', 'string', 'in:full,down_payment'],
             'payment_method' => ['required', 'string', 'in:cash,gcash'],
             'cash_tendered' => ['nullable', 'numeric', 'min:0'],
             'gcash_reference_number' => ['nullable', 'string', 'max:100', 'required_if:payment_method,gcash'],
@@ -158,6 +172,8 @@ class DispensingController extends Controller
             'gcash_paid_at' => ['nullable', 'string', 'max:100'],
             'gcash_receipt' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:8192'],
             'send_to_lab' => ['nullable', 'boolean'],
+            'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
+            'supplier_email' => ['nullable', 'email', 'max:255'],
             'lab_vendor' => ['nullable', 'string', 'max:120'],
             'lab_notes' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -175,12 +191,14 @@ class DispensingController extends Controller
             ->filter()
             ->values();
 
+        $consultationFeeAmount = ClinicSetting::consultationFee();
+        $includeConsultationFee = $consultationFeeAmount > 0;
         $customLensEnabled = (bool) ($validated['custom_lens_enabled'] ?? false);
 
-        if ($serviceIds->isEmpty() && $frameIds->isEmpty() && ! $customLensEnabled) {
+        if (! $includeConsultationFee && $serviceIds->isEmpty() && $frameIds->isEmpty() && ! $customLensEnabled) {
             return back()
                 ->withInput()
-                ->withErrors(['items' => 'Select at least one clinic service or frame to generate an invoice.']);
+                ->withErrors(['items' => 'Select at least one billable item or configure a Doctor / Consultation Fee to generate an invoice.']);
         }
 
         $patient = User::findOrFail($validated['patient_id']);
@@ -203,7 +221,13 @@ class DispensingController extends Controller
             ->map(fn (int $qty, int $fId): float => (float) $framesById->get($fId)->retail_price * $qty)
             ->sum();
         $customLensPrice = $customLensEnabled ? round((float) ($validated['custom_lens_price'] ?? 0), 2) : 0.0;
-        $subtotal = round($servicesSubtotal + $framesSubtotal + $customLensPrice, 2);
+        $subtotal = round($consultationFeeAmount + $servicesSubtotal + $framesSubtotal + $customLensPrice, 2);
+
+        $hasGlassesOrder = $frameCounts->isNotEmpty() || $customLensEnabled;
+        $isDownPayment = ($validated['payment_plan'] ?? 'full') === 'down_payment' && $hasGlassesOrder;
+        $amountDueNow = $isDownPayment ? round($subtotal / 2, 2) : $subtotal;
+        $balanceDue = round($subtotal - $amountDueNow, 2);
+        $paymentStatus = $balanceDue > 0 ? Invoice::STATUS_PARTIALLY_PAID : Invoice::STATUS_PAID;
 
         $paymentMethod = $validated['payment_method'];
         $cashTendered = null;
@@ -213,34 +237,43 @@ class DispensingController extends Controller
         if ($paymentMethod === Invoice::METHOD_CASH) {
             $cashTendered = isset($validated['cash_tendered']) && $validated['cash_tendered'] !== ''
                 ? round((float) $validated['cash_tendered'], 2)
-                : $subtotal;
+                : $amountDueNow;
 
-            if ($cashTendered < $subtotal) {
+            if ($cashTendered < $amountDueNow) {
                 return back()
                     ->withInput()
-                    ->withErrors(['cash_tendered' => 'Cash tendered (₱' . number_format($cashTendered, 2) . ') cannot be less than total due (₱' . number_format($subtotal, 2) . ').']);
+                    ->withErrors(['cash_tendered' => 'Cash tendered (₱' . number_format($cashTendered, 2) . ') cannot be less than amount due now (₱' . number_format($amountDueNow, 2) . ').']);
             }
-            $cashChange = round($cashTendered - $subtotal, 2);
+            $cashChange = round($cashTendered - $amountDueNow, 2);
         }
 
         if ($paymentMethod === Invoice::METHOD_GCASH && $request->hasFile('gcash_receipt')) {
             $gcashReceiptPath = Storage::disk('local')->putFile('gcash-receipts', $request->file('gcash_receipt'));
         }
 
-        $invoice = DB::transaction(function () use (
+        $supplier = ! empty($validated['supplier_id']) ? Supplier::find($validated['supplier_id']) : null;
+
+        $result = DB::transaction(function () use (
             $request,
             $validated,
             $patient,
+            $includeConsultationFee,
+            $consultationFeeAmount,
             $services,
             $frameCounts,
             $framesById,
             $customLensEnabled,
             $customLensPrice,
             $subtotal,
+            $isDownPayment,
+            $amountDueNow,
+            $balanceDue,
+            $paymentStatus,
             $paymentMethod,
             $cashTendered,
             $cashChange,
-            $gcashReceiptPath
+            $gcashReceiptPath,
+            $supplier
         ) {
             $invoiceNumber = 'INV-' . date('Ymd') . '-' . strtoupper(Str::random(5));
 
@@ -250,7 +283,8 @@ class DispensingController extends Controller
                 'subtotal' => $subtotal,
                 'discount_amount' => 0.00,
                 'patient_payable_amount' => $subtotal,
-                'total_paid' => $subtotal,
+                'total_paid' => $amountDueNow,
+                'balance_due' => $balanceDue,
                 'payment_method' => $paymentMethod,
                 'cash_tendered' => $cashTendered,
                 'cash_change' => $cashChange,
@@ -260,9 +294,38 @@ class DispensingController extends Controller
                 'gcash_amount' => $paymentMethod === Invoice::METHOD_GCASH && isset($validated['gcash_amount']) && $validated['gcash_amount'] !== '' ? round((float) $validated['gcash_amount'], 2) : null,
                 'gcash_paid_at' => $paymentMethod === Invoice::METHOD_GCASH ? ($validated['gcash_paid_at'] ?? null) : null,
                 'gcash_receipt_path' => $gcashReceiptPath,
-                'payment_status' => Invoice::STATUS_PAID,
+                'payment_status' => $paymentStatus,
                 'created_by' => $request->user()->id,
             ]);
+
+            InvoicePayment::create([
+                'invoice_id' => $inv->id,
+                'installment_type' => $isDownPayment ? InvoicePayment::TYPE_DOWN_PAYMENT : InvoicePayment::TYPE_FULL,
+                'amount' => $amountDueNow,
+                'payment_method' => $paymentMethod,
+                'cash_tendered' => $cashTendered,
+                'cash_change' => $cashChange,
+                'gcash_reference_number' => $inv->gcash_reference_number,
+                'gcash_sender_name' => $inv->gcash_sender_name,
+                'gcash_sender_number' => $inv->gcash_sender_number,
+                'gcash_amount' => $inv->gcash_amount,
+                'gcash_paid_at' => $inv->gcash_paid_at,
+                'gcash_receipt_path' => $gcashReceiptPath,
+                'received_by' => $request->user()->id,
+                'paid_at' => now(),
+            ]);
+
+            if ($includeConsultationFee) {
+                InvoiceItem::create([
+                    'invoice_id' => $inv->id,
+                    'item_type' => 'consultation',
+                    'item_id' => null,
+                    'description' => 'Doctor / Consultation Fee',
+                    'quantity' => 1,
+                    'unit_price' => $consultationFeeAmount,
+                    'line_total' => $consultationFeeAmount,
+                ]);
+            }
 
             foreach ($services as $service) {
                 InvoiceItem::create([
@@ -315,23 +378,30 @@ class DispensingController extends Controller
                 ]);
             }
 
-            if ($primaryFrame && ! empty($validated['send_to_lab'])) {
+            $labOrder = null;
+            if (($primaryFrame || $customLensEnabled) && ! empty($validated['send_to_lab'])) {
                 $labOrderNumber = 'LAB-' . date('Ymd') . '-' . strtoupper(Str::random(4));
                 $labNotesParts = array_filter([
                     $customLensEnabled ? 'Quoted Lens: ' . trim((string) $validated['custom_lens_description']) : null,
                     $validated['lab_notes'] ?? null,
                 ]);
 
+                $resolvedSupplier = $supplier ?: ($primaryFrame?->supplier);
+                $supplierName = $resolvedSupplier?->name ?: ($validated['lab_vendor'] ?: 'External Lens Supplier');
+                $supplierEmail = trim((string) ($validated['supplier_email'] ?? $resolvedSupplier?->email ?? '')) ?: null;
+
                 $labOrder = LabOrder::create([
                     'order_number' => $labOrderNumber,
                     'patient_id' => $patient->id,
                     'prescription_id' => $validated['prescription_id'] ?? null,
-                    'frame_id' => $primaryFrame->id,
+                    'frame_id' => $primaryFrame?->id,
                     'lens_catalog_id' => null,
                     'optician_id' => $request->user()->id,
-                    'lab_vendor' => $validated['lab_vendor'] ?: 'In-House Edging',
+                    'supplier_id' => $resolvedSupplier?->id,
+                    'lab_vendor' => $supplierName,
+                    'supplier_email' => $supplierEmail,
                     'status' => LabOrder::STATUS_ORDERED,
-                    'estimated_completion_date' => now()->addDays(3)->toDateString(),
+                    'estimated_completion_date' => now()->addDays(max(3, (int) ($resolvedSupplier?->lead_time_days ?? 3)))->toDateString(),
                     'lab_notes' => $labNotesParts ? implode(' | ', $labNotesParts) : null,
                 ]);
 
@@ -357,10 +427,25 @@ class DispensingController extends Controller
 
             AuditLog::record($request->user(), 'invoice.dispensed_and_paid', $inv);
 
-            return $inv;
+            return ['invoice' => $inv, 'labOrder' => $labOrder];
         });
 
+        $invoice = $result['invoice'];
+        $labOrder = $result['labOrder'];
+
+        $supplierMailNotice = '';
+        if ($labOrder && filled($labOrder->supplier_email)) {
+            $mailResult = $this->supplierOrderNotifier->sendOrderEmail($labOrder, $request->user());
+            $supplierMailNotice = $mailResult['sent']
+                ? " Supplier request emailed to {$mailResult['recipient']}."
+                : " Supplier order {$labOrder->order_number} saved, but email failed ({$mailResult['error']}). You can resend it from Lens Status.";
+        }
+
+        $paymentNote = $invoice->isPartiallyPaid()
+            ? ' 50% down-payment (₱' . number_format((float) $invoice->total_paid, 2) . ') recorded; remaining pickup balance is ₱' . number_format($invoice->remainingBalance(), 2) . '.'
+            : '';
+
         return redirect()->route('admin.dispensing')
-            ->with('success', "Billing complete! Invoice #{$invoice->invoice_number} generated for {$patient->name}.");
+            ->with('success', "Billing complete! Invoice #{$invoice->invoice_number} generated for {$patient->name}.{$paymentNote}{$supplierMailNotice}");
     }
 }

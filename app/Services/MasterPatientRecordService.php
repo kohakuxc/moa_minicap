@@ -227,7 +227,7 @@ class MasterPatientRecordService
             if (filled($clinicService->category)) {
                 $parts[] = 'Category: ' . ucfirst(str_replace('_', ' ', $clinicService->category));
             }
-            if ($clinicService->fee !== null) {
+            if ((float) $clinicService->fee > 0) {
                 $parts[] = 'Fee: PHP ' . number_format((float) $clinicService->fee, 2);
             }
         }

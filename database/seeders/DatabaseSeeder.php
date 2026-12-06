@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\ClinicService;
+use App\Models\ClinicSetting;
 use App\Models\DoctorAvailability;
 use App\Models\Frame;
 use App\Models\LensCatalog;
@@ -39,10 +40,10 @@ class DatabaseSeeder extends Seeder
             'profile_completed_at' => now(),
         ]);
 
-        // Single active clinic doctor (Dr. MOA)
+        // Single active clinic optometrist / doctor (Dr. MOA)
         $doctor = User::updateOrCreate(['email' => 'doctor@moa.test'], [
             'name' => 'Dr. MOA',
-            'role' => User::ROLE_DOCTOR,
+            'role' => User::ROLE_OPTOMETRIST,
             'phone' => '555-0100',
             'password' => Hash::make('password'),
             'email_verified_at' => now(),
@@ -67,14 +68,16 @@ class DatabaseSeeder extends Seeder
             'ends_at' => $nextWeekday->copy()->addHours(8),
         ]);
 
-        // 2. Specialized Clinic Services (Fixed at ₱1,500.00)
+        // 2. Clinic Consultation Fee & Specialized Clinical Services (services have no separate fee)
+        ClinicSetting::setValue(ClinicSetting::KEY_CONSULTATION_FEE, '1500.00');
+
         $services = [
             [
                 'name' => 'Pediatric, Strabismus & Vision Therapy',
                 'slug' => 'pediatric-strabismus-vision-therapy',
                 'category' => 'clinical',
                 'duration_minutes' => 30,
-                'fee' => 1500.00,
+                'fee' => 0.00,
                 'description' => 'Eye checkups for children, evaluation of crossed or misaligned eyes (strabismus), eye teaming tests, and guided vision therapy exercises.',
                 'is_active' => true,
             ],
@@ -83,7 +86,7 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'myopia-control',
                 'category' => 'clinical',
                 'duration_minutes' => 30,
-                'fee' => 1500.00,
+                'fee' => 0.00,
                 'description' => 'Specialized nearsightedness care for children and young adults to help slow down prescription increases through regular monitoring and tailored lens options.',
                 'is_active' => true,
             ],
@@ -92,7 +95,7 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'scleral-corneal-gp-contact-lenses',
                 'category' => 'clinical',
                 'duration_minutes' => 30,
-                'fee' => 1500.00,
+                'fee' => 0.00,
                 'description' => 'Custom-fitted specialty hard (rigid gas-permeable) and scleral contact lenses designed for keratoconus, high astigmatism, and irregular corneas.',
                 'is_active' => true,
             ],
@@ -101,7 +104,7 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'low-vision',
                 'category' => 'clinical',
                 'duration_minutes' => 30,
-                'fee' => 1500.00,
+                'fee' => 0.00,
                 'description' => 'Practical vision assessment and personalized recommendations for magnifiers, telescopes, and assistive tools to help make daily reading and tasks easier.',
                 'is_active' => true,
             ],
@@ -110,7 +113,7 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'prosthetic-artificial-eye',
                 'category' => 'clinical',
                 'duration_minutes' => 30,
-                'fee' => 1500.00,
+                'fee' => 0.00,
                 'description' => 'Consultation, custom fitting, professional polishing, and eye socket health checkups for ocular prosthetics (artificial eyes).',
                 'is_active' => true,
             ],
@@ -119,7 +122,7 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'color-vision',
                 'category' => 'clinical',
                 'duration_minutes' => 30,
-                'fee' => 1500.00,
+                'fee' => 0.00,
                 'description' => 'Detailed testing for color vision deficiency (color blindness), including screenings required for school, licensing, or employment.',
                 'is_active' => true,
             ],
@@ -128,7 +131,7 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'depth-perception',
                 'category' => 'clinical',
                 'duration_minutes' => 30,
-                'fee' => 1500.00,
+                'fee' => 0.00,
                 'description' => 'Binocular 3D depth perception (stereopsis) testing for visual comfort, clinical evaluation, and workplace or licensing clearance.',
                 'is_active' => true,
             ],
@@ -137,7 +140,7 @@ class DatabaseSeeder extends Seeder
                 'slug' => 'sports-vision',
                 'category' => 'clinical',
                 'duration_minutes' => 30,
-                'fee' => 1500.00,
+                'fee' => 0.00,
                 'description' => 'Vision evaluation and training focused on tracking moving targets, hand-eye coordination, contrast sensitivity, and reaction speed for athletes.',
                 'is_active' => true,
             ],

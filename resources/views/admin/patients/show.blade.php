@@ -176,7 +176,7 @@
         <summary style="cursor: pointer; font-weight: 700; color: var(--moa-bronze); font-size: 13px;">
             + Issue New Quick Prescription for {{ $patient->name }}
         </summary>
-        <form method="POST" action="{{ route('admin.prescriptions.store', $patient) }}" class="prescription-form" data-admin-form style="margin-top: 12px;">
+        <form method="POST" action="{{ route('admin.prescriptions.store', $patient) }}" class="prescription-form" data-admin-form data-form-guard data-guard-kicker="Incomplete Prescription" data-confirm-title="Confirm prescription details" data-confirm-button="Save & Sign Prescription" style="margin-top: 12px;">
             @csrf
             <div class="prescription-form-grid">
                 <label>Eye<select name="eye" required><option value="OD">OD · Right</option><option value="OS">OS · Left</option></select></label>

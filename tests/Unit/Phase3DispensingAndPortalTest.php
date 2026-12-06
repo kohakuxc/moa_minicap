@@ -5,9 +5,12 @@ namespace Tests\Unit;
 use App\Models\ClinicService;
 use App\Models\Frame;
 use App\Models\Invoice;
+use App\Models\InvoicePayment;
 use App\Models\LabOrder;
 use App\Models\LensCatalog;
+use App\Models\Supplier;
 use App\Models\User;
+use App\Notifications\GlassesReadyForPickupNotification;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -118,6 +121,9 @@ class Phase3DispensingAndPortalTest extends TestCase
         ]);
 
         $careServicesView->assertSee('Comprehensive Eye Exam');
+        $careServicesView->assertSee('Doctor / Consultation Fee');
+        $careServicesView->assertSee('₱1,500.00');
+        $careServicesView->assertDontSee('850.00');
         $careServicesView->assertDontSee('45 Minutes');
         $careServicesView->assertSee('href="/register"', false);
 
@@ -165,11 +171,26 @@ class Phase3DispensingAndPortalTest extends TestCase
             'patients' => collect(),
             'services' => collect(),
             'frames' => collect([$frame]),
+            'suppliers' => collect(),
+            'dispensingQueue' => collect(),
             'activePrescriptions' => collect(),
             'recentInvoices' => new LengthAwarePaginator(collect(), 0, 10),
         ]);
 
         $dispensingView->assertSee('Services &amp; Frames POS', false);
+        $dispensingView->assertSee('Doctor / Consultation Fee');
+        $dispensingView->assertSee('Required');
+        $dispensingView->assertDontSee('name="include_consultation_fee"', false);
+        $dispensingView->assertSee('50% Down-Payment (Half Now)');
+        $dispensingView->assertSee('Order Specialty Prescription Lens from Supplier');
+        $dispensingView->assertSee('Starts at ₱6,000.00+');
+        $dispensingView->assertSee('Supplier Email (Direct Request)');
+        $dispensingView->assertSee('₱1,500.00');
+        $dispensingView->assertSee('id="pos_validation_modal"', false);
+        $dispensingView->assertSee('id="pos_confirm_modal"', false);
+        $dispensingView->assertSee('Please fill all boxes');
+        $dispensingView->assertSee('Fill Missing Boxes');
+        $dispensingView->assertSee('Confirm all details');
         $dispensingView->assertSee('Recent optical &amp; service invoices', false);
         $dispensingView->assertDontSee('Optical frames stock');
 
@@ -220,6 +241,9 @@ class Phase3DispensingAndPortalTest extends TestCase
         $view->assertSee('data-service-option', false);
         $view->assertSee('data-service-detail', false);
         $view->assertSee('Myopia Control');
+        $view->assertSee('Doctor / Consultation Fee:');
+        $view->assertSee('₱1,500.00');
+        $view->assertDontSee('Myopia Control — ₱1,500.00');
         $view->assertDontSee('30 min');
         $view->assertSee('Evidence-based myopia progression management and monitoring for children and young adults.');
     }
@@ -245,6 +269,10 @@ class Phase3DispensingAndPortalTest extends TestCase
             'services' => collect(),
         ]);
 
+        $schedulingView->assertSee('name="consultation_fee"', false);
+        $schedulingView->assertSee('Save Consultation Fee');
+        $schedulingView->assertDontSee('name="fee"', false);
+        $schedulingView->assertDontSee('Consultation Fee</th>', false);
         $schedulingView->assertSee('name="description"', false);
         $schedulingView->assertSee('Service Description');
         $schedulingView->assertDontSee('name="duration_minutes"', false);
@@ -253,6 +281,9 @@ class Phase3DispensingAndPortalTest extends TestCase
         $schedulingView->assertSee('Holidays &amp; constantly closed dates', false);
         $schedulingView->assertSee('Save Weekly Schedule');
         $schedulingView->assertSee('Add Closed Date');
+        $schedulingView->assertSee('data-form-guard', false);
+        $schedulingView->assertSee('id="shared_form_validation_modal"', false);
+        $schedulingView->assertSee('id="shared_form_confirm_modal"', false);
 
         \Illuminate\Support\Facades\Auth::logout();
 
@@ -265,5 +296,145 @@ class Phase3DispensingAndPortalTest extends TestCase
         $emptyCareServicesView->assertSee('Myopia Control');
         $emptyCareServicesView->assertSee('Sports Vision');
         $emptyCareServicesView->assertDontSee('Frame styling');
+
+        $staffView = $this->actingAs($admin)->view('admin.staff', [
+            'staffMembers' => collect(),
+            'stats' => [
+                'total_staff' => 0,
+                'total_admins' => 0,
+                'total_clinical' => 0,
+                'total_reception' => 0,
+            ],
+            'currentUser' => $admin,
+        ]);
+
+        $staffView->assertSee('Optometrist (Consultations, Clinical EHR, Examinations, Rx)');
+        $staffView->assertDontSee('Doctor (Consultations');
+        $staffView->assertDontSee('value="doctor"', false);
+    }
+
+    public function test_downpayment_balance_pickup_notification_and_supplier_email_render_cleanly(): void
+    {
+        $this->withViewErrors([]);
+
+        $optometrist = new User([
+            'name' => 'Dr. MOA Optometrist',
+            'email' => 'optometrist@moaclinic.test',
+            'role' => User::ROLE_OPTOMETRIST,
+        ]);
+        $optometrist->id = 10;
+
+        $patient = new User([
+            'name' => 'Jane Doe',
+            'email' => 'jane@example.com',
+            'role' => User::ROLE_PATIENT,
+        ]);
+        $patient->id = 11;
+
+        $supplier = new Supplier([
+            'name' => 'Essilor Specialty Lab',
+            'email' => 'orders@essilor.test',
+            'contact_person' => 'Lab Desk',
+        ]);
+        $supplier->id = 3;
+
+        $frame = new Frame([
+            'sku' => 'MOA-2000',
+            'brand' => 'Aether',
+            'model_name' => 'Kuro',
+            'color' => 'black',
+            'eye_size' => 52,
+            'bridge_size' => 18,
+            'temple_length' => 142,
+            'retail_price' => 2500.00,
+        ]);
+        $frame->id = 4;
+
+        $invoice = new Invoice([
+            'invoice_number' => 'INV-20261206-DP001',
+            'subtotal' => 10000.00,
+            'patient_payable_amount' => 10000.00,
+            'total_paid' => 5000.00,
+            'balance_due' => 5000.00,
+            'payment_method' => Invoice::METHOD_CASH,
+            'payment_status' => Invoice::STATUS_PARTIALLY_PAID,
+        ]);
+        $invoice->id = 20;
+        $invoice->created_at = now();
+        $invoice->setRelation('patient', $patient);
+        $invoice->setRelation('items', collect());
+        $invoice->setRelation('creator', $optometrist);
+
+        $downPayment = new InvoicePayment([
+            'installment_type' => InvoicePayment::TYPE_DOWN_PAYMENT,
+            'amount' => 5000.00,
+            'payment_method' => Invoice::METHOD_CASH,
+            'paid_at' => now(),
+        ]);
+        $this->assertSame('50% Down-Payment', $downPayment->installmentLabel());
+
+        $invoice->setRelation('payments', collect([$downPayment]));
+        $this->assertTrue($invoice->isPartiallyPaid());
+        $this->assertSame(5000.0, $invoice->remainingBalance());
+
+        $order = new LabOrder([
+            'order_number' => 'LAB-20261206-ABCD',
+            'lab_vendor' => 'Essilor Specialty Lab',
+            'supplier_email' => 'orders@essilor.test',
+            'status' => LabOrder::STATUS_READY_FOR_PICKUP,
+            'lab_notes' => 'Quoted Lens: 1.67 High-Index AR (₱6,000)',
+            'estimated_completion_date' => now()->addDays(3),
+        ]);
+        $order->id = 30;
+        $order->created_at = now();
+        $order->setRelation('patient', $patient);
+        $order->setRelation('optician', $optometrist);
+        $order->setRelation('supplier', $supplier);
+        $order->setRelation('frame', $frame);
+        $order->setRelation('invoices', collect([$invoice]));
+
+        $invoice->setRelation('labOrder', $order);
+
+        $pickupNotification = new GlassesReadyForPickupNotification($order, 5000.00, $invoice->invoice_number);
+        $payload = $pickupNotification->toArray($patient);
+        $this->assertSame('Glasses Ready for Pickup', $payload['title']);
+        $this->assertStringContainsString('5,000.00', $payload['message']);
+
+        $supplierEmailView = $this->view('emails.supplier-lab-order', ['labOrder' => $order]);
+        $supplierEmailView->assertSee('LAB-20261206-ABCD');
+        $supplierEmailView->assertSee('Aether Kuro');
+        $supplierEmailView->assertSee('1.67 High-Index AR');
+
+        $billingView = $this->actingAs($optometrist)->view('admin.billing', [
+            'invoices' => new LengthAwarePaginator(collect([$invoice]), 1, 12),
+            'methodFilter' => '',
+            'search' => '',
+            'todayStats' => [
+                'paid_today_count' => 0,
+                'reconciled_today_count' => 0,
+                'unreconciled_count' => 0,
+                'refunded_count' => 0,
+                'pending_balance_count' => 1,
+            ],
+        ]);
+        $billingView->assertSee('Collect Remaining Balance (₱5,000.00)');
+        $billingView->assertSee('50% Down-Payment');
+        $billingView->assertSee('data-form-guard', false);
+        $billingView->assertSee('id="shared_form_validation_modal"', false);
+        $billingView->assertSee('id="shared_form_confirm_modal"', false);
+
+        $labView = $this->actingAs($optometrist)->view('admin.lab-orders', [
+            'orders' => new LengthAwarePaginator(collect([$order]), 1, 15),
+            'pipelineCounts' => [
+                'ordered' => 0,
+                'in_edging_coating' => 0,
+                'quality_check' => 0,
+                'ready_for_pickup' => 1,
+                'dispensed' => 0,
+            ],
+            'selectedStatus' => null,
+        ]);
+        $labView->assertSee('Email Supplier');
+        $labView->assertSee('Balance Due on Pickup: ₱5,000.00');
     }
 }

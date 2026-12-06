@@ -155,7 +155,7 @@ class InventoryModuleFeatureTest extends TestCase
             'patient_id' => $patient->id,
             'frame_id' => $frame->id,
             'payment_method' => 'cash',
-            'cash_tendered' => 3000.00,
+            'cash_tendered' => 4500.00,
         ])->assertRedirect();
 
         $this->assertSame(4, $frame->fresh()->stock_quantity);

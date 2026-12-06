@@ -188,6 +188,10 @@
         };
 
         form.addEventListener('submit', (event) => {
+            if (form.dataset.guardConfirmed === '1') {
+                return;
+            }
+
             const missing = [];
 
             getRequiredFields().forEach((el) => {
@@ -201,6 +205,21 @@
             if (missing.length > 0) {
                 event.preventDefault();
                 openModal(missing);
+                return;
+            }
+
+            if (window.MOAFormGuard) {
+                event.preventDefault();
+                window.MOAFormGuard.confirmForm(form, {
+                    kicker: 'Sign Clinical Examination',
+                    title: 'Confirm clinical details',
+                    subtitle: 'All clinical text boxes are filled. Please confirm all examination details before signing and saving.',
+                    buttonText: 'Confirm & Sign Record',
+                    onConfirm: () => {
+                        form.dataset.guardConfirmed = '1';
+                        form.submit();
+                    },
+                });
             }
         });
 

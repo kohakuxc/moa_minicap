@@ -119,6 +119,30 @@
                     <small style="font-size: 10px; color: var(--moa-slate);">Clinic Front-Desk</small>
                 </div>
             </div>
+
+            @php
+                $orderInvoice = $order->invoices->where('payment_status', '!=', 'refunded')->sortByDesc('id')->first();
+            @endphp
+            @if($orderInvoice)
+                <div style="margin-top: 14px; padding: 11px 14px; border-radius: 8px; background: {{ $orderInvoice->isPartiallyPaid() ? '#FFFBEB' : '#F4F7FC' }}; border: 1px solid {{ $orderInvoice->isPartiallyPaid() ? '#FCD34D' : '#DCE5F5' }}; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12.5px;">
+                    <div>
+                        <strong>Invoice {{ $orderInvoice->invoice_number }}:</strong>
+                        Total ₱{{ number_format($orderInvoice->patient_payable_amount, 2) }} ·
+                        Paid ₱{{ number_format($orderInvoice->total_paid, 2) }}
+                    </div>
+                    @if($orderInvoice->isPartiallyPaid())
+                        <div style="color: #92400E; font-weight: 700;">
+                            @if($order->status === 'ready_for_pickup')
+                                Ready for Pickup — Remaining Balance Due: ₱{{ number_format($orderInvoice->remainingBalance(), 2) }}
+                            @else
+                                Remaining Balance on Pickup: ₱{{ number_format($orderInvoice->remainingBalance(), 2) }}
+                            @endif
+                        </div>
+                    @else
+                        <div style="color: #0F766E; font-weight: 700;">Paid in Full</div>
+                    @endif
+                </div>
+            @endif
         </section>
         @endforeach
     @endif

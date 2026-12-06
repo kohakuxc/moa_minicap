@@ -125,7 +125,9 @@ class RbacAndPoliciesTest extends TestCase
 
         $this->assertTrue($labPolicy->create($this->receptionist));
         $this->assertTrue($labPolicy->update($this->receptionist, $order));
-        $this->assertFalse($labPolicy->create($this->optometrist));
+        $this->assertTrue($labPolicy->create($this->optometrist));
+        $this->assertTrue($labPolicy->update($this->optometrist, $order));
+        $this->assertFalse($labPolicy->create($this->patient));
         $this->assertTrue($labPolicy->view($this->patient, $order));
     }
 

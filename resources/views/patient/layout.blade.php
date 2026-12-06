@@ -64,6 +64,7 @@
         document.querySelectorAll('[data-auto-grow]').forEach(autoGrowTextarea);
         document.addEventListener('input', (event) => { if (event.target.matches('[data-auto-grow]')) autoGrowTextarea(event.target); });
     </script>
+    @include('partials.form-guard-modals')
     @stack('modals')
     @stack('scripts')
 </body>

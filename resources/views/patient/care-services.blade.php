@@ -10,20 +10,29 @@
     </div>
 </div>
 
+@php
+    $isPatient = auth()->check() && !auth()->user()->isStaff();
+    $isStaff = auth()->check() && auth()->user()->isStaff();
+    $resolvedConsultationFee = $consultationFee ?? \App\Models\ClinicSetting::consultationFee();
+@endphp
+
+<div style="margin-bottom: 24px; padding: 16px 20px; background: #FAF7F2; border: 1px solid #E5DCCF; border-radius: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+    <div>
+        <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--moa-bronze);">Doctor / Consultation Fee</div>
+        <div style="font-size: 14px; color: #4f473f; margin-top: 3px;">No separate service fee is charged for the individual clinical procedures listed below. One standard consultation fee applies per visit.</div>
+    </div>
+    <div style="font-family: 'Alegreya SC', serif; font-size: 22px; font-weight: 700; color: #031273; white-space: nowrap;">
+        ₱{{ number_format($resolvedConsultationFee, 2) }} <span style="font-family: inherit; font-size: 13px; font-weight: 500; color: #6e655c;">/ visit</span>
+    </div>
+</div>
+
 <div class="service-page-list">
-    @php
-        $isPatient = auth()->check() && !auth()->user()->isStaff();
-        $isStaff = auth()->check() && auth()->user()->isStaff();
-    @endphp
     @forelse($services as $index => $service)
         <article>
             <span>{{ sprintf('%02d', $index + 1) }}</span>
             <div>
                 <h2>{{ $service->name }}</h2>
                 <p>{{ $service->description ?? 'Specialized optical care delivered by our certified optometrists and clinical team.' }}</p>
-                <div style="margin-top: 8px; font-size: 13px; color: var(--moa-bronze); font-weight: 600; display: flex; gap: 16px; align-items: center;">
-                    <span style="display: inline-flex; align-items: center; gap: 5px;"><i class="bx bx-purchase-tag"></i> ₱{{ number_format($service->fee, 2) }}</span>
-                </div>
             </div>
             @if($isStaff)
                 <a class="text-link" href="{{ route('admin.appointments.index', [], false) }}">

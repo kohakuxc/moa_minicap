@@ -67,7 +67,6 @@ class StaffManagementController extends Controller
             'phone' => ['nullable', 'string', 'max:30'],
             'role' => ['required', Rule::in([
                 User::ROLE_ADMIN,
-                User::ROLE_DOCTOR,
                 User::ROLE_OPTOMETRIST,
                 User::ROLE_RECEPTIONIST,
             ])],
@@ -121,7 +120,6 @@ class StaffManagementController extends Controller
             'phone' => ['nullable', 'string', 'max:30'],
             'role' => ['required', Rule::in([
                 User::ROLE_ADMIN,
-                User::ROLE_DOCTOR,
                 User::ROLE_OPTOMETRIST,
                 User::ROLE_RECEPTIONIST,
             ])],

@@ -25,6 +25,7 @@ class Invoice extends Model
         'discount_amount',
         'patient_payable_amount',
         'total_paid',
+        'balance_due',
         'payment_method',
         'cash_tendered',
         'cash_change',
@@ -48,6 +49,7 @@ class Invoice extends Model
             'discount_amount' => 'decimal:2',
             'patient_payable_amount' => 'decimal:2',
             'total_paid' => 'decimal:2',
+            'balance_due' => 'decimal:2',
             'cash_tendered' => 'decimal:2',
             'cash_change' => 'decimal:2',
             'gcash_amount' => 'decimal:2',
@@ -83,6 +85,29 @@ class Invoice extends Model
     public function items(): HasMany
     {
         return $this->hasMany(InvoiceItem::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(InvoicePayment::class)->orderBy('paid_at');
+    }
+
+    public function remainingBalance(): float
+    {
+        if ($this->payment_status === self::STATUS_REFUNDED || $this->payment_status === self::STATUS_PAID) {
+            return 0.0;
+        }
+
+        if ($this->balance_due !== null) {
+            return max(0.0, round((float) $this->balance_due, 2));
+        }
+
+        return max(0.0, round((float) $this->patient_payable_amount - (float) $this->total_paid, 2));
+    }
+
+    public function isPartiallyPaid(): bool
+    {
+        return $this->payment_status === self::STATUS_PARTIALLY_PAID && $this->remainingBalance() > 0;
     }
 
     public function paymentMethodLabel(): string

@@ -19,11 +19,11 @@ class LabOrderPolicy
 
     public function create(User $user): bool
     {
-        return $user->isReceptionist() || $user->isAdmin();
+        return $user->isStaff();
     }
 
     public function update(User $user, LabOrder $order): bool
     {
-        return $user->isReceptionist() || $user->isAdmin();
+        return $user->isStaff();
     }
 }

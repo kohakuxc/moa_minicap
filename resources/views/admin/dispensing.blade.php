@@ -23,6 +23,19 @@
     </div>
 @endif
 
+@if(isset($dispensingQueue) && $dispensingQueue->isNotEmpty())
+<div style="margin-bottom: 18px; padding: 12px 16px; background: #FAF7F2; border: 1px solid #E5DFD7; border-radius: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+    <strong style="font-size: 12.5px; color: var(--moa-bronze);"><i class="bx bx-user-check"></i> Patients Waiting for Dispensing:</strong>
+    @foreach($dispensingQueue as $ticket)
+        @if($ticket->patient_id)
+            <a href="{{ route('admin.dispensing', ['patient_id' => $ticket->patient_id]) }}" class="button {{ ($selectedPatient && $selectedPatient->id == $ticket->patient_id) ? 'button-teal' : 'button-quiet' }}" style="font-size: 12px; padding: 5px 11px;">
+                {{ $ticket->ticket_number }} · {{ $ticket->patient_name }}
+            </a>
+        @endif
+    @endforeach
+</div>
+@endif
+
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 24px;">
     <!-- 1. Dispensing & Services POS Counter -->
     <section class="admin-panel" style="margin-top: 0;">
@@ -33,7 +46,7 @@
             </div>
         </div>
 
-        <form method="POST" action="{{ route('admin.dispensing.checkout') }}" enctype="multipart/form-data" data-admin-form id="pos_checkout_form" style="display: flex; flex-direction: column; gap: 16px;">
+        <form method="POST" action="{{ route('admin.dispensing.checkout') }}" enctype="multipart/form-data" data-admin-form id="pos_checkout_form" novalidate style="display: flex; flex-direction: column; gap: 16px;">
             @csrf
 
             <!-- Patient Selector -->
@@ -73,10 +86,26 @@
                 </div>
             @endif
 
+            @php($posConsultationFee = (float) ($consultationFee ?? \App\Models\ClinicSetting::DEFAULT_CONSULTATION_FEE))
+            <!-- Required Doctor / Consultation Fee -->
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; background: rgba(100, 188, 180, 0.12); border: 1px solid rgba(100, 188, 180, 0.45); border-radius: 10px;">
+                <input type="hidden" id="consultation_fee_amount" value="{{ $posConsultationFee }}">
+                <span>
+                    <strong style="display: block; font-size: 13.5px; color: #164e63;">
+                        Doctor / Consultation Fee
+                        <span style="display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px; background: #164e63; color: #fff; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; vertical-align: middle;">Required</span>
+                    </strong>
+                    <small style="color: var(--moa-slate); font-size: 11.5px;">Standard optometrist evaluation fee applied to every visit (specialty cases only; no frame-only purchases).</small>
+                </span>
+                <strong style="font: 700 16px/1 'Alegreya SC', serif; color: var(--moa-bronze); white-space: nowrap;">
+                    ₱{{ number_format($posConsultationFee, 2) }}
+                </strong>
+            </div>
+
             <!-- Clinic Services Selector (Multi-select) -->
             <div>
                 <div style="font-weight: 600; font-size: 13px; margin-bottom: 6px;">
-                    Clinic Services <small style="font-weight: 400; color: var(--moa-slate);">(select one or more services)</small>
+                    Clinic Services Performed <small style="font-weight: 400; color: var(--moa-slate);">(optional record of services; no separate fee)</small>
                 </div>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; max-height: 210px; overflow-y: auto; padding: 8px; border: 1px solid #E5DFD7; border-radius: 8px; background: #FAF7F2;">
                     @forelse($services as $svc)
@@ -85,7 +114,9 @@
                             <span style="flex: 1;">
                                 <strong style="display: block;">{{ $svc->name }}</strong>
                                 <small style="color: var(--moa-slate);">{{ ucfirst($svc->category) }}</small>
-                                <div style="font-weight: 700; color: var(--moa-bronze); margin-top: 2px;">₱{{ number_format($svc->fee, 2) }}</div>
+                                @if((float) $svc->fee > 0)
+                                    <div style="font-weight: 700; color: var(--moa-bronze); margin-top: 2px;">₱{{ number_format($svc->fee, 2) }}</div>
+                                @endif
                             </span>
                         </label>
                     @empty
@@ -94,11 +125,11 @@
                 </div>
             </div>
 
-            <!-- Eyewear Frames Selector (Multi-row) -->
+            <!-- Eyewear Frames Selector (Multi-row, Starts at ₱2,000+) -->
             <div>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                     <span style="font-weight: 600; font-size: 13px;">
-                        Eyewear Frames <small style="font-weight: 400; color: var(--moa-slate);">(optional if billing services only)</small>
+                        Eyewear Frame from Inventory <small style="font-weight: 400; color: var(--moa-slate);">(starts at ₱2,000+ · sent to supplier for lens fitting)</small>
                     </span>
                     <button type="button" class="button button-quiet" onclick="addFrameRow()" style="font-size: 11px; padding: 4px 10px;">
                         <i class="bx bx-plus"></i> Add Another Frame
@@ -106,10 +137,10 @@
                 </div>
                 <div id="frame_rows_container" style="display: flex; flex-direction: column; gap: 8px;">
                     <div class="pos-frame-row" style="display: flex; gap: 8px; align-items: center;">
-                        <select name="frame_ids[]" class="pos-frame-select" style="flex: 1; padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;" onchange="updateCartTotal()">
-                            <option value="" data-price="0">-- Choose Frame from Stock --</option>
+                        <select name="frame_ids[]" class="pos-frame-select" style="flex: 1; padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;" onchange="onFrameOrLensChange()">
+                            <option value="" data-price="0">-- Choose Frame from Clinic Stock --</option>
                             @foreach($frames as $fr)
-                                <option value="{{ $fr->id }}" data-price="{{ $fr->retail_price }}" @disabled($fr->availableStock() <= 0)>
+                                <option value="{{ $fr->id }}" data-price="{{ $fr->retail_price }}" data-supplier-id="{{ $fr->supplier_id }}" @disabled($fr->availableStock() <= 0)>
                                     {{ $fr->brand }} {{ $fr->model_name }} ({{ $fr->eye_size }}-{{ $fr->bridge_size }}-{{ $fr->temple_length }}) · {{ ucfirst($fr->color) }} — ₱{{ number_format($fr->retail_price, 2) }} [{{ $fr->availableStock() }} avail]
                                 </option>
                             @endforeach
@@ -118,52 +149,87 @@
                 </div>
             </div>
 
-            <!-- Custom Quoted Lens (Option B — On Hold Notice + Optional Manual Quote) -->
+            <!-- Specialty Lens Order (Custom Quoted — Starts at ₱6,000+) -->
             <div style="background: #FAF8F5; border: 1px solid #E5DFD7; border-radius: 8px; padding: 12px 14px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; cursor: pointer;">
-                        <input type="checkbox" name="custom_lens_enabled" value="1" id="custom_lens_toggle" @checked(old('custom_lens_enabled')) onchange="toggleCustomLens(); updateCartTotal();">
-                        Include Custom Quoted Lens <span style="font-size: 11px; font-weight: 500; color: var(--moa-slate);">(Optional)</span>
+                        <input type="checkbox" name="custom_lens_enabled" value="1" id="custom_lens_toggle" @checked(old('custom_lens_enabled')) onchange="toggleCustomLens(); onFrameOrLensChange();">
+                        Order Specialty Prescription Lens from Supplier
                     </label>
                     <span style="font-size: 11px; background: #EFE8E1; color: #7A5530; padding: 2px 8px; border-radius: 999px; font-weight: 600;">
-                        Fixed Lens Catalog On Hold
+                        Starts at ₱6,000.00+
                     </span>
                 </div>
                 <p style="font-size: 11.5px; color: var(--moa-slate); margin: 4px 0 0;">
-                    Fixed lens pricing is paused because lens cost varies by size, thickness/index, and grade. Use this option only when quoting a specific custom lens job.
+                    Lens pricing varies by prescription grade, thickness/index, and coating (starting at ₱6,000.00). Enter the quoted specs and price below.
                 </p>
                 <div id="custom_lens_fields" style="display: {{ old('custom_lens_enabled') ? 'grid' : 'none' }}; grid-template-columns: 2fr 1fr; gap: 10px; margin-top: 10px;">
                     <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                         Lens Specs &amp; Quote Notes
-                        <input type="text" name="custom_lens_description" id="custom_lens_description" value="{{ old('custom_lens_description') }}" placeholder="e.g. 1.67 High-Index Photochromic AR (OD -4.50)" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12.5px;">
+                        <input type="text" name="custom_lens_description" id="custom_lens_description" value="{{ old('custom_lens_description') }}" placeholder="e.g. 1.67 High-Index Progressive Photochromic AR (OD -6.00)" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12.5px;">
                     </label>
                     <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-                        Quoted Price (₱)
-                        <input type="number" step="0.01" min="0" name="custom_lens_price" id="custom_lens_price" value="{{ old('custom_lens_price', '0') }}" oninput="updateCartTotal()" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12.5px;">
+                        Quoted Lens Price (₱, min 6,000)
+                        <input type="number" step="0.01" min="6000" name="custom_lens_price" id="custom_lens_price" value="{{ old('custom_lens_price', '6000') }}" oninput="updateCartTotal()" style="padding: 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12.5px;">
                     </label>
                 </div>
             </div>
 
-            <!-- Lab Routing Option (when dispensing a frame) -->
+            <!-- Supplier & Frame-Fitting Dispatch -->
             <div style="background: rgba(100, 188, 180, 0.08); border: 1px dashed var(--moa-teal); border-radius: 8px; padding: 12px 14px;">
                 <label style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #164e63; font-size: 13px; cursor: pointer;">
                     <input type="checkbox" name="send_to_lab" value="1" id="send_to_lab_check" @checked(old('send_to_lab'))>
-                    Route Frame Job to Lens Status (Edging &amp; Surfacing)
+                    Dispatch Frame &amp; Lens Request to Supplier (Email Order Directly)
                 </label>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 10px;">
                     <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-                        Optical Lab Facility
-                        <input type="text" name="lab_vendor" value="{{ old('lab_vendor', 'In-House Optical Edging Lab') }}" style="padding: 7px; border: 1px solid #D5CBC0; border-radius: 8px;">
+                        Registered Supplier
+                        <select name="supplier_id" id="supplier_select" onchange="syncSupplierDetails()" style="padding: 7px 9px; border: 1px solid #D5CBC0; border-radius: 8px; background: #fff; font-size: 12.5px;">
+                            <option value="" data-email="" data-name="">-- Select Supplier / Custom Lab --</option>
+                            @foreach(($suppliers ?? collect()) as $sup)
+                                <option value="{{ $sup->id }}" data-email="{{ $sup->email }}" data-name="{{ $sup->name }}" @selected(old('supplier_id') == $sup->id)>
+                                    {{ $sup->name }}{{ $sup->email ? ' (' . $sup->email . ')' : '' }}
+                                </option>
+                            @endforeach
+                        </select>
                     </label>
                     <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-                        Fabrication Notes
-                        <textarea name="lab_notes" rows="1" data-auto-grow class="auto-grow-textarea" placeholder="e.g. Drill-mount rimless, bevel groove" style="padding: 7px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">{{ old('lab_notes') }}</textarea>
+                        Supplier Email (Direct Request)
+                        <input type="email" name="supplier_email" id="supplier_email_input" value="{{ old('supplier_email') }}" placeholder="supplier@optical-lab.com" style="padding: 7px 9px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12.5px;">
+                    </label>
+                    <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
+                        Lab / Supplier Facility Name
+                        <input type="text" name="lab_vendor" id="lab_vendor_input" value="{{ old('lab_vendor', 'External Lens Supplier') }}" style="padding: 7px 9px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12.5px;">
                     </label>
                 </div>
+                <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; margin-top: 10px;">
+                    Fabrication &amp; Frame-Fitting Notes
+                    <textarea name="lab_notes" rows="1" data-auto-grow class="auto-grow-textarea" placeholder="e.g. Clinic frame SKU sent with patient Rx; high-index anti-reflective coating" style="padding: 7px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">{{ old('lab_notes') }}</textarea>
+                </label>
             </div>
 
-            <!-- Payment Mode & Summary (Strictly Cash or GCash) -->
+            <!-- Payment Plan & Summary (50% Down-Payment vs Full Payment; Cash or GCash) -->
             <div style="border-top: 2px solid #EAE4DC; padding-top: 14px; display: flex; flex-direction: column; gap: 12px;">
+                <div>
+                    <div style="font-size: 12px; font-weight: 700; color: var(--moa-bronze); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px;">Payment Schedule</div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px;">
+                        <label style="display: flex; align-items: flex-start; gap: 8px; padding: 9px 11px; border: 1px solid #D5CBC0; border-radius: 8px; background: #FAF7F2; cursor: pointer; font-size: 12.5px;">
+                            <input type="radio" name="payment_plan" value="down_payment" id="plan_down_payment" onchange="updateCartTotal()" @checked(old('payment_plan', 'down_payment') === 'down_payment') style="margin-top: 2px;">
+                            <span>
+                                <strong style="display: block;">50% Down-Payment (Half Now)</strong>
+                                <small style="color: var(--moa-slate);">Pay 50% of total now; pay remaining 50% when picking up glasses.</small>
+                            </span>
+                        </label>
+                        <label style="display: flex; align-items: flex-start; gap: 8px; padding: 9px 11px; border: 1px solid #D5CBC0; border-radius: 8px; background: #fff; cursor: pointer; font-size: 12.5px;">
+                            <input type="radio" name="payment_plan" value="full" id="plan_full" onchange="updateCartTotal()" @checked(old('payment_plan') === 'full') style="margin-top: 2px;">
+                            <span>
+                                <strong style="display: block;">Full Payment (100% Today)</strong>
+                                <small style="color: var(--moa-slate);">Settle entire balance upfront (used automatically for consultation-only).</small>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
                     <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600;">
                         Mode of Payment:
@@ -173,8 +239,12 @@
                         </select>
                     </label>
                     <div style="text-align: right;">
-                        <div style="font-size: 12px; color: var(--moa-slate);">Total Due:</div>
-                        <div style="font: 700 26px/1 'Alegreya SC', serif; color: var(--moa-bronze);" id="total_display">₱0.00</div>
+                        <div style="font-size: 11.5px; color: var(--moa-slate);">
+                            Order Total: <strong id="order_total_display">₱{{ number_format($posConsultationFee, 2) }}</strong>
+                            <span id="pickup_balance_wrap" style="display: none;"> · Pickup Balance: <strong id="pickup_balance_display" style="color: #B45309;">₱0.00</strong></span>
+                        </div>
+                        <div style="font-size: 12px; color: #164e63; font-weight: 700; margin-top: 2px;">Amount Due Now:</div>
+                        <div style="font: 700 26px/1 'Alegreya SC', serif; color: var(--moa-bronze);" id="total_display">₱{{ number_format($posConsultationFee, 2) }}</div>
                     </div>
                 </div>
 
@@ -287,9 +357,14 @@
                     <div style="font: 700 16px/1 'Alegreya SC', serif; color: var(--moa-bronze);">
                         ₱{{ number_format($inv->patient_payable_amount, 2) }}
                     </div>
-                    <span class="record-status" style="background: rgba(100, 188, 180, 0.15); color: #164e63; font-size: 10px;">
-                        {{ ucfirst($inv->payment_status) }}
+                    <span class="record-status" style="background: {{ $inv->isPartiallyPaid() ? 'rgba(245, 158, 11, 0.18)' : 'rgba(100, 188, 180, 0.15)' }}; color: {{ $inv->isPartiallyPaid() ? '#92400E' : '#164e63' }}; font-size: 10px;">
+                        {{ ucfirst(str_replace('_', ' ', $inv->payment_status)) }}
                     </span>
+                    @if($inv->isPartiallyPaid())
+                        <div style="font-size: 11px; color: #92400E; margin-top: 2px;">
+                            Paid: ₱{{ number_format($inv->total_paid, 2) }} · Bal: ₱{{ number_format($inv->remainingBalance(), 2) }}
+                        </div>
+                    @endif
                 </div>
             </div>
             @empty
@@ -305,15 +380,15 @@
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
 const frameRowTemplateHtml = `
-    <select name="frame_ids[]" class="pos-frame-select" style="flex: 1; padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;" onchange="updateCartTotal()">
-        <option value="" data-price="0">-- Choose Frame from Stock --</option>
+    <select name="frame_ids[]" class="pos-frame-select" style="flex: 1; padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;" onchange="onFrameOrLensChange()">
+        <option value="" data-price="0">-- Choose Frame from Clinic Stock --</option>
         @foreach($frames as $fr)
-            <option value="{{ $fr->id }}" data-price="{{ $fr->retail_price }}" @disabled($fr->availableStock() <= 0)>
+            <option value="{{ $fr->id }}" data-price="{{ $fr->retail_price }}" data-supplier-id="{{ $fr->supplier_id }}" @disabled($fr->availableStock() <= 0)>
                 {{ addslashes($fr->brand . ' ' . $fr->model_name) }} ({{ $fr->eye_size }}-{{ $fr->bridge_size }}-{{ $fr->temple_length }}) · {{ ucfirst($fr->color) }} — ₱{{ number_format($fr->retail_price, 2) }} [{{ $fr->availableStock() }} avail]
             </option>
         @endforeach
     </select>
-    <button type="button" class="button button-quiet" onclick="this.parentElement.remove(); updateCartTotal();" style="padding: 8px 10px; color: #B91C1C;" title="Remove frame row">×</button>
+    <button type="button" class="button button-quiet" onclick="this.parentElement.remove(); onFrameOrLensChange();" style="padding: 8px 10px; color: #B91C1C;" title="Remove frame row">×</button>
 `;
 
 function addFrameRow() {
@@ -331,8 +406,38 @@ function toggleCustomLens() {
     if (fields) fields.style.display = checked ? 'grid' : 'none';
 }
 
-function getCurrentTotal() {
-    let total = 0;
+function syncSupplierDetails() {
+    const select = document.getElementById('supplier_select');
+    const emailInput = document.getElementById('supplier_email_input');
+    const vendorInput = document.getElementById('lab_vendor_input');
+    if (!select) return;
+
+    const opt = select.options[select.selectedIndex];
+    if (opt && opt.value) {
+        if (emailInput && opt.dataset.email) emailInput.value = opt.dataset.email;
+        if (vendorInput && opt.dataset.name) vendorInput.value = opt.dataset.name;
+    }
+}
+
+function hasGlassesItems() {
+    let hasFrame = false;
+    document.querySelectorAll('.pos-frame-select').forEach((sel) => {
+        if (sel.value) hasFrame = true;
+    });
+    const hasCustomLens = Boolean(document.getElementById('custom_lens_toggle')?.checked);
+    return hasFrame || hasCustomLens;
+}
+
+function onFrameOrLensChange() {
+    const sendToLabCheck = document.getElementById('send_to_lab_check');
+    if (sendToLabCheck && hasGlassesItems()) {
+        sendToLabCheck.checked = true;
+    }
+    updateCartTotal();
+}
+
+function getOrderTotal() {
+    let total = parseFloat(document.getElementById('consultation_fee_amount')?.value || '0') || 0;
 
     document.querySelectorAll('.pos-service-check:checked').forEach((cb) => {
         total += parseFloat(cb.dataset.servicePrice || '0');
@@ -354,9 +459,33 @@ function getCurrentTotal() {
     return Math.round(total * 100) / 100;
 }
 
+function getCurrentTotal() {
+    const orderTotal = getOrderTotal();
+    const isDownPayment = document.getElementById('plan_down_payment')?.checked && hasGlassesItems();
+    if (!isDownPayment) {
+        return orderTotal;
+    }
+    return Math.round((orderTotal / 2) * 100) / 100;
+}
+
 function updateCartTotal() {
-    const total = getCurrentTotal();
-    document.getElementById('total_display').textContent = '₱' + total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const orderTotal = getOrderTotal();
+    const dueNow = getCurrentTotal();
+    const pickupBalance = Math.max(0, Math.round((orderTotal - dueNow) * 100) / 100);
+    const fmt = (n) => '₱' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const orderEl = document.getElementById('order_total_display');
+    const dueEl = document.getElementById('total_display');
+    const balWrap = document.getElementById('pickup_balance_wrap');
+    const balEl = document.getElementById('pickup_balance_display');
+
+    if (orderEl) orderEl.textContent = fmt(orderTotal);
+    if (dueEl) dueEl.textContent = fmt(dueNow);
+    if (balWrap && balEl) {
+        balWrap.style.display = pickupBalance > 0 ? 'inline' : 'none';
+        balEl.textContent = fmt(pickupBalance);
+    }
+
     updateCashChange();
 }
 
@@ -572,6 +701,316 @@ async function handleGcashScreenshot(input) {
 document.addEventListener('DOMContentLoaded', () => {
     togglePaymentMethod();
     updateCartTotal();
+    initPosCheckoutModals();
 });
+
+function openPosModal(modalId, focusSelector) {
+    const modal = document.getElementById(modalId);
+    if (!modal) return;
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    requestAnimationFrame(() => {
+        modal.classList.add('is-open');
+        if (focusSelector) {
+            modal.querySelector(focusSelector)?.focus();
+        }
+    });
+}
+
+function closePosModal(modalId, onClosed) {
+    const modal = document.getElementById(modalId);
+    if (!modal || modal.hidden) return;
+    modal.classList.remove('is-open');
+    document.body.style.overflow = '';
+    window.setTimeout(() => {
+        if (!modal.classList.contains('is-open')) {
+            modal.hidden = true;
+            if (typeof onClosed === 'function') onClosed();
+        }
+    }, 220);
+}
+
+function escapePosHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+function initPosCheckoutModals() {
+    const form = document.getElementById('pos_checkout_form');
+    const validationModal = document.getElementById('pos_validation_modal');
+    const validationCount = document.getElementById('pos_validation_count');
+    const validationList = document.getElementById('pos_validation_list');
+    const validationFocusBtn = document.getElementById('pos_validation_focus_btn');
+    const confirmModal = document.getElementById('pos_confirm_modal');
+    const confirmSummary = document.getElementById('pos_confirm_summary');
+    const confirmSubmitBtn = document.getElementById('pos_confirm_submit_btn');
+
+    if (!form || !validationModal || !confirmModal) return;
+
+    let firstMissingField = null;
+
+    const clearAllMissingHighlights = () => {
+        form.querySelectorAll('.is-ehr-missing').forEach((el) => el.classList.remove('is-ehr-missing'));
+    };
+
+    const collectMissingFields = () => {
+        clearAllMissingHighlights();
+        const missing = [];
+        const flagMissing = (el, label) => {
+            if (el) el.classList.add('is-ehr-missing');
+            missing.push({ el, label });
+        };
+
+        const patientSelect = form.querySelector('select[name="patient_id"]');
+        if (!patientSelect || !patientSelect.value) {
+            flagMissing(patientSelect, 'Select Patient');
+        }
+
+        const customLensToggle = document.getElementById('custom_lens_toggle');
+        if (customLensToggle?.checked) {
+            const lensDesc = document.getElementById('custom_lens_description');
+            const lensPrice = document.getElementById('custom_lens_price');
+            if (!lensDesc || !lensDesc.value.trim()) {
+                flagMissing(lensDesc, 'Lens Specs & Quote Notes');
+            }
+            const parsedLensPrice = parseFloat(lensPrice?.value || '');
+            if (!lensPrice || lensPrice.value.trim() === '' || Number.isNaN(parsedLensPrice) || parsedLensPrice < 6000) {
+                flagMissing(lensPrice, 'Quoted Lens Price (min ₱6,000)');
+            }
+        }
+
+        const sendToLabCheck = document.getElementById('send_to_lab_check');
+        if (sendToLabCheck?.checked) {
+            const supplierEmail = document.getElementById('supplier_email_input');
+            const labVendor = document.getElementById('lab_vendor_input');
+            const emailVal = supplierEmail?.value.trim() || '';
+            const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal);
+            if (!emailVal || !emailValid) {
+                flagMissing(supplierEmail, 'Supplier Email');
+            }
+            if (!labVendor || !labVendor.value.trim()) {
+                flagMissing(labVendor, 'Lab / Supplier Facility Name');
+            }
+        }
+
+        const paymentMethod = document.getElementById('payment_method_select')?.value || 'cash';
+        const dueNow = getCurrentTotal();
+
+        if (paymentMethod === 'cash') {
+            const cashInput = document.getElementById('cash_tendered_input');
+            const rawCash = cashInput?.value.trim() || '';
+            const cashVal = parseFloat(rawCash);
+            if (rawCash === '' || Number.isNaN(cashVal)) {
+                flagMissing(cashInput, 'Cash Tendered (₱)');
+            } else if (cashVal < dueNow) {
+                flagMissing(cashInput, `Cash Tendered (min ₱${dueNow.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`);
+            }
+        } else if (paymentMethod === 'gcash') {
+            const gcashRef = document.getElementById('gcash_ref_input');
+            if (!gcashRef || !gcashRef.value.trim()) {
+                flagMissing(gcashRef, 'GCash Reference Number');
+            }
+        }
+
+        return { missing, firstField: missing[0]?.el || null };
+    };
+
+    const clearMissingState = (event) => {
+        if (event.target.classList?.contains('is-ehr-missing') && (event.target.value ?? '').trim() !== '') {
+            event.target.classList.remove('is-ehr-missing');
+        }
+    };
+    form.addEventListener('input', clearMissingState);
+    form.addEventListener('change', clearMissingState);
+
+    const buildConfirmSummaryHtml = () => {
+        const fmt = (n) => '₱' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+        const patientSelect = form.querySelector('select[name="patient_id"]');
+        const patientText = patientSelect?.selectedOptions?.[0]?.textContent?.trim() || 'Not selected';
+
+        const rxRadio = form.querySelector('input[name="prescription_id"]:checked');
+        const rxLabel = rxRadio ? rxRadio.closest('div')?.querySelector('label')?.textContent?.trim() : 'None linked';
+
+        const consultationFee = parseFloat(document.getElementById('consultation_fee_amount')?.value || '0') || 0;
+
+        const checkedServices = Array.from(document.querySelectorAll('.pos-service-check:checked')).map((cb) => {
+            return cb.closest('label')?.querySelector('strong')?.textContent?.trim() || 'Clinical Service';
+        });
+
+        const selectedFrames = Array.from(document.querySelectorAll('.pos-frame-select'))
+            .map((sel) => {
+                const opt = sel.selectedOptions?.[0];
+                return opt && opt.value ? opt.textContent.trim() : null;
+            })
+            .filter(Boolean);
+
+        const customLensEnabled = Boolean(document.getElementById('custom_lens_toggle')?.checked);
+        const lensDesc = document.getElementById('custom_lens_description')?.value.trim() || '';
+        const lensPrice = parseFloat(document.getElementById('custom_lens_price')?.value || '0') || 0;
+
+        const sendToLab = Boolean(document.getElementById('send_to_lab_check')?.checked);
+        const labVendor = document.getElementById('lab_vendor_input')?.value.trim() || '';
+        const supplierEmail = document.getElementById('supplier_email_input')?.value.trim() || '';
+        const labNotes = form.querySelector('textarea[name="lab_notes"]')?.value.trim() || '';
+
+        const orderTotal = getOrderTotal();
+        const dueNow = getCurrentTotal();
+        const pickupBalance = Math.max(0, Math.round((orderTotal - dueNow) * 100) / 100);
+        const isDownPayment = Boolean(document.getElementById('plan_down_payment')?.checked && hasGlassesItems());
+        const paymentPlanText = isDownPayment ? '50% Down-Payment (Half Now, Half on Pickup)' : 'Full Payment (100% Settled Today)';
+
+        const paymentMethod = document.getElementById('payment_method_select')?.value || 'cash';
+        let paymentDetailRows = '';
+        if (paymentMethod === 'cash') {
+            const cashVal = parseFloat(document.getElementById('cash_tendered_input')?.value || '0') || 0;
+            const changeVal = Math.max(0, Math.round((cashVal - dueNow) * 100) / 100);
+            paymentDetailRows = `
+                <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Mode of Payment</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">Cash</td></tr>
+                <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Cash Tendered</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">${fmt(cashVal)}</td></tr>
+                <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Change Due</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">${fmt(changeVal)}</td></tr>
+            `;
+        } else {
+            const ref = document.getElementById('gcash_ref_input')?.value.trim() || '—';
+            const sender = document.getElementById('gcash_sender_name_input')?.value.trim() || '—';
+            const senderNo = document.getElementById('gcash_sender_number_input')?.value.trim() || '—';
+            const sentAmt = document.getElementById('gcash_amount_input')?.value.trim();
+            paymentDetailRows = `
+                <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Mode of Payment</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">GCash</td></tr>
+                <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">GCash Reference No.</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">${escapePosHtml(ref)}</td></tr>
+                <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Sender</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">${escapePosHtml(sender)} (${escapePosHtml(senderNo)})</td></tr>
+                ${sentAmt ? `<tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">GCash Amount Entered</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">${fmt(sentAmt)}</td></tr>` : ''}
+            `;
+        }
+
+        return `
+            <table style="width:100%;border-collapse:collapse;font-size:12.5px;border-radius:8px;overflow:hidden;">
+                <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;width:36%;">Patient</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">${escapePosHtml(patientText)}</td></tr>
+                <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Prescription</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">${escapePosHtml(rxLabel)}</td></tr>
+                <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Doctor / Consultation Fee</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">${fmt(consultationFee)} (Required)</td></tr>
+                <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Clinic Services Performed</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">${checkedServices.length ? checkedServices.map(escapePosHtml).join(', ') : 'None selected'}</td></tr>
+                <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Eyewear Frame(s)</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">${selectedFrames.length ? selectedFrames.map(escapePosHtml).join('<br>') : 'None selected'}</td></tr>
+                ${customLensEnabled ? `<tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Specialty Lens</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">${escapePosHtml(lensDesc)} — <strong>${fmt(lensPrice)}</strong></td></tr>` : ''}
+                ${sendToLab ? `<tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Supplier Dispatch</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;"><strong>${escapePosHtml(labVendor)}</strong> (${escapePosHtml(supplierEmail)})${labNotes ? `<br><em>Notes: ${escapePosHtml(labNotes)}</em>` : ''}</td></tr>` : ''}
+                <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Payment Schedule</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">${escapePosHtml(paymentPlanText)}</td></tr>
+                <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Order Total</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;"><strong>${fmt(orderTotal)}</strong></td></tr>
+                <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Amount Due Now</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;color:#0F766E;font-weight:700;">${fmt(dueNow)}</td></tr>
+                ${pickupBalance > 0 ? `<tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Remaining Balance on Pickup</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;color:#B45309;font-weight:700;">${fmt(pickupBalance)}</td></tr>` : ''}
+                ${paymentDetailRows}
+            </table>
+        `;
+    };
+
+    form.addEventListener('submit', (event) => {
+        if (form.dataset.posConfirmed === '1') {
+            return;
+        }
+
+        event.preventDefault();
+
+        const { missing, firstField } = collectMissingFields();
+        firstMissingField = firstField;
+
+        if (missing.length > 0) {
+            if (validationCount) {
+                validationCount.textContent = `${missing.length} unfilled ${missing.length === 1 ? 'box' : 'boxes'} remaining:`;
+            }
+            if (validationList) {
+                validationList.innerHTML = '';
+                missing.forEach(({ label }) => {
+                    const li = document.createElement('li');
+                    li.textContent = label;
+                    validationList.appendChild(li);
+                });
+            }
+            openPosModal('pos_validation_modal', '#pos_validation_focus_btn');
+            return;
+        }
+
+        confirmSummary.innerHTML = buildConfirmSummaryHtml();
+        openPosModal('pos_confirm_modal', '#pos_confirm_submit_btn');
+    });
+
+    validationFocusBtn?.addEventListener('click', () => {
+        closePosModal('pos_validation_modal', () => {
+            if (firstMissingField) {
+                firstMissingField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                firstMissingField.focus({ preventScroll: true });
+            }
+        });
+    });
+
+    confirmSubmitBtn?.addEventListener('click', () => {
+        form.dataset.posConfirmed = '1';
+        closePosModal('pos_confirm_modal', () => {
+            form.submit();
+        });
+    });
+
+    [validationModal, confirmModal].forEach((modal) => {
+        modal.addEventListener('click', (event) => {
+            if (event.target === modal) closePosModal(modal.id);
+        });
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            if (!validationModal.hidden) closePosModal('pos_validation_modal');
+            if (!confirmModal.hidden) closePosModal('pos_confirm_modal');
+        }
+    });
+}
 </script>
+@endpush
+
+@push('modals')
+<div class="modal-backdrop req-modal-backdrop" id="pos_validation_modal" hidden>
+    <section class="modal req-modal ehr-incomplete-modal" role="dialog" aria-modal="true" aria-labelledby="pos_validation_title" aria-describedby="pos_validation_desc">
+        <button class="modal-close" type="button" onclick="closePosModal('pos_validation_modal')" aria-label="Close alert">&times;</button>
+        <div class="ehr-modal-kicker">
+            <i class="bx bx-error-circle"></i> Incomplete Payment &amp; Billing Form
+        </div>
+        <h2 id="pos_validation_title">Please fill all boxes</h2>
+        <p id="pos_validation_desc" class="req-modal-sub">
+            You need to fill these boxes before completing payment and generating the invoice.
+        </p>
+
+        <div class="ehr-missing-box">
+            <strong id="pos_validation_count">Unfilled boxes remaining:</strong>
+            <ul id="pos_validation_list" class="ehr-missing-list"></ul>
+        </div>
+
+        <div class="req-modal-actions">
+            <button type="button" class="button button-teal arrivals-btn-solid" id="pos_validation_focus_btn">
+                <i class="bx bx-edit-alt"></i> Fill Missing Boxes
+            </button>
+        </div>
+    </section>
+</div>
+
+<div class="modal-backdrop req-modal-backdrop" id="pos_confirm_modal" hidden>
+    <section class="modal req-modal" role="dialog" aria-modal="true" aria-labelledby="pos_confirm_title" aria-describedby="pos_confirm_desc" style="max-width: 600px; max-height: 90vh; overflow-y: auto;">
+        <button class="modal-close" type="button" onclick="closePosModal('pos_confirm_modal')" aria-label="Close confirmation dialog">&times;</button>
+        <div class="ehr-modal-kicker" style="background: #dcfce7; color: #166534;">
+            <i class="bx bx-check-shield"></i> Ready to Generate Invoice
+        </div>
+        <h2 id="pos_confirm_title">Confirm all details</h2>
+        <p id="pos_confirm_desc" class="req-modal-sub">
+            All required boxes are filled. Please review the details listed below — are you sure you want to confirm payment and generate this invoice?
+        </p>
+
+        <div class="ehr-missing-box" id="pos_confirm_summary" style="max-height: 320px; overflow-y: auto;"></div>
+
+        <div class="req-modal-actions">
+            <button type="button" class="button button-quiet" onclick="closePosModal('pos_confirm_modal')">Review Details</button>
+            <button type="button" class="button button-teal arrivals-btn-solid" id="pos_confirm_submit_btn">
+                <i class="bx bx-check-circle"></i> Confirm &amp; Generate Invoice
+            </button>
+        </div>
+    </section>
+</div>
 @endpush

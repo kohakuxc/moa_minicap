@@ -164,13 +164,14 @@ class AdminRestructureAndPosTest extends TestCase
             'is_active' => true,
         ]);
 
-        // Reject checkout with zero items
+        // Reject insufficient cash tendered (mandatory consultation fee 1500 + 500 service = 2000)
         $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
             'patient_id' => $patient->id,
             'payment_method' => 'cash',
-        ])->assertSessionHasErrors('items');
+            'cash_tendered' => 500.00,
+        ])->assertSessionHasErrors('cash_tendered');
 
-        // Reject insufficient cash tendered
+        // Reject insufficient cash tendered when service is also selected
         $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
             'patient_id' => $patient->id,
             'service_ids' => [$service->id],
@@ -284,7 +285,7 @@ class AdminRestructureAndPosTest extends TestCase
     public function test_clinic_services_reset_and_only_doctors_appear_until_added_in_governance(): void
     {
         $admin = $this->createVerifiedUser(User::ROLE_ADMIN, ['name' => 'Clinic Administrator']);
-        $drMoa = $this->createVerifiedUser(User::ROLE_DOCTOR, ['name' => 'Dr. MOA']);
+        $drMoa = $this->createVerifiedUser(User::ROLE_OPTOMETRIST, ['name' => 'Dr. MOA']);
         $patient = $this->createVerifiedUser(User::ROLE_PATIENT);
 
         $expectedServices = [
@@ -302,7 +303,7 @@ class AdminRestructureAndPosTest extends TestCase
         foreach ($expectedServices as $name) {
             $this->assertDatabaseHas('clinic_services', [
                 'name' => $name,
-                'fee' => 1500.00,
+                'fee' => 0.00,
                 'is_active' => true,
             ]);
         }
@@ -315,11 +316,11 @@ class AdminRestructureAndPosTest extends TestCase
         $bookingPage->assertDontSee('Comprehensive Eye Exam');
         $bookingPage->assertSee('Depth Perception');
 
-        // Adding a new doctor via Governance clears cache and shows up on booking page
+        // Adding a new optometrist via Governance clears cache and shows up on booking page
         $this->actingAs($admin)->post('/admin/staff', [
             'name' => 'Dr. Mateo Reyes',
             'email' => 'mateo.reyes@moa.test',
-            'role' => User::ROLE_DOCTOR,
+            'role' => User::ROLE_OPTOMETRIST,
             'password' => 'Password123!',
         ])->assertRedirect();
 

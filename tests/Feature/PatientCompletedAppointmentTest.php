@@ -124,7 +124,7 @@ class PatientCompletedAppointmentTest extends TestCase
             'patient_id' => $patient->id,
             'service_ids' => [$service->id],
             'payment_method' => 'cash',
-            'cash_tendered' => 1000.00,
+            'cash_tendered' => 2500.00,
         ])->assertRedirect();
 
         $this->assertSame(QueueTicket::STATUS_COMPLETED, $ticket->fresh()->status);

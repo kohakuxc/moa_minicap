@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\ClinicClosedDate;
 use App\Models\ClinicService;
+use App\Models\ClinicSetting;
 use App\Models\DoctorAvailability;
 use App\Models\DoctorLeaveBlock;
 use App\Models\DoctorWeeklySchedule;
@@ -50,6 +51,7 @@ class SchedulingController extends Controller
             'availabilities' => $availabilities,
             'leaveBlocks' => $leaveBlocks,
             'services' => $services,
+            'consultationFee' => ClinicSetting::consultationFee(),
         ]);
     }
 
@@ -164,25 +166,43 @@ class SchedulingController extends Controller
         return back()->with('success', 'Doctor leave block removed.');
     }
 
+    public function updateConsultationFee(Request $request)
+    {
+        $validated = $request->validate([
+            'consultation_fee' => ['required', 'numeric', 'min:0', 'max:999999'],
+        ]);
+
+        $formatted = number_format((float) $validated['consultation_fee'], 2, '.', '');
+        $setting = ClinicSetting::setValue(ClinicSetting::KEY_CONSULTATION_FEE, $formatted);
+
+        AuditLog::record($request->user(), 'clinic_setting.consultation_fee_updated', $setting, [
+            'consultation_fee' => $formatted,
+        ]);
+
+        return back()->with('success', 'Doctor / Consultation Fee updated to ₱' . number_format((float) $formatted, 2) . '.');
+    }
+
     public function storeService(Request $request)
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'category' => ['required', 'string', 'in:clinical,optical,consultation'],
-            'fee' => ['required', 'numeric', 'min:0'],
             'description' => ['nullable', 'string', 'max:1000'],
         ]);
 
         $slug = Str::slug($validated['name']);
         $service = ClinicService::updateOrCreate(
             ['slug' => $slug],
-            array_merge($validated, ['is_active' => true])
+            array_merge($validated, [
+                'fee' => 0.00,
+                'is_active' => true,
+            ])
         );
 
         AuditLog::record($request->user(), 'clinic_service.saved', $service);
         Cache::forget('clinic_services.active');
 
-        return back()->with('success', "Service '{$service->name}' saved (PHP {$service->fee}).");
+        return back()->with('success', "Service '{$service->name}' saved.");
     }
 
     public function toggleService(Request $request, ClinicService $service)

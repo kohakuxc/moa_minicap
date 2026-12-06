@@ -22,7 +22,10 @@ class LabOrder extends Model
         'frame_id',
         'lens_catalog_id',
         'optician_id',
+        'supplier_id',
         'lab_vendor',
+        'supplier_email',
+        'supplier_notified_at',
         'status',
         'estimated_completion_date',
         'completed_at',
@@ -34,6 +37,7 @@ class LabOrder extends Model
         return [
             'estimated_completion_date' => 'date',
             'completed_at' => 'datetime',
+            'supplier_notified_at' => 'datetime',
         ];
     }
 
@@ -60,6 +64,11 @@ class LabOrder extends Model
     public function optician(): BelongsTo
     {
         return $this->belongsTo(User::class, 'optician_id');
+    }
+
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
     }
 
     public function invoices(): HasMany

@@ -106,27 +106,29 @@ class ClinicSimplificationTest extends TestCase
             'payment_method' => 'hmo',
         ])->assertSessionHasErrors('payment_method');
 
-        // Cash checkout with service + frame + optional custom lens quote succeeds
+        // Cash checkout includes mandatory consultation fee (1500) + service (850) + frame (4000) + specialty lens (6500) = 12850
         $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
             'patient_id' => $patient->id,
             'service_ids' => [$service->id],
             'frame_ids' => [$frame->id],
             'custom_lens_enabled' => '1',
             'custom_lens_description' => '1.60 Blue-Shield Quoted',
-            'custom_lens_price' => 1500.00,
+            'custom_lens_price' => 6500.00,
+            'payment_plan' => 'full',
             'payment_method' => 'cash',
-            'cash_tendered' => 7000.00,
+            'cash_tendered' => 13500.00,
             'send_to_lab' => '1',
             'lab_vendor' => 'In-House Edging',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('invoices', [
             'patient_id' => $patient->id,
-            'subtotal' => 6350.00,
-            'patient_payable_amount' => 6350.00,
-            'total_paid' => 6350.00,
+            'subtotal' => 12850.00,
+            'patient_payable_amount' => 12850.00,
+            'total_paid' => 12850.00,
+            'balance_due' => 0.00,
             'payment_method' => 'cash',
-            'cash_tendered' => 7000.00,
+            'cash_tendered' => 13500.00,
             'cash_change' => 650.00,
             'payment_status' => Invoice::STATUS_PAID,
         ]);
@@ -223,7 +225,7 @@ class ClinicSimplificationTest extends TestCase
 
         $this->assertSame(LabOrder::STATUS_QUALITY_CHECK, $labOrder->fresh()->status);
 
-        // Optometrist cannot manage inventory or update lab orders
+        // Optometrist cannot manage inventory catalog stock, but CAN create & update lab orders
         $this->actingAs($optometrist)->post('/admin/dispensing/frames', [
             'sku' => 'MOA-OPT-999',
             'brand' => 'Test',
@@ -242,8 +244,10 @@ class ClinicSimplificationTest extends TestCase
         ])->assertForbidden();
 
         $this->actingAs($optometrist)->patch("/admin/lab-orders/{$labOrder->id}/status", [
-            'status' => LabOrder::STATUS_DISPENSED,
-        ])->assertForbidden();
+            'status' => LabOrder::STATUS_READY_FOR_PICKUP,
+        ])->assertRedirect();
+
+        $this->assertSame(LabOrder::STATUS_READY_FOR_PICKUP, $labOrder->fresh()->status);
 
         // Staff governance excludes optician role
         $staffPage = $this->actingAs($admin)->get('/admin/staff');

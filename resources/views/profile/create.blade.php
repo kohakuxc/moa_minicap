@@ -9,6 +9,7 @@
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 	<link rel="stylesheet" href="/app.css">
+	<link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
 </head>
 <body>
 <main class="auth-page">
@@ -26,7 +27,7 @@
 		<h1>{{ ($editing ?? false) ? 'My profile.' : 'Complete your profile.' }}</h1>
 		<p class="profile-intro">{{ ($editing ?? false) ? 'Keep your contact details up to date so your care team can reach you.' : 'Add your details once so your care team can keep your appointments and records accurate.' }}</p>
 		@if(session('success'))<p class="success-message">{{ session('success') }}</p>@endif
-		<form class="profile-form" method="POST" action="{{ route('profile.update', [], false) }}">
+		<form class="profile-form" method="POST" action="{{ route('profile.update', [], false) }}" data-form-guard data-guard-kicker="Incomplete Profile Form" data-confirm-title="Confirm profile details" data-confirm-button="Save Profile">
 			@csrf
 			@method('PATCH')
 			<div class="profile-form-grid">
@@ -39,5 +40,6 @@
 		</form>
 	</section>
 </main>
+@include('partials.form-guard-modals')
 </body>
 </html>

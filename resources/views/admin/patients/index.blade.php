@@ -158,7 +158,7 @@
                     <details style="position: relative;">
                         <summary class="button pat-btn-secondary" style="cursor: pointer; list-style: none;">Quick Rx</summary>
                         <div style="position: absolute; right: 0; top: 100%; width: min(360px, calc(100vw - 32px)); background: #fff; border: 1px solid #E5DFD7; border-radius: 12px; padding: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); z-index: 20; margin-top: 6px;">
-                            <form method="POST" action="{{ route('admin.prescriptions.store', $patient) }}" class="prescription-form" data-admin-form>
+                            <form method="POST" action="{{ route('admin.prescriptions.store', $patient) }}" class="prescription-form" data-admin-form data-form-guard data-guard-kicker="Incomplete Prescription" data-confirm-title="Confirm prescription details" data-confirm-button="Save & Sign Rx">
                                 @csrf
                                 <div class="prescription-form-grid">
                                     <label>Eye<select name="eye" required><option value="OD">OD · Right</option><option value="OS">OS · Left</option></select></label>

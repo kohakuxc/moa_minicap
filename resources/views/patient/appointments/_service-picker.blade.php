@@ -1,6 +1,7 @@
 @php
     $selectedServiceId = (string) old('service_id', request('service_id'));
     $selectedService = $services->firstWhere('id', (int) $selectedServiceId) ?? $services->first();
+    $resolvedConsultationFee = $consultationFee ?? \App\Models\ClinicSetting::consultationFee();
 @endphp
 <style>
     .service-picker { position: relative; font-weight: 400; }
@@ -86,7 +87,7 @@
             data-service-trigger>
             <span data-service-trigger-label>
                 @if($selectedService)
-                    {{ $selectedService->name }} — ₱{{ number_format($selectedService->fee, 2) }}
+                    {{ $selectedService->name }}
                 @else
                     -- Select an Optical Service --
                 @endif
@@ -100,7 +101,7 @@
                     @php
                         $isSelected = $selectedService && (int) $selectedService->id === (int) $svc->id;
                         $svcDesc = $svc->description ?: 'Specialized optical care delivered by our certified optometrists and clinical team.';
-                        $svcLabel = "{$svc->name} — ₱" . number_format($svc->fee, 2);
+                        $svcLabel = $svc->name;
                     @endphp
                     <button
                         type="button"
@@ -111,12 +112,10 @@
                         data-id="{{ $svc->id }}"
                         data-name="{{ $svc->name }}"
                         data-category="{{ ucfirst($svc->category ?? 'clinical') }}"
-                        data-fee="₱{{ number_format($svc->fee, 2) }}"
                         data-description="{{ $svcDesc }}"
                         data-label="{{ $svcLabel }}">
                         <span>
                             <span class="service-picker-option-title">{{ $svc->name }}</span>
-                            <span class="service-picker-option-meta">₱{{ number_format($svc->fee, 2) }}</span>
                         </span>
                         <i class="bx {{ $isSelected ? 'bx-check' : 'bx-info-circle' }}" aria-hidden="true" style="font-size: 15px; opacity: {{ $isSelected ? '1' : '0.45' }}; flex-shrink: 0;"></i>
                     </button>
@@ -129,7 +128,6 @@
                 <div>
                     <div class="service-picker-detail-badges">
                         <span class="service-picker-badge" data-detail-category>{{ ucfirst($selectedService->category ?? 'clinical') }}</span>
-                        <span class="service-picker-badge service-picker-badge-teal" data-detail-fee>₱{{ number_format($selectedService?->fee ?? 0, 2) }}</span>
                     </div>
                     <h4 data-detail-name>{{ $selectedService?->name ?? 'Select a service' }}</h4>
                     <p data-detail-description>{{ $selectedService?->description ?: 'Hover over any service to read what it offers and its consultation details.' }}</p>
@@ -141,6 +139,9 @@
             </aside>
         </div>
     </div>
+    <p class="service-picker-selected-note" style="background: #F4F7FC; border-color: #DCE5F5; color: #243866;">
+        <strong>Doctor / Consultation Fee:</strong> ₱{{ number_format($resolvedConsultationFee, 2) }} per visit (no separate fee per clinical service).
+    </p>
     @if($selectedService)
         <p class="service-picker-selected-note" data-selected-service-note>
             <strong>About this service:</strong>

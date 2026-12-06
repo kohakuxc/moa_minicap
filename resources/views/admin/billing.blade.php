@@ -52,6 +52,11 @@
         <div class="kpi-sub">Awaiting end-of-day register closure</div>
     </div>
     <div class="kpi-card-custom kpi-noshow">
+        <div class="kpi-header"><span>Pending Pickup Balances</span><i class="bx bx-time-five"></i></div>
+        <div class="kpi-value">{{ $todayStats['pending_balance_count'] ?? 0 }}</div>
+        <div class="kpi-sub">50% down-payments awaiting pickup settlement</div>
+    </div>
+    <div class="kpi-card-custom kpi-noshow">
         <div class="kpi-header"><span>Refunded Invoices</span><i class="bx bx-undo"></i></div>
         <div class="kpi-value">{{ $todayStats['refunded_count'] }}</div>
         <div class="kpi-sub">Authorized invoice refunds</div>
@@ -97,9 +102,10 @@
                     <span style="font-size: 13px; color: #333;">— {{ $inv->patient?->name ?? 'Patient' }}</span>
                     <span class="record-status" style="font-size: 10px;
                         @if($inv->payment_status === 'refunded') background: rgba(224, 86, 76, 0.15); color: #C53030;
+                        @elseif($inv->payment_status === 'partially_paid') background: rgba(245, 158, 11, 0.18); color: #92400E;
                         @else background: rgba(100, 188, 180, 0.15); color: #164e63;
                         @endif">
-                        {{ ucfirst($inv->payment_status) }}
+                        {{ ucfirst(str_replace('_', ' ', $inv->payment_status)) }}
                     </span>
                     <span class="staff-role-badge" style="margin-top: 0; {{ $inv->payment_method === 'gcash' ? 'background: #DBEAFE; color: #1E40AF;' : '' }}">
                         {{ $inv->paymentMethodLabel() }}
@@ -121,6 +127,20 @@
                         <div>• {{ $item->description }} (Qty: {{ $item->quantity }}) — ₱{{ number_format($item->line_total, 2) }}</div>
                     @endforeach
                 </div>
+
+                @if($inv->payments->isNotEmpty())
+                    <div style="font-size: 11.5px; color: #3D342C; background: #F4F7FC; border: 1px solid #DCE5F5; border-radius: 8px; padding: 7px 10px; margin-bottom: 6px;">
+                        <strong style="color: #031273;">Payment History:</strong>
+                        @foreach($inv->payments as $pmt)
+                            <div style="margin-top: 2px;">
+                                • {{ $pmt->installmentLabel() }}: <strong>₱{{ number_format($pmt->amount, 2) }}</strong>
+                                via {{ strtoupper($pmt->payment_method) }}
+                                @if($pmt->gcash_reference_number) (Ref: {{ $pmt->gcash_reference_number }}) @endif
+                                · {{ $pmt->paid_at?->format('M d, Y g:i A') }}
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
 
                 <!-- Cash Details -->
                 @if($inv->payment_method === 'cash' && $inv->cash_tendered !== null)
@@ -155,21 +175,65 @@
                 @endif
             </div>
 
-            <!-- Total and Admin Refund Button -->
-            <div style="text-align: right; min-width: 180px;">
+            <!-- Total, Pickup Balance Settlement, and Admin Refund Button -->
+            <div style="text-align: right; min-width: 240px;">
                 <div style="font: 700 22px/1 'Alegreya SC', serif; color: var(--moa-bronze);">
                     ₱{{ number_format($inv->patient_payable_amount, 2) }}
                 </div>
-                <div style="font-size: 11px; color: var(--moa-slate); margin-bottom: 8px;">Subtotal: ₱{{ number_format($inv->subtotal, 2) }}</div>
+                <div style="font-size: 11px; color: var(--moa-slate); margin-bottom: 4px;">
+                    Paid: ₱{{ number_format($inv->total_paid, 2) }}
+                    @if($inv->isPartiallyPaid())
+                        · <strong style="color: #B45309;">Balance Due: ₱{{ number_format($inv->remainingBalance(), 2) }}</strong>
+                    @endif
+                </div>
+
+                @if($inv->isPartiallyPaid())
+                    <details style="margin: 8px 0; text-align: left; background: #FFFBEB; border: 1px solid #FCD34D; border-radius: 8px; padding: 8px 10px;">
+                        <summary style="font-size: 12px; font-weight: 700; color: #92400E; cursor: pointer;">
+                            Collect Remaining Balance (₱{{ number_format($inv->remainingBalance(), 2) }})
+                        </summary>
+                        <form method="POST" action="{{ route('admin.billing.collect-balance', $inv) }}" enctype="multipart/form-data" data-form-guard data-guard-kicker="Incomplete Balance Payment" data-confirm-title="Confirm 2nd-half payment" data-confirm-button="Confirm 2nd-Half Payment" style="margin-top: 8px; display: flex; flex-direction: column; gap: 6px;">
+                            @csrf
+                            <label style="font-size: 11px; font-weight: 600;">
+                                Payment Method
+                                <select name="payment_method" style="width: 100%; padding: 6px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 12px; margin-top: 2px;">
+                                    <option value="cash">Cash</option>
+                                    <option value="gcash">GCash</option>
+                                </select>
+                            </label>
+                            <label style="font-size: 11px; font-weight: 600;">
+                                Cash Tendered (₱, for Cash)
+                                <input type="number" step="0.01" min="{{ number_format($inv->remainingBalance(), 2, '.', '') }}" name="cash_tendered" data-guard-required-when="payment_method=cash" data-guard-label="Cash Tendered (min ₱{{ number_format($inv->remainingBalance(), 2) }})" value="{{ number_format($inv->remainingBalance(), 2, '.', '') }}" style="width: 100%; padding: 6px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 12px; box-sizing: border-box; margin-top: 2px;">
+                            </label>
+                            <label style="font-size: 11px; font-weight: 600;">
+                                GCash Reference No. (for GCash)
+                                <input type="text" name="gcash_reference_number" data-guard-required-when="payment_method=gcash" data-guard-label="GCash Reference No." placeholder="e.g. 0024812941823" style="width: 100%; padding: 6px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 12px; box-sizing: border-box; margin-top: 2px;">
+                            </label>
+                            <label style="font-size: 11px; font-weight: 600;">
+                                GCash Screenshot (Optional)
+                                <input type="file" name="gcash_receipt" accept="image/png,image/jpeg,image/webp" style="font-size: 11px; margin-top: 2px;">
+                            </label>
+                            @if($inv->labOrder && $inv->labOrder->status !== 'dispensed')
+                                <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #164e63; font-weight: 600; cursor: pointer;">
+                                    <input type="checkbox" name="mark_dispensed" value="1" checked>
+                                    Also mark order #{{ $inv->labOrder->order_number }} as Dispensed
+                                </label>
+                            @endif
+                            <button type="submit" class="button button-teal" style="font-size: 11px; padding: 6px 10px; width: 100%;">
+                                Confirm 2nd-Half Payment
+                            </button>
+                        </form>
+                    </details>
+                @endif
 
                 @if($inv->payment_status === 'paid' && auth()->user()->isAdmin())
                     <details>
                         <summary style="font-size: 11px; color: #C53030; cursor: pointer; text-decoration: underline;">
                             Authorize Refund
                         </summary>
-                        <form method="POST" action="{{ route('admin.billing.refund', $inv) }}" style="margin-top: 6px; text-align: left;" onsubmit="return confirm('Authorize refund for this invoice? Physical inventory frames will be automatically restocked.');">
+                        <form method="POST" action="{{ route('admin.billing.refund', $inv) }}" data-form-guard data-guard-kicker="Incomplete Refund Request" data-confirm-title="Authorize invoice refund?" data-confirm-subtitle="Physical inventory frames on this invoice will be automatically restocked. Are you sure you want to authorize this refund?" data-confirm-button="Confirm Refund" style="margin-top: 6px; text-align: left;">
                             @csrf
-                            <textarea name="refund_reason" rows="1" data-auto-grow class="auto-grow-textarea" placeholder="Refund justification..." required style="width: 100%; padding: 6px; font-size: 11px; border: 1px solid #DDD; border-radius: 8px; box-sizing: border-box; margin-bottom: 4px;"></textarea>
+                            <textarea name="refund_reason" rows="1" data-auto-grow class="auto-grow-textarea" data-guard-label="Refund Justification" placeholder="Refund justification..." required style="width: 100%; padding: 6px; font-size: 11px; border: 1px solid #DDD; border-radius: 8px; box-sizing: border-box; margin-bottom: 4px;"></textarea>
                             <button type="submit" class="button" style="background: #C53030; color: #fff; font-size: 10px; padding: 4px 8px; width: 100%;">
                                 Confirm Refund
                             </button>

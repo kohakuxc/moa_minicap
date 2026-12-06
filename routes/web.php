@@ -126,6 +126,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::delete('/scheduling/leave/{leaveBlock}', [SchedulingController::class, 'destroyLeaveBlock'])->name('leave.destroy');
     Route::post('/scheduling/services', [SchedulingController::class, 'storeService'])->name('services.store');
     Route::patch('/scheduling/services/{service}/toggle', [SchedulingController::class, 'toggleService'])->name('services.toggle');
+    Route::post('/scheduling/consultation-fee', [SchedulingController::class, 'updateConsultationFee'])->name('scheduling.consultation-fee.update');
 
     // 3. Clinical EHR & Digital Prescription Builder (Optometrist)
     Route::get('/clinical', [ClinicalController::class, 'index'])->name('clinical');
@@ -175,10 +176,12 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     // 6. Optical Lab Vendor Pipeline
     Route::get('/lab-orders', [LabOrderController::class, 'index'])->name('lab-orders');
     Route::patch('/lab-orders/{labOrder}/status', [LabOrderController::class, 'updateStatus'])->name('lab-orders.status');
+    Route::post('/lab-orders/{labOrder}/email-supplier', [LabOrderController::class, 'emailSupplier'])->name('lab-orders.email-supplier');
 
     // 7. Billing & Invoices Governance
     Route::get('/billing', [BillingController::class, 'index'])->name('billing');
     Route::get('/billing/{invoice}/gcash-receipt', [BillingController::class, 'showGcashReceipt'])->name('billing.gcash-receipt');
+    Route::post('/billing/{invoice}/collect-balance', [BillingController::class, 'collectBalance'])->name('billing.collect-balance');
     Route::post('/billing/reconcile', [BillingController::class, 'reconcileDaily'])->name('billing.reconcile');
     Route::post('/billing/refund/{invoice}', [BillingController::class, 'approveRefund'])->name('billing.refund');
 

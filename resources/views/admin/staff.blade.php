@@ -77,7 +77,7 @@
                             </span>
                         @else
                             <span class="staff-role-badge">
-                                {{ ucfirst($staff->role) }}
+                                {{ $staff->role === 'doctor' ? 'Optometrist' : ucfirst($staff->role) }}
                             </span>
                         @endif
 
@@ -137,7 +137,7 @@
             <p style="font-size: 13px; color: var(--moa-slate); margin: 4px 0 0;">Provision account credentials and allocate clinic authorization.</p>
         </div>
 
-        <form method="POST" action="{{ route('admin.staff.store') }}" style="display: flex; flex-direction: column; gap: 14px;">
+        <form method="POST" action="{{ route('admin.staff.store') }}" data-form-guard data-guard-kicker="Incomplete Staff Account" data-confirm-title="Confirm new staff account" data-confirm-button="Create Account" style="display: flex; flex-direction: column; gap: 14px;">
             @csrf
             <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px;">
                 <span class="required">Full Name & Professional Title</span>
@@ -158,9 +158,8 @@
             <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px;">
                 <span class="required">Assigned Role & Privileges</span>
                 <select name="role" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
-                    <option value="admin">Administrator (Full System & User Control)</option>
-                    <option value="optometrist">Optometrist (Clinical EHR, Examinations, Rx)</option>
-                    <option value="doctor">Doctor (Consultations & Clinical Care)</option>
+                    <option value="admin">Administrator (Full System &amp; User Control)</option>
+                    <option value="optometrist">Optometrist (Consultations, Clinical EHR, Examinations, Rx)</option>
                     <option value="receptionist">Receptionist (Front-Desk, Queue, Dispensing, Lab Orders)</option>
                 </select>
             </label>
@@ -191,7 +190,7 @@
             <p style="font-size: 13px; color: var(--moa-slate); margin: 4px 0 0;">Update contact information, reassign role, or reset password.</p>
         </div>
 
-        <form method="POST" id="edit-staff-form" action="" style="display: flex; flex-direction: column; gap: 14px;">
+        <form method="POST" id="edit-staff-form" action="" data-form-guard data-guard-kicker="Incomplete Staff Profile" data-confirm-title="Confirm staff changes" data-confirm-button="Save Changes" style="display: flex; flex-direction: column; gap: 14px;">
             @csrf
             @method('PATCH')
 
@@ -215,9 +214,8 @@
             <label style="display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px;">
                 <span class="required">Assigned Role</span>
                 <select name="role" id="edit-role" required style="padding: 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;">
-                    <option value="admin">Administrator (Full System & User Control)</option>
-                    <option value="optometrist">Optometrist (Clinical EHR, Examinations, Rx)</option>
-                    <option value="doctor">Doctor (Consultations & Clinical Care)</option>
+                    <option value="admin">Administrator (Full System &amp; User Control)</option>
+                    <option value="optometrist">Optometrist (Consultations, Clinical EHR, Examinations, Rx)</option>
                     <option value="receptionist">Receptionist (Front-Desk, Queue, Dispensing, Lab Orders)</option>
                 </select>
                 <small id="original-admin-role-note" style="color: var(--moa-bronze); font-size: 11px; display: none;">* Original Admin cannot be demoted from the Administrator role.</small>
@@ -252,7 +250,7 @@ function openEditModal(staff) {
     document.getElementById('edit-name').value = staff.name;
     document.getElementById('edit-email').value = staff.email;
     document.getElementById('edit-phone').value = staff.phone || '';
-    document.getElementById('edit-role').value = staff.role;
+    document.getElementById('edit-role').value = staff.role === 'doctor' ? 'optometrist' : staff.role;
 
     const emailInput = document.getElementById('edit-email');
     const roleSelect = document.getElementById('edit-role');
