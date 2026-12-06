@@ -4222,6 +4222,19 @@ pre,
     background: #102494;
     border-color: #102494;
 }
+.patient-portal .patient-topbar .header-actions .button-teal {
+    background: #4169e1;
+    color: #fff;
+    border: 0;
+    border-radius: 3px;
+    gap: 22px;
+    padding: 12px 17px;
+    font-size: 12px;
+}
+.patient-portal .patient-topbar .header-actions .button-teal:hover {
+    background: #2f56cf;
+    border: 0;
+}
 .patient-portal .button-secondary {
     background: #fff;
     color: #031273;

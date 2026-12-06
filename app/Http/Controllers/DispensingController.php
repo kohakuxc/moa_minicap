@@ -165,7 +165,7 @@ class DispensingController extends Controller
             'payment_plan' => ['nullable', 'string', 'in:full,down_payment'],
             'payment_method' => ['required', 'string', 'in:cash,gcash'],
             'cash_tendered' => ['nullable', 'numeric', 'min:0'],
-            'gcash_reference_number' => ['nullable', 'string', 'max:100', 'required_if:payment_method,gcash'],
+            'gcash_reference_number' => ['nullable', 'string', 'max:100', 'required_if:payment_method,gcash', 'regex:/^\d+$/'],
             'gcash_sender_name' => ['nullable', 'string', 'max:150'],
             'gcash_sender_number' => ['nullable', 'string', 'max:60'],
             'gcash_amount' => ['nullable', 'numeric', 'min:0'],
@@ -176,6 +176,8 @@ class DispensingController extends Controller
             'supplier_email' => ['nullable', 'email', 'max:255'],
             'lab_vendor' => ['nullable', 'string', 'max:120'],
             'lab_notes' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'gcash_reference_number.regex' => 'GCash Reference Number must contain numbers only.',
         ]);
 
         $serviceIds = collect($validated['service_ids'] ?? [])

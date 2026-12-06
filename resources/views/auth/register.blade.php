@@ -26,7 +26,7 @@
         </div>
     @enderror
 
-    <form class="auth-flow-form" method="POST" action="{{ route('auth.register') }}" data-password-form>
+    <form class="auth-flow-form" method="POST" action="{{ route('auth.register') }}" data-password-form novalidate>
         @csrf
         <label>Full name<span class="required"></span><input type="text" name="name" value="{{ old('name') }}" autocomplete="name"
                 required>@error('name')<span class="auth-error">{{ $message }}</span>@enderror</label>
@@ -52,7 +52,7 @@
                     autocomplete="new-password" required data-password-confirm><button type="button" class="password-toggle"
                     data-password-toggle>Show</button></span>@error('password_confirmation')<span
                     class="auth-error">{{ $message }}</span>@enderror</label>
-        <label class="terms-field"><input type="checkbox" name="terms" value="1" required @checked(old('terms'))><span>I
+        <label class="terms-field"><input type="checkbox" name="terms" value="1" data-guard-label="Terms of Service &amp; Data Privacy Policy" required @checked(old('terms'))><span>I
                 agree to the <a href="#terms">Terms of Service</a> and <a href="#privacy">Data Privacy
                     Policy</a>.</span></label>
         @error('terms')<span class="auth-error">{{ $message }}</span>@enderror
@@ -76,5 +76,76 @@
     @if(!empty($turnstileEnabled) && !empty($turnstileSiteKey))
         <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
     @endif
-    <script>document.querySelectorAll('[data-password-toggle]').forEach((toggle) => toggle.addEventListener('click', () => { const input = toggle.parentElement.querySelector('input'); const visible = input.type === 'text'; input.type = visible ? 'password' : 'text'; toggle.textContent = visible ? 'Show' : 'Hide'; })); const password = document.querySelector('[data-password]'); const rules = { length: (value) => value.length >= 8, uppercase: (value) => /[A-Z]/.test(value), number: (value) => /[0-9]/.test(value), special: (value) => /[^A-Za-z0-9]/.test(value) }; password?.addEventListener('input', () => Object.entries(rules).forEach(([name, check]) => document.querySelector(`[data-rule="${name}"]`)?.classList.toggle('is-valid', check(password.value))));</script>
+    <script>
+        document.querySelectorAll('[data-password-toggle]').forEach((toggle) => toggle.addEventListener('click', () => {
+            const input = toggle.parentElement.querySelector('input');
+            const visible = input.type === 'text';
+            input.type = visible ? 'password' : 'text';
+            toggle.textContent = visible ? 'Show' : 'Hide';
+        }));
+
+        const regForm = document.querySelector('[data-password-form]');
+        const password = document.querySelector('[data-password]');
+        const passwordConfirm = document.querySelector('[data-password-confirm]');
+        const rules = {
+            length: (value) => value.length >= 8,
+            uppercase: (value) => /[A-Z]/.test(value),
+            number: (value) => /[0-9]/.test(value),
+            special: (value) => /[^A-Za-z0-9]/.test(value),
+        };
+
+        password?.addEventListener('input', () => Object.entries(rules).forEach(([name, check]) => document.querySelector(`[data-rule="${name}"]`)?.classList.toggle('is-valid', check(password.value))));
+
+        if (regForm) {
+            const clearMissing = (event) => {
+                if (event.target.classList?.contains('is-ehr-missing') && String(event.target.value ?? '').trim() !== '') {
+                    event.target.classList.remove('is-ehr-missing');
+                }
+            };
+            regForm.addEventListener('input', clearMissing);
+            regForm.addEventListener('change', clearMissing);
+
+            regForm.addEventListener('submit', (event) => {
+                if (regForm.dataset.guardConfirmed === '1') {
+                    return;
+                }
+                if (!window.MOAFormGuard) {
+                    return;
+                }
+
+                event.preventDefault();
+
+                const missing = window.MOAFormGuard.collectMissingFields(regForm);
+
+                if (password && password.value.trim() !== '') {
+                    const passesAllRules = Object.values(rules).every((check) => check(password.value));
+                    if (!passesAllRules && !missing.some((m) => m.el === password)) {
+                        password.classList.add('is-ehr-missing');
+                        missing.push({ el: password, label: 'Password (8+ chars, uppercase, number, special char)' });
+                    }
+                }
+
+                if (passwordConfirm && passwordConfirm.value.trim() !== '' && password && passwordConfirm.value !== password.value) {
+                    passwordConfirm.classList.add('is-ehr-missing');
+                    missing.push({ el: passwordConfirm, label: 'Confirm password (must match Password)' });
+                }
+
+                if (missing.length > 0) {
+                    window.MOAFormGuard.openValidationModal(missing, {
+                        kicker: 'Incomplete Account Registration',
+                        title: 'Please fill all boxes',
+                        subtitle: 'You need to fill these boxes properly before continuing to account verification.',
+                    });
+                    return;
+                }
+
+                window.MOAFormGuard.confirmForm(regForm, {
+                    kicker: 'Ready to Create Account',
+                    title: 'Confirm your account details',
+                    subtitle: 'All required boxes are filled. Please verify your registration details below — are you sure you want to continue to verification?',
+                    buttonText: 'Confirm & Continue to Verification',
+                });
+            });
+        }
+    </script>
 @endpush

@@ -126,6 +126,7 @@ class Phase3DispensingAndPortalTest extends TestCase
         $careServicesView->assertDontSee('850.00');
         $careServicesView->assertDontSee('45 Minutes');
         $careServicesView->assertSee('href="/register"', false);
+        $careServicesView->assertSee('Book an appointment <span>↗</span>', false);
 
         $welcomeView = $this->view('welcome');
 
@@ -178,6 +179,7 @@ class Phase3DispensingAndPortalTest extends TestCase
         ]);
 
         $dispensingView->assertSee('Services &amp; Frames POS', false);
+        $dispensingView->assertSee('range=today', false);
         $dispensingView->assertSee('Doctor / Consultation Fee');
         $dispensingView->assertSee('Required');
         $dispensingView->assertDontSee('name="include_consultation_fee"', false);
@@ -191,6 +193,10 @@ class Phase3DispensingAndPortalTest extends TestCase
         $dispensingView->assertSee('Please fill all boxes');
         $dispensingView->assertSee('Fill Missing Boxes');
         $dispensingView->assertSee('Confirm all details');
+        $dispensingView->assertSee('GCash Reference Number (Numbers Only)');
+        $dispensingView->assertSee('pattern="[0-9]*"', false);
+        $dispensingView->assertDontSee("document.getElementById('gcash_sender_name_input').value =", false);
+        $dispensingView->assertDontSee("document.getElementById('gcash_sender_number_input').value =", false);
         $dispensingView->assertSee('Recent optical &amp; service invoices', false);
         $dispensingView->assertDontSee('Optical frames stock');
 
@@ -436,5 +442,12 @@ class Phase3DispensingAndPortalTest extends TestCase
         ]);
         $labView->assertSee('Email Supplier');
         $labView->assertSee('Balance Due on Pickup: ₱5,000.00');
+
+        \Illuminate\Support\Facades\Auth::logout();
+
+        $registerView = $this->withViewErrors([])->view('auth.register');
+        $registerView->assertSee('id="shared_form_validation_modal"', false);
+        $registerView->assertSee('id="shared_form_confirm_modal"', false);
+        $registerView->assertSee('Confirm your account details');
     }
 }

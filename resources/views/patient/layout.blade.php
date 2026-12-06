@@ -29,12 +29,12 @@
                     <a class="{{ request()->routeIs('patient.care-services') ? 'active' : '' }}" href="{{ route('patient.care-services', [], false) }}">Services</a>
                     <a href="/#about">Our story</a>
                 </nav>
-                <div class="header-actions" style="display: flex; align-items: center; gap: 12px;">
+                <div class="header-actions">
                     @auth
-                        <a class="button button-teal button-small" href="{{ route('admin.dashboard', [], false) }}">Staff Dashboard</a>
+                        <a class="button button-teal button-small" href="{{ route('admin.dashboard', [], false) }}">Staff Dashboard <span>↗</span></a>
                     @else
                         <a class="text-button" href="/?login=1">Log in</a>
-                        <a class="button button-teal button-small" href="{{ route('register', [], false) }}">Book an appointment</a>
+                        <a class="button button-teal button-small" href="{{ route('register', [], false) }}">Book an appointment <span>↗</span></a>
                     @endauth
                 </div>
                 <button class="menu-button" type="button" data-menu-toggle aria-expanded="false" aria-controls="guest-navigation" aria-label="Open menu"><span class="menu-icon" aria-hidden="true"><i></i><i></i><i></i></span></button>

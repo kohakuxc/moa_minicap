@@ -107,11 +107,13 @@ class BillingController extends Controller
         $validated = $request->validate([
             'payment_method' => ['required', 'string', 'in:cash,gcash'],
             'cash_tendered' => ['nullable', 'numeric', 'min:0'],
-            'gcash_reference_number' => ['nullable', 'string', 'max:100', 'required_if:payment_method,gcash'],
+            'gcash_reference_number' => ['nullable', 'string', 'max:100', 'required_if:payment_method,gcash', 'regex:/^\d+$/'],
             'gcash_sender_name' => ['nullable', 'string', 'max:150'],
             'gcash_sender_number' => ['nullable', 'string', 'max:60'],
             'gcash_receipt' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:8192'],
             'mark_dispensed' => ['nullable', 'boolean'],
+        ], [
+            'gcash_reference_number.regex' => 'GCash Reference Number must contain numbers only.',
         ]);
 
         $balanceDue = $invoice->remainingBalance();

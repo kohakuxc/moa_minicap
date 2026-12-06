@@ -72,10 +72,10 @@
         <nav class="arrivals-range-tabs" aria-label="Schedule timeframe">
             @php
                 $rangeOptions = [
-                    'all' => ['label' => 'All Scheduled', 'count' => $counts['awaiting_total']],
                     'today' => ['label' => 'Today', 'count' => $counts['today']],
                     'tomorrow' => ['label' => 'Tomorrow', 'count' => $counts['tomorrow']],
                     'upcoming' => ['label' => 'Upcoming', 'count' => $counts['upcoming']],
+                    'all' => ['label' => 'All Scheduled', 'count' => $counts['awaiting_total']],
                 ];
             @endphp
             @foreach($rangeOptions as $key => $option)

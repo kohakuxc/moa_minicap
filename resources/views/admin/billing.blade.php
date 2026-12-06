@@ -207,7 +207,7 @@
                             </label>
                             <label style="font-size: 11px; font-weight: 600;">
                                 GCash Reference No. (for GCash)
-                                <input type="text" name="gcash_reference_number" data-guard-required-when="payment_method=gcash" data-guard-label="GCash Reference No." placeholder="e.g. 0024812941823" style="width: 100%; padding: 6px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 12px; box-sizing: border-box; margin-top: 2px;">
+                                <input type="text" name="gcash_reference_number" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/\D+/g, '')" data-guard-required-when="payment_method=gcash" data-guard-label="GCash Reference No. (numbers only)" placeholder="e.g. 0024812941823" style="width: 100%; padding: 6px; border: 1px solid #D5CBC0; border-radius: 6px; font-size: 12px; box-sizing: border-box; margin-top: 2px;">
                             </label>
                             <label style="font-size: 11px; font-weight: 600;">
                                 GCash Screenshot (Optional)

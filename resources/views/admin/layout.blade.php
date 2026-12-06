@@ -71,7 +71,7 @@
                     <span class="nav-icon"><i class="bx bx-calendar-exclamation"></i></span>Pending Requests
                 </a>
                 <a class="patient-nav-link {{ request()->routeIs('admin.appointments.index') ? 'active' : '' }}"
-                    href="{{ route('admin.appointments.index') }}">
+                    href="{{ route('admin.appointments.index', ['range' => 'today']) }}">
                     <span class="nav-icon"><i class="bx bx-calendar-check"></i></span>Awaiting Arrivals
                 </a>
 

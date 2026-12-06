@@ -112,7 +112,7 @@
 
         if (labelEl) {
             const clone = labelEl.cloneNode(true);
-            clone.querySelectorAll('input, select, textarea, small, .auth-error, .field-error').forEach((child) => child.remove());
+            clone.querySelectorAll('input, select, textarea, button, small, .auth-error, .field-error').forEach((child) => child.remove());
             const text = clone.textContent.replace(/\*/g, '').replace(/\s+/g, ' ').trim();
             if (text) return text;
         }
