@@ -5584,6 +5584,7 @@ pre,
     border: 1px solid #dbe4fb;
     background: #fff;
     box-shadow: 0 4px 14px rgba(3, 18, 115, 0.05);
+    margin-top: 15px;
 }
 .patient-alert-banner.is-approved {
     border-left: 4px solid #14b8a6;
