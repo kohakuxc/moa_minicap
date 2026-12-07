@@ -34,11 +34,11 @@
                 max="{{ now()->subDay()->toDateString() }}" min="1900-01-01" autocomplete="bday" required>@error('date_of_birth')<span class="auth-error">{{ $message }}</span>@enderror</label>
         <label>Email address<span class="required"></span><input type="email" name="email" value="{{ old('email') }}" autocomplete="email"
                 required>@error('email')<span class="auth-error">{{ $message }}</span>@enderror</label>
-        <label>Mobile number<span class="required"></span><input type="tel" name="phone" value="{{ old('phone') }}" placeholder="e.g. 0917 123 4567" autocomplete="tel"
+        <label>Mobile number<span class="required"></span><input type="tel" name="phone" value="{{ old('phone') }}" inputmode="numeric" minlength="11" maxlength="11" pattern="\d{11}" placeholder="09171234567" autocomplete="tel" data-phone-11
                 required>@error('phone')<span class="auth-error">{{ $message }}</span>@enderror</label>
         <label>Password<span class="required"></span><span class="password-field"><input type="password" name="password" autocomplete="new-password"
-                    required data-password><button type="button" class="password-toggle"
-                    data-password-toggle>Show</button></span>@error('password')<span
+                    required data-password><button type="button" class="password-toggle password-toggle-icon"
+                    data-password-toggle aria-label="Show password" aria-pressed="false"><i class="bx bx-eye-closed" aria-hidden="true"></i></button></span>@error('password')<span
                     class="auth-error">{{ $message }}</span>@enderror</label>
         <div class="password-strength" data-password-strength aria-live="polite"><span>Password must include:</span>
             <ul>
@@ -49,8 +49,8 @@
             </ul>
         </div>
         <label><span class="required">Confirm password</span><span class="password-field"><input type="password" name="password_confirmation"
-                    autocomplete="new-password" required data-password-confirm><button type="button" class="password-toggle"
-                    data-password-toggle>Show</button></span>@error('password_confirmation')<span
+                    autocomplete="new-password" required data-password-confirm><button type="button" class="password-toggle password-toggle-icon"
+                    data-password-toggle aria-label="Show password" aria-pressed="false"><i class="bx bx-eye-closed" aria-hidden="true"></i></button></span>@error('password_confirmation')<span
                     class="auth-error">{{ $message }}</span>@enderror</label>
         <label class="terms-field"><input type="checkbox" name="terms" value="1" data-guard-label="Terms of Service &amp; Data Privacy Policy" required @checked(old('terms'))><span>I
                 agree to the <a href="#terms">Terms of Service</a> and <a href="#privacy">Data Privacy
@@ -79,14 +79,25 @@
     <script>
         document.querySelectorAll('[data-password-toggle]').forEach((toggle) => toggle.addEventListener('click', () => {
             const input = toggle.parentElement.querySelector('input');
-            const visible = input.type === 'text';
-            input.type = visible ? 'password' : 'text';
-            toggle.textContent = visible ? 'Show' : 'Hide';
+            const willShow = input.type === 'password';
+            input.type = willShow ? 'text' : 'password';
+            const icon = toggle.querySelector('i.bx');
+            if (icon) {
+                icon.classList.toggle('bx-eye', willShow);
+                icon.classList.toggle('bx-eye-closed', !willShow);
+            }
+            toggle.setAttribute('aria-label', willShow ? 'Hide password' : 'Show password');
+            toggle.setAttribute('aria-pressed', String(willShow));
         }));
 
         const regForm = document.querySelector('[data-password-form]');
         const password = document.querySelector('[data-password]');
         const passwordConfirm = document.querySelector('[data-password-confirm]');
+        const regPhone = document.querySelector('[data-phone-11]');
+        regPhone?.addEventListener('input', () => {
+            const cleaned = String(regPhone.value || '').replace(/\D+/g, '').slice(0, 11);
+            if (regPhone.value !== cleaned) regPhone.value = cleaned;
+        });
         const rules = {
             length: (value) => value.length >= 8,
             uppercase: (value) => /[A-Z]/.test(value),
@@ -116,6 +127,14 @@
                 event.preventDefault();
 
                 const missing = window.MOAFormGuard.collectMissingFields(regForm);
+
+                if (regPhone) {
+                    const phoneDigits = String(regPhone.value || '').replace(/\D+/g, '');
+                    if (regPhone.value.trim() !== '' && phoneDigits.length !== 11 && !missing.some((m) => m.el === regPhone)) {
+                        regPhone.classList.add('is-ehr-missing');
+                        missing.push({ el: regPhone, label: 'Mobile number (must be exactly 11 digits)' });
+                    }
+                }
 
                 if (password && password.value.trim() !== '') {
                     const passesAllRules = Object.values(rules).every((check) => check(password.value));

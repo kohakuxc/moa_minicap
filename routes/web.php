@@ -33,7 +33,11 @@ Route::get('/appointment-calendar', [AppointmentController::class, 'calendar'])
     ->name('appointments.calendar');
 
 Route::get('/login', fn () => redirect('/'))->name('login');
-Route::get('/register', [AuthController::class, 'showRegister'])->middleware('guest')->name('register');
+Route::get('/register', function () {
+    session()->reflash();
+
+    return redirect('/?register=1');
+})->middleware('guest')->name('register');
 
 Route::post('/auth/register', [AuthController::class, 'register'])
     ->middleware('guest')
@@ -71,7 +75,11 @@ Route::post('/auth/logout', [AuthController::class, 'logout'])
 Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])
     ->middleware('guest')
     ->name('password.email');
-Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->middleware('guest')->name('password.request');
+Route::get('/forgot-password', function () {
+    session()->reflash();
+
+    return redirect('/?forgot-password=1');
+})->middleware('guest')->name('password.request');
 Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->middleware('guest')->name('password.reset');
 Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])
     ->middleware('guest')

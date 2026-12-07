@@ -72,7 +72,17 @@ class AuthController extends Controller
 
         $normalizedName = IdentityNormalizer::normalizeName($request->string('name')->toString());
         $normalizedEmail = IdentityNormalizer::normalizeEmail($request->string('email')->toString());
-        $normalizedPhone = IdentityNormalizer::normalizePhone($request->string('phone')->toString());
+        $rawPhoneInput = trim($request->string('phone')->toString());
+        $rawPhoneDigits = preg_replace('/\D+/', '', $rawPhoneInput) ?? '';
+        $isCanonicalE164 = preg_match('/^\+639\d{9}$/', $rawPhoneInput) === 1;
+
+        if ($rawPhoneInput !== '' && strlen($rawPhoneDigits) !== 11 && ! $isCanonicalE164) {
+            throw ValidationException::withMessages([
+                'phone' => 'The mobile number must be exactly 11 digits.',
+            ]);
+        }
+
+        $normalizedPhone = IdentityNormalizer::normalizePhone($rawPhoneInput);
 
         $request->merge([
             'name' => $normalizedName,

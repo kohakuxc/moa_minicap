@@ -12,8 +12,8 @@
                 value="{{ $email }}" autocomplete="email" required>@error('email')<span
                 class="auth-error">{{ $message }}</span>@enderror</label><label>New password<span
                 class="password-field"><input type="password" name="password" autocomplete="new-password" required
-                    data-password><button type="button" class="password-toggle"
-                    data-password-toggle>Show</button></span>@error('password')<span
+                    data-password><button type="button" class="password-toggle password-toggle-icon"
+                    data-password-toggle aria-label="Show password" aria-pressed="false"><i class="bx bx-eye-closed" aria-hidden="true"></i></button></span>@error('password')<span
                     class="auth-error">{{ $message }}</span>@enderror</label>
         <div class="password-strength" data-password-strength aria-live="polite"><span>Password must include:</span>
             <ul>
@@ -23,8 +23,8 @@
                 <li data-rule="special">1 special character</li>
             </ul>
         </div><label>Confirm password<span class="password-field"><input type="password" name="password_confirmation"
-                    autocomplete="new-password" required data-password-confirm><button type="button" class="password-toggle"
-                    data-password-toggle>Show</button></span>@error('password_confirmation')<span
+                    autocomplete="new-password" required data-password-confirm><button type="button" class="password-toggle password-toggle-icon"
+                    data-password-toggle aria-label="Show password" aria-pressed="false"><i class="bx bx-eye-closed" aria-hidden="true"></i></button></span>@error('password_confirmation')<span
                     class="auth-error">{{ $message }}</span>@enderror</label><button class="button button-teal auth-submit"
             type="submit">Reset password</button>
     </form>
@@ -32,5 +32,5 @@
 @endsection
 
 @push('scripts')
-    <script>document.querySelectorAll('[data-password-toggle]').forEach((toggle) => toggle.addEventListener('click', () => { const input = toggle.parentElement.querySelector('input'); const visible = input.type === 'text'; input.type = visible ? 'password' : 'text'; toggle.textContent = visible ? 'Show' : 'Hide'; })); const password = document.querySelector('[data-password]'); const rules = { length: (value) => value.length >= 8, uppercase: (value) => /[A-Z]/.test(value), number: (value) => /[0-9]/.test(value), special: (value) => /[^A-Za-z0-9]/.test(value) }; password?.addEventListener('input', () => Object.entries(rules).forEach(([name, check]) => document.querySelector(`[data-rule="${name}"]`)?.classList.toggle('is-valid', check(password.value))));</script>
+    <script>document.querySelectorAll('[data-password-toggle]').forEach((toggle) => toggle.addEventListener('click', () => { const input = toggle.parentElement.querySelector('input'); const willShow = input.type === 'password'; input.type = willShow ? 'text' : 'password'; const icon = toggle.querySelector('i.bx'); if (icon) { icon.classList.toggle('bx-eye', willShow); icon.classList.toggle('bx-eye-closed', !willShow); } toggle.setAttribute('aria-label', willShow ? 'Hide password' : 'Show password'); toggle.setAttribute('aria-pressed', String(willShow)); })); const password = document.querySelector('[data-password]'); const rules = { length: (value) => value.length >= 8, uppercase: (value) => /[A-Z]/.test(value), number: (value) => /[0-9]/.test(value), special: (value) => /[^A-Za-z0-9]/.test(value) }; password?.addEventListener('input', () => Object.entries(rules).forEach(([name, check]) => document.querySelector(`[data-rule="${name}"]`)?.classList.toggle('is-valid', check(password.value))));</script>
 @endpush

@@ -48,9 +48,9 @@
                                 <span>↗</span></a>
                         @endif
                     @else
-                        <button class="text-button" data-open-auth>Log in</button>
+                        <button class="text-button" type="button" data-open-auth="login">Log in</button>
                         <a class="button button-teal button-small"
-                            href="{{ route('register', [], false) }}">Book an appointment
+                            href="{{ route('register', [], false) }}" data-open-auth="register">Book an appointment
                             <span>↗</span></a>
                     @endauth
                 </div>
@@ -64,7 +64,7 @@
             <section class="hero">
                 <div class="hero-copy">
                     <div class="eyebrow"><span class="eyebrow-line"></span> M.O.A Optical Clinic · Est. 2014</div>
-                    <h1 font-style="italic">Your Vision and<br><em>Eye Care Specialist</em></h1>
+                    <h1><em>Your Vision and<br>Eye Care Specialist</em></h1>
                     <div class="hero-text"><span class="eyebrow-line"></span>See better, be more confident.</div>
                     <div class="hero-actions">
                         <a class="play-link" href="#mission-vission"><span class="play-icon">▶</span> Why M.O.A?</a>
@@ -154,24 +154,129 @@
                 Clinic. See beautifully.</span><span>COA · Quezon City</span></footer>
     </div>
 
+    @php
+        $turnstileService = app(\App\Services\TurnstileService::class);
+        $turnstileEnabled = $turnstileService->isEnabled();
+        $turnstileSiteKey = $turnstileService->siteKey();
+        $viewErrors = $errors ?? new \Illuminate\Support\ViewErrorBag();
+        $registerSessionError = $viewErrors->first('duplicate_account') ?: $viewErrors->first('rate_limit') ?: $viewErrors->first('email');
+        $hasDuplicateAccountError = $viewErrors->has('duplicate_account');
+    @endphp
     <div class="modal-backdrop" data-modal="auth" hidden>
-        <div class="modal auth-modal">
-            <button class="modal-close" data-close-modal aria-label="Close authentication dialog">×</button>
+        <div class="modal auth-modal" data-auth-active="login">
+            <button class="modal-close" type="button" data-close-modal aria-label="Close authentication dialog">×</button>
+
             <div class="auth-view" data-auth-view="login">
                 <div class="modal-kicker">WELCOME BACK</div>
                 <h2>Your vision<br>is also our mission.</h2>
                 <p class="modal-intro">Ready for your next appointment?</p>
                 <form data-auth-form="login">
-                    <input type="email" name="email" required placeholder="Email address">
-                    <input type="password" name="password" required placeholder="Password">
+                    <input type="email" name="email" autocomplete="email" required placeholder="Email address">
+                    <div class="password-field">
+                        <input type="password" name="password" autocomplete="current-password" required placeholder="Password">
+                        <button type="button" class="password-toggle password-toggle-icon" data-password-toggle aria-label="Show password" aria-pressed="false">
+                            <i class="bx bx-eye-closed" aria-hidden="true"></i>
+                        </button>
+                    </div>
                     <p class="auth-error" data-auth-error="login" role="alert" hidden></p>
                     <button type="submit" class="button button-teal">Log in</button>
                 </form>
-                <p class="form-foot"><a class="auth-link" href="/forgot-password">Forgot your password?</a></p>
-                <p class="form-foot">New to M.O.A? <a class="auth-link" href="{{ route('register', [], false) }}">Create an account</a></p>
+                <p class="form-foot"><button type="button" class="auth-link" data-auth-switch="forgot">Forgot your password?</button></p>
+                <p class="form-foot">New to M.O.A? <button type="button" class="auth-link" data-auth-switch="register">Create an account</button></p>
+            </div>
+
+            <div class="auth-view" data-auth-view="register" hidden>
+                <div class="modal-kicker">CREATE ACCOUNT</div>
+                <h2>Step into clearer vision</h2>
+                <p class="modal-intro">Set up secure access to appointments, prescriptions, and your care history.</p>
+
+                <div class="auth-form-note" data-auth-banner="register" role="alert" @if(!$registerSessionError) hidden @endif style="margin: 14px 0 0; padding: 12px 14px; border: 1px solid #d59b8d; border-radius: 8px; background: #fff6f4; color: #7a2d23;">
+                    <span data-auth-banner-text="register">{{ $registerSessionError }}</span>
+                    <div data-auth-banner-actions="register" @if(!$hasDuplicateAccountError) hidden @endif style="margin-top: 8px; display: flex; gap: 14px; flex-wrap: wrap;">
+                        <button type="button" class="auth-link" data-auth-switch="forgot" style="color: #7a2d23; font-weight: 600;">Reset your password</button>
+                        <button type="button" class="auth-link" data-auth-switch="login" style="color: #1b2b73; font-weight: 600;">Sign in instead</button>
+                    </div>
+                </div>
+
+                <form class="auth-flow-form" data-auth-form="register" data-password-form novalidate>
+                    <label>Full name<span class="required"></span>
+                        <input type="text" name="name" autocomplete="name" required placeholder="e.g. Juan Dela Cruz">
+                    </label>
+                    <label>Date of birth<span class="required"></span>
+                        <input type="date" name="date_of_birth" max="{{ now()->subDay()->toDateString() }}" min="1900-01-01" autocomplete="bday" required>
+                    </label>
+                    <label>Email address<span class="required"></span>
+                        <input type="email" name="email" autocomplete="email" required placeholder="you@example.com">
+                    </label>
+                    <label>Mobile number<span class="required"></span>
+                        <input type="tel" name="phone" inputmode="numeric" minlength="11" maxlength="11" pattern="\d{11}" autocomplete="tel" placeholder="09171234567" data-phone-11 required>
+                    </label>
+                    <label>Password<span class="required"></span>
+                        <span class="password-field">
+                            <input type="password" name="password" autocomplete="new-password" required data-password placeholder="Create a password">
+                            <button type="button" class="password-toggle password-toggle-icon" data-password-toggle aria-label="Show password" aria-pressed="false">
+                                <i class="bx bx-eye-closed" aria-hidden="true"></i>
+                            </button>
+                        </span>
+                    </label>
+                    <div class="password-strength" data-password-strength aria-live="polite"><span>Password must include:</span>
+                        <ul>
+                            <li data-rule="length">8 characters</li>
+                            <li data-rule="uppercase">1 uppercase letter</li>
+                            <li data-rule="number">1 number</li>
+                            <li data-rule="special">1 special character</li>
+                        </ul>
+                    </div>
+                    <label>Confirm password<span class="required"></span>
+                        <span class="password-field">
+                            <input type="password" name="password_confirmation" autocomplete="new-password" required data-password-confirm placeholder="Re-enter your password">
+                            <button type="button" class="password-toggle password-toggle-icon" data-password-toggle aria-label="Show password" aria-pressed="false">
+                                <i class="bx bx-eye-closed" aria-hidden="true"></i>
+                            </button>
+                        </span>
+                    </label>
+                    <label class="terms-field">
+                        <input type="checkbox" name="terms" value="1" data-guard-label="Terms of Service &amp; Data Privacy Policy" required>
+                        <span>I agree to the <a href="#terms">Terms of Service</a> and <a href="#privacy">Data Privacy Policy</a>.</span>
+                    </label>
+
+                    @if(!empty($turnstileEnabled) && !empty($turnstileSiteKey))
+                        <div class="turnstile-wrap">
+                            <div class="cf-turnstile" data-sitekey="{{ $turnstileSiteKey }}"></div>
+                        </div>
+                    @endif
+
+                    <p class="auth-error" data-auth-error="register" role="alert" hidden></p>
+                    <p class="auth-form-note" data-auth-duplicate-note="register" hidden>
+                        That email or mobile number may already be registered. Check your details,
+                        <button type="button" class="auth-link" data-auth-switch="forgot">reset your password</button>, or
+                        <button type="button" class="auth-link" data-auth-switch="login">sign in instead</button>.
+                    </p>
+                    <button type="submit" class="button button-teal auth-submit">Continue to verification</button>
+                </form>
+                <p class="form-foot" style="margin-top: 18px;">Already have an account? <button type="button" class="auth-link" data-auth-switch="login">Log in</button></p>
+            </div>
+
+            <div class="auth-view" data-auth-view="forgot" hidden>
+                <div class="modal-kicker">PASSWORD RESET</div>
+                <h2>Reset your <em>password.</em></h2>
+                <p class="modal-intro">Enter your email and we will send reset instructions if an account exists.</p>
+                <p class="portal-feedback" data-auth-success="forgot" role="status" hidden style="margin: 14px 0 0;"></p>
+                <form class="auth-flow-form" data-auth-form="forgot">
+                    <label>Email address<span class="required"></span>
+                        <input type="email" name="email" autocomplete="email" required placeholder="Email address">
+                    </label>
+                    <p class="auth-error" data-auth-error="forgot" role="alert" hidden></p>
+                    <button type="submit" class="button button-teal auth-submit">Send reset link</button>
+                </form>
+                <p class="form-foot" style="margin-top: 18px;"><button type="button" class="auth-link" data-auth-switch="login">Return to login</button></p>
             </div>
         </div>
     </div>
+    @include('partials.form-guard-modals')
+    @if(!empty($turnstileEnabled) && !empty($turnstileSiteKey))
+        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    @endif
     @if(auth()->check() && !auth()->user()->isStaff())@include('partials.patient-logout', ['bindMenu' => false])@endif
 </body>
 

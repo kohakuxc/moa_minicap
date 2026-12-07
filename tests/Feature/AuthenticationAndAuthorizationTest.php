@@ -414,4 +414,47 @@ class AuthenticationAndAuthorizationTest extends TestCase
 
         $this->assertDatabaseHas('appointments', ['id' => $appointment->id, 'status' => 'confirmed']);
     }
+
+    public function test_register_and_forgot_password_routes_redirect_to_landing_page_modals(): void
+    {
+        $this->get('/register')->assertRedirect('/?register=1');
+        $this->get('/forgot-password')->assertRedirect('/?forgot-password=1');
+
+        $landing = $this->get('/');
+        $landing->assertOk()
+            ->assertSee('data-auth-view="login"', false)
+            ->assertSee('data-auth-view="register"', false)
+            ->assertSee('data-auth-view="forgot"', false)
+            ->assertSee('data-password-toggle', false)
+            ->assertSee('bx-eye-closed', false)
+            ->assertSee('data-phone-11', false)
+            ->assertSee('maxlength="11"', false)
+            ->assertSee('id="shared_form_validation_modal"', false)
+            ->assertSee('id="shared_form_confirm_modal"', false);
+    }
+
+    public function test_registration_requires_exact_eleven_digit_mobile_number(): void
+    {
+        Notification::fake();
+
+        $basePayload = [
+            'name' => 'Elena Cruz',
+            'date_of_birth' => '1997-08-15',
+            'email' => 'elena@example.com',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+            'terms' => '1',
+        ];
+
+        $this->postJson('/auth/register', array_merge($basePayload, ['phone' => '0917123456']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['phone']);
+
+        $this->postJson('/auth/register', array_merge($basePayload, ['phone' => '091712345678']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['phone']);
+
+        $this->postJson('/auth/register', array_merge($basePayload, ['phone' => '09171234567']))
+            ->assertStatus(202);
+    }
 }

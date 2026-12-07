@@ -228,13 +228,11 @@ h2 {
         serif;
     letter-spacing: -3px;
     margin: 26px 0 22px;
-    font-style: italic;
 }
 .hero h1 em,
 h2 em,
 blockquote em {
-    color: var(--bronze);
-    font-style: italic;
+    color: #031273;
 }
 .hero-text {
     color: #77716c;
@@ -1080,8 +1078,97 @@ footer .brand {
 .auth-modal {
     max-width: 410px;
 }
+.auth-modal[data-auth-active="register"] {
+    max-width: 490px;
+}
+.auth-modal .auth-view h2 {
+    font-size: 38px;
+    margin: 14px 0 10px;
+}
+.auth-modal .auth-view h2 em {
+    color: var(--bronze);
+    font-style: normal;
+}
 .auth-modal form {
     margin-top: 25px;
+}
+.auth-modal[data-auth-active="register"] .auth-flow-form {
+    margin-top: 18px;
+    gap: 13px;
+}
+.auth-modal .auth-flow-form input:not([type="checkbox"]) {
+    margin: 7px 0 0;
+    padding: 12px 14px;
+    font-size: 13px;
+}
+.auth-modal .auth-flow-form .terms-field input[type="checkbox"] {
+    width: auto;
+    margin: 2px 0 0;
+    padding: 0;
+}
+.auth-modal .password-field {
+    position: relative;
+    display: block;
+    margin: 5px 0;
+}
+.auth-modal .auth-flow-form .password-field {
+    margin: 7px 0 0;
+}
+.auth-modal .password-field input {
+    margin: 0 !important;
+    padding-right: 44px !important;
+}
+@font-face {
+    font-family: "boxicons-v4";
+    src:
+        url("https://cdn.boxicons.com/fonts/basic/boxicons.woff2?8bee12593fc4779f203ae305d79fab56") format("woff2"),
+        url("https://cdn.boxicons.com/fonts/basic/boxicons.woff?8bee12593fc4779f203ae305d79fab56") format("woff"),
+        url("https://cdn.boxicons.com/fonts/basic/boxicons.ttf?8bee12593fc4779f203ae305d79fab56") format("truetype");
+    font-weight: normal;
+    font-style: normal;
+}
+.bx.bx-eye-closed,
+.bx.bx-eye {
+    font-family: "boxicons-v4" !important;
+    font-style: normal;
+    font-weight: normal;
+    font-variant: normal;
+    text-transform: none;
+    line-height: 1;
+    display: inline-block;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-size: 20px;
+}
+.bx-eye-closed:before {
+    content: "\f382";
+}
+.bx-eye:before {
+    content: "\f384";
+}
+.password-toggle-icon {
+    top: 0;
+    right: 4px;
+    height: 100%;
+    width: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    color: #6b7a9e;
+    transition: color 0.15s ease;
+}
+.password-toggle-icon:hover {
+    color: #1b2b73;
+}
+.auth-modal .auth-link {
+    border: 0;
+    cursor: pointer;
+    font-family: inherit;
+}
+.auth-modal [data-auth-error="login"] {
+    color: #dc2626;
+    font-weight: 500;
 }
 .auth-modal form .button {
     width: 100%;
@@ -1310,15 +1397,17 @@ footer .brand {
 .password-field {
     position: relative;
     display: block;
+    margin-top: 7px;
 }
 .password-field input {
-    padding-right: 64px !important;
+    margin-top: 0 !important;
+    padding-right: 44px !important;
 }
 .password-toggle {
     position: absolute;
-    top: 7px;
-    right: 3px;
-    height: calc(100% - 7px);
+    top: 0;
+    right: 4px;
+    height: 100%;
     border: 0;
     background: transparent;
     color: var(--bronze);
@@ -5401,6 +5490,9 @@ pre,
     border-color: #fca5a5;
     transform: translateY(-1px);
     box-shadow: 0 4px 10px rgba(185, 28, 28, 0.1);
+}
+.modal-backdrop.req-modal-backdrop {
+    z-index: 10010 !important;
 }
 .req-modal-backdrop {
     opacity: 0;
