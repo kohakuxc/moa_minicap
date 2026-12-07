@@ -219,14 +219,6 @@
                             </button>
                         </span>
                     </label>
-                    <div class="password-strength" data-password-strength aria-live="polite"><span>Password must include:</span>
-                        <ul>
-                            <li data-rule="length">8 characters</li>
-                            <li data-rule="uppercase">1 uppercase letter</li>
-                            <li data-rule="number">1 number</li>
-                            <li data-rule="special">1 special character</li>
-                        </ul>
-                    </div>
                     <label>Confirm password<span class="required"></span>
                         <span class="password-field">
                             <input type="password" name="password_confirmation" autocomplete="new-password" required data-password-confirm placeholder="Re-enter your password">
@@ -235,6 +227,14 @@
                             </button>
                         </span>
                     </label>
+                    <div class="password-strength" data-password-strength aria-live="polite"><span>Password must include:</span>
+                        <ul>
+                            <li data-rule="length">8 characters</li>
+                            <li data-rule="uppercase">1 uppercase letter</li>
+                            <li data-rule="number">1 number</li>
+                            <li data-rule="special">1 special character</li>
+                        </ul>
+                    </div>
                     <label class="terms-field">
                         <input type="checkbox" name="terms" value="1" data-guard-label="Terms of Service &amp; Data Privacy Policy" required>
                         <span>I agree to the <a href="#terms">Terms of Service</a> and <a href="#privacy">Data Privacy Policy</a>.</span>
