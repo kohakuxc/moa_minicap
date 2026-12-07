@@ -10,6 +10,7 @@ use App\Models\InvoicePayment;
 use App\Models\LabOrder;
 use App\Models\StockMovement;
 use App\Services\InventoryService;
+use App\Support\ReceiptImageHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -74,13 +75,74 @@ class BillingController extends Controller
         ]);
     }
 
-    public function showGcashReceipt(Invoice $invoice)
+    public function showGcashReceipt(Request $request, Invoice $invoice)
     {
         Gate::authorize('view', $invoice);
 
-        abort_unless($invoice->gcash_receipt_path && Storage::disk('local')->exists($invoice->gcash_receipt_path), 404);
+        if ($paymentId = $request->query('payment_id')) {
+            $payment = $invoice->payments()->whereKey($paymentId)->first();
+            if ($payment) {
+                if (filled($payment->gcash_receipt_data)) {
+                    $decoded = base64_decode((string) $payment->gcash_receipt_data, true);
+                    if ($decoded !== false) {
+                        return response($decoded, 200, [
+                            'Content-Type' => $payment->gcash_receipt_mime ?: 'image/png',
+                            'Cache-Control' => 'private, max-age=3600',
+                        ]);
+                    }
+                }
+                if ($response = $this->serveLocalReceiptPath($payment->gcash_receipt_path)) {
+                    return $response;
+                }
+            }
+        }
 
-        return Storage::disk('local')->response($invoice->gcash_receipt_path);
+        if (filled($invoice->gcash_receipt_data)) {
+            $decoded = base64_decode((string) $invoice->gcash_receipt_data, true);
+            if ($decoded !== false) {
+                return response($decoded, 200, [
+                    'Content-Type' => $invoice->gcash_receipt_mime ?: 'image/png',
+                    'Cache-Control' => 'private, max-age=3600',
+                ]);
+            }
+        }
+
+        if ($response = $this->serveLocalReceiptPath($invoice->gcash_receipt_path)) {
+            return $response;
+        }
+
+        abort(404);
+    }
+
+    private function serveLocalReceiptPath(?string $path)
+    {
+        if (! $path) {
+            return null;
+        }
+
+        if (extension_loaded('fileinfo')) {
+            return Storage::disk('local')->exists($path)
+                ? Storage::disk('local')->response($path)
+                : null;
+        }
+
+        $fullPath = storage_path('app/private/' . ltrim($path, '/\\'));
+        if (! is_file($fullPath)) {
+            return null;
+        }
+
+        $bytes = @file_get_contents($fullPath);
+        if ($bytes === false) {
+            return null;
+        }
+
+        $info = @getimagesize($fullPath);
+        $mime = is_array($info) && ! empty($info['mime']) ? $info['mime'] : 'image/png';
+
+        return response($bytes, 200, [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'private, max-age=3600',
+        ]);
     }
 
     public function reconcileDaily(Request $request)
@@ -110,7 +172,7 @@ class BillingController extends Controller
             'gcash_reference_number' => ['nullable', 'string', 'max:100', 'required_if:payment_method,gcash', 'regex:/^\d+$/'],
             'gcash_sender_name' => ['nullable', 'string', 'max:150'],
             'gcash_sender_number' => ['nullable', 'string', 'max:60'],
-            'gcash_receipt' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:8192'],
+            'gcash_receipt' => ReceiptImageHelper::validationRules(),
             'mark_dispensed' => ['nullable', 'boolean'],
         ], [
             'gcash_reference_number.regex' => 'GCash Reference Number must contain numbers only.',
@@ -121,6 +183,8 @@ class BillingController extends Controller
         $cashTendered = null;
         $cashChange = null;
         $gcashReceiptPath = null;
+        $gcashReceiptData = null;
+        $gcashReceiptMime = null;
 
         if ($method === Invoice::METHOD_CASH) {
             $cashTendered = isset($validated['cash_tendered']) && $validated['cash_tendered'] !== ''
@@ -136,10 +200,13 @@ class BillingController extends Controller
         }
 
         if ($method === Invoice::METHOD_GCASH && $request->hasFile('gcash_receipt')) {
-            $gcashReceiptPath = Storage::disk('local')->putFile('gcash-receipts', $request->file('gcash_receipt'));
+            $storedReceipt = ReceiptImageHelper::store($request->file('gcash_receipt'));
+            $gcashReceiptPath = $storedReceipt['path'] ?: null;
+            $gcashReceiptData = $storedReceipt['data'];
+            $gcashReceiptMime = $storedReceipt['mime'];
         }
 
-        DB::transaction(function () use ($request, $invoice, $validated, $balanceDue, $method, $cashTendered, $cashChange, $gcashReceiptPath): void {
+        DB::transaction(function () use ($request, $invoice, $validated, $balanceDue, $method, $cashTendered, $cashChange, $gcashReceiptPath, $gcashReceiptData, $gcashReceiptMime): void {
             $gcashRef = $method === Invoice::METHOD_GCASH ? trim((string) ($validated['gcash_reference_number'] ?? '')) : null;
 
             InvoicePayment::create([
@@ -155,6 +222,8 @@ class BillingController extends Controller
                 'gcash_amount' => $method === Invoice::METHOD_GCASH ? $balanceDue : null,
                 'gcash_paid_at' => $method === Invoice::METHOD_GCASH ? now()->format('M d, Y g:i A') : null,
                 'gcash_receipt_path' => $gcashReceiptPath,
+                'gcash_receipt_data' => $gcashReceiptData,
+                'gcash_receipt_mime' => $gcashReceiptMime,
                 'received_by' => $request->user()->id,
                 'paid_at' => now(),
             ]);
@@ -170,6 +239,8 @@ class BillingController extends Controller
                 'gcash_sender_name' => $validated['gcash_sender_name'] ?? $invoice->gcash_sender_name,
                 'gcash_sender_number' => $validated['gcash_sender_number'] ?? $invoice->gcash_sender_number,
                 'gcash_receipt_path' => $gcashReceiptPath ?: $invoice->gcash_receipt_path,
+                'gcash_receipt_data' => $gcashReceiptData ?: $invoice->gcash_receipt_data,
+                'gcash_receipt_mime' => $gcashReceiptMime ?: $invoice->gcash_receipt_mime,
             ]);
 
             if (! empty($validated['mark_dispensed']) && $invoice->labOrder && $invoice->labOrder->status !== LabOrder::STATUS_CANCELLED) {

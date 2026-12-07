@@ -109,14 +109,16 @@
                 </button>
 
                 @if(! $staff->isOriginalAdmin() && $staff->id !== $currentUser->id)
-                    <form method="POST" action="{{ route('admin.staff.revoke', $staff) }}" style="margin: 0;"
-                        onsubmit="return confirm('Revoke staff privileges for {{ $staff->name }}? This will demote the account to Patient role.');">
-                        @csrf
-                        @method('PATCH')
-                        <button type="submit" class="button" style="background: rgba(224, 86, 76, 0.12); color: #C53030; border: 1px solid rgba(224, 86, 76, 0.3); font-size: 12px; padding: 6px 12px;">
-                            <i class="bx bx-user-x"></i> Revoke
-                        </button>
-                    </form>
+                    <button type="button" class="button"
+                        onclick="openRevokeModal({{ json_encode([
+                            'action' => route('admin.staff.revoke', $staff),
+                            'name' => $staff->name,
+                            'email' => $staff->email,
+                            'role' => $staff->role === 'doctor' ? 'Optometrist' : ucfirst($staff->role),
+                        ]) }})"
+                        style="background: rgba(224, 86, 76, 0.12); color: #C53030; border: 1px solid rgba(224, 86, 76, 0.3); font-size: 12px; padding: 6px 12px;">
+                        <i class="bx bx-user-x"></i> Revoke
+                    </button>
                 @endif
             </div>
         </article>
@@ -239,6 +241,37 @@
         </form>
     </section>
 </div>
+
+<!-- 3. Revoke Staff Confirmation Modal -->
+<div class="modal-backdrop req-modal-backdrop" id="revoke-staff-modal" hidden>
+    <section class="modal req-modal" role="dialog" aria-modal="true" aria-labelledby="revoke-staff-title" aria-describedby="revoke-staff-desc">
+        <button class="modal-close" type="button" data-close-revoke-modal aria-label="Close revoke confirmation dialog">&times;</button>
+        <div class="req-modal-kicker">
+            <i class="bx bx-user-x"></i> Revoke Staff Privileges
+        </div>
+        <h2 id="revoke-staff-title">Revoke staff access?</h2>
+        <p id="revoke-staff-desc" class="req-modal-sub">
+            This account will immediately lose clinic staff access and be demoted to the Patient role.
+        </p>
+
+        <div class="req-modal-summary">
+            <strong id="revoke-staff-name">Staff Member</strong>
+            <span id="revoke-staff-role">Role</span>
+            <small id="revoke-staff-email">email@example.com</small>
+        </div>
+
+        <form method="POST" id="revoke-staff-form" action="">
+            @csrf
+            @method('PATCH')
+            <div class="req-modal-actions">
+                <button type="button" class="button button-quiet" data-close-revoke-modal>Keep Staff Access</button>
+                <button type="submit" class="button req-btn-cancel-confirm">
+                    <i class="bx bx-user-x"></i> Confirm Revoke
+                </button>
+            </div>
+        </form>
+    </section>
+</div>
 @endpush
 
 @push('scripts')
@@ -280,5 +313,53 @@ function openEditModal(staff) {
 
     document.getElementById('edit-staff-modal').hidden = false;
 }
+
+const revokeModal = document.getElementById('revoke-staff-modal');
+const revokeForm = document.getElementById('revoke-staff-form');
+const revokeName = document.getElementById('revoke-staff-name');
+const revokeRole = document.getElementById('revoke-staff-role');
+const revokeEmail = document.getElementById('revoke-staff-email');
+
+function openRevokeModal(staff) {
+    if (!revokeModal || !revokeForm) return;
+    revokeForm.action = staff.action || '';
+    if (revokeName) revokeName.textContent = staff.name || 'Staff Member';
+    if (revokeRole) revokeRole.textContent = staff.role || 'Staff';
+    if (revokeEmail) revokeEmail.textContent = staff.email || '';
+
+    revokeModal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    requestAnimationFrame(() => {
+        revokeModal.classList.add('is-open');
+        revokeModal.querySelector('[data-close-revoke-modal]:not(.modal-close)')?.focus();
+    });
+}
+
+function closeRevokeModal() {
+    if (!revokeModal || revokeModal.hidden) return;
+    revokeModal.classList.remove('is-open');
+    document.body.style.overflow = '';
+    window.setTimeout(() => {
+        if (!revokeModal.classList.contains('is-open')) {
+            revokeModal.hidden = true;
+        }
+    }, 220);
+}
+
+revokeModal?.querySelectorAll('[data-close-revoke-modal]').forEach((btn) => {
+    btn.addEventListener('click', closeRevokeModal);
+});
+
+revokeModal?.addEventListener('click', (event) => {
+    if (event.target === revokeModal) {
+        closeRevokeModal();
+    }
+});
+
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && revokeModal && !revokeModal.hidden) {
+        closeRevokeModal();
+    }
+});
 </script>
 @endpush

@@ -317,6 +317,9 @@ class Phase3DispensingAndPortalTest extends TestCase
         $staffView->assertSee('Optometrist (Consultations, Clinical EHR, Examinations, Rx)');
         $staffView->assertDontSee('Doctor (Consultations');
         $staffView->assertDontSee('value="doctor"', false);
+        $staffView->assertSee('id="revoke-staff-modal"', false);
+        $staffView->assertSee('Revoke staff access?');
+        $staffView->assertDontSee("return confirm('Revoke staff privileges", false);
     }
 
     public function test_downpayment_balance_pickup_notification_and_supplier_email_render_cleanly(): void

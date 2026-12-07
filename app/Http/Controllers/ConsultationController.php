@@ -6,6 +6,8 @@ use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\ClinicalExamination;
 use App\Models\Consultation;
+use App\Models\Invoice;
+use App\Models\LabOrder;
 use App\Models\Prescription;
 use App\Models\QueueTicket;
 use App\Models\User;
@@ -14,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class ConsultationController extends Controller
@@ -206,8 +209,17 @@ class ConsultationController extends Controller
         });
 
         $msg = $consultation->status === Consultation::STATUS_COMPLETED
-            ? "Consultation {$consultation->record_number} completed and saved to Patients, EHR & Refraction, and Prescriptions."
+            ? "Consultation {$consultation->record_number} completed and saved. Proceed with frame, supplier lens order, and payment below."
             : "Consultation {$consultation->record_number} saved for {$consultation->patient_name}.";
+
+        if ($canEditClinical && $consultation->status === Consultation::STATUS_COMPLETED) {
+            return redirect()
+                ->route('admin.dispensing', array_filter([
+                    'patient_id' => $consultation->patient_id,
+                    'consultation_id' => $consultation->id,
+                ]))
+                ->with('success', $msg);
+        }
 
         return redirect()
             ->route('admin.consultations.show', $consultation)
@@ -233,9 +245,19 @@ class ConsultationController extends Controller
             }
         });
 
-        $msg = $consultation->fresh()->status === Consultation::STATUS_COMPLETED
-            ? "Consultation {$consultation->record_number} completed and saved to Patients, EHR & Refraction, and Prescriptions."
+        $freshStatus = $consultation->fresh()->status;
+        $msg = $freshStatus === Consultation::STATUS_COMPLETED
+            ? "Consultation {$consultation->record_number} completed and saved to Patients, EHR & Refraction, and Prescriptions. Proceed with frame, supplier lens order, and payment below."
             : "Consultation {$consultation->record_number} updated.";
+
+        if ($canEditClinical && $freshStatus === Consultation::STATUS_COMPLETED) {
+            return redirect()
+                ->route('admin.dispensing', array_filter([
+                    'patient_id' => $consultation->patient_id,
+                    'consultation_id' => $consultation->id,
+                ]))
+                ->with('success', $msg);
+        }
 
         return redirect()
             ->route('admin.consultations.show', $consultation)
@@ -263,7 +285,7 @@ class ConsultationController extends Controller
                 Rule::unique('consultations', 'record_number')->ignore($consultation?->id),
             ],
             'consultation_date' => ['required', 'date'],
-            'patient_type' => ['required', Rule::in([Consultation::PATIENT_TYPE_OLD, Consultation::PATIENT_TYPE_NEW])],
+            'patient_type' => ['nullable', Rule::in([Consultation::PATIENT_TYPE_OLD, Consultation::PATIENT_TYPE_NEW])],
             'patient_id' => ['nullable', 'exists:users,id'],
             'appointment_id' => ['nullable', 'exists:appointments,id'],
             'queue_ticket_id' => ['nullable', 'exists:queue_tickets,id'],
@@ -331,6 +353,20 @@ class ConsultationController extends Controller
 
     private function preparePayload(array $validated, User $user, bool $canEditClinical, ?Consultation $existing): array
     {
+        $resolvedPatientId = isset($validated['patient_id']) && $validated['patient_id'] !== ''
+            ? (int) $validated['patient_id']
+            : null;
+        $resolvedAppointmentId = isset($validated['appointment_id']) && $validated['appointment_id'] !== ''
+            ? (int) $validated['appointment_id']
+            : $existing?->appointment_id;
+
+        $validated['patient_type'] = $this->resolvePatientType(
+            patientId: $resolvedPatientId,
+            patientName: $validated['patient_name'] ?? null,
+            existing: $existing,
+            excludeAppointmentId: $resolvedAppointmentId,
+        );
+
         if (empty($validated['record_number'])) {
             $year = Carbon::parse($validated['consultation_date'])->year;
             $validated['record_number'] = $existing?->record_number ?? Consultation::generateRecordNumber($year);
@@ -409,22 +445,41 @@ class ConsultationController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'email', 'phone', 'date_of_birth']);
 
+        $returningPatientIds = collect()
+            ->merge(Consultation::whereNotNull('patient_id')->pluck('patient_id'))
+            ->merge(ClinicalExamination::whereNotNull('patient_id')->pluck('patient_id'))
+            ->merge(Prescription::whereNotNull('user_id')->pluck('user_id'))
+            ->merge(Invoice::whereNotNull('patient_id')->pluck('patient_id'))
+            ->merge(LabOrder::whereNotNull('patient_id')->pluck('patient_id'))
+            ->merge(Appointment::whereNotNull('user_id')->where('status', 'completed')->pluck('user_id'))
+            ->unique()
+            ->flip()
+            ->all();
+
         return [
             'queuePatients' => $queuePatients,
             'allPatients' => $allPatients,
+            'returningPatientIds' => $returningPatientIds,
         ];
     }
 
     private function buildPrefill(Request $request, ?Consultation $editing): array
     {
         if ($editing) {
+            $resolvedType = $this->resolvePatientType(
+                patientId: $editing->patient_id,
+                patientName: $editing->patient_name,
+                existing: $editing,
+                excludeAppointmentId: $editing->appointment_id,
+            );
+
             return [
                 'patient_id' => $editing->patient_id,
                 'appointment_id' => $editing->appointment_id,
                 'queue_ticket_id' => $editing->queue_ticket_id,
                 'record_number' => $editing->record_number,
                 'consultation_date' => $editing->consultation_date?->toDateString(),
-                'patient_type' => $editing->patient_type,
+                'patient_type' => $resolvedType,
                 'patient_name' => $editing->patient_name,
                 'address' => $editing->address,
                 'birthday' => $editing->birthday?->toDateString(),
@@ -473,7 +528,12 @@ class ConsultationController extends Controller
             ? Prescription::where('user_id', $patient->id)->where('eye', 'OS')->latest('issued_at')->latest('id')->first()
             : null;
 
-        $isReturning = $previous !== null || $previousExam !== null || $previousRxOd !== null || $previousRxOs !== null;
+        $patientType = $this->resolvePatientType(
+            patientId: $patient?->id,
+            patientName: $patient?->name ?? $queueTicket?->patient_name ?? $request->query('patient_name', ''),
+            existing: null,
+            excludeAppointmentId: $appointment?->id,
+        );
 
         $habitualPrefill = $this->resolveHabitualRxPrefill($previous, $previousExam, $previousRxOd, $previousRxOs);
 
@@ -486,7 +546,7 @@ class ConsultationController extends Controller
             'queue_ticket_id' => $queueTicket?->id,
             'record_number' => Consultation::generateRecordNumber(),
             'consultation_date' => now()->toDateString(),
-            'patient_type' => $isReturning ? Consultation::PATIENT_TYPE_OLD : Consultation::PATIENT_TYPE_NEW,
+            'patient_type' => $patientType,
             'patient_name' => $patient?->name ?? $queueTicket?->patient_name ?? $request->query('patient_name', ''),
             'address' => $previous?->address ?? '',
             'birthday' => $birthday?->toDateString() ?? '',
@@ -582,6 +642,53 @@ class ConsultationController extends Controller
         }
 
         return [];
+    }
+
+    private function resolvePatientType(
+        ?int $patientId,
+        ?string $patientName = null,
+        ?Consultation $existing = null,
+        ?int $excludeAppointmentId = null,
+    ): string {
+        $excludeConsultationId = $existing?->id;
+        $excludeExamId = $existing?->clinical_examination_id;
+
+        if ($patientId) {
+            $hasPriorConsultation = Consultation::where('patient_id', $patientId)
+                ->when($excludeConsultationId, fn ($q) => $q->where('id', '!=', $excludeConsultationId))
+                ->exists();
+            $hasPriorExam = ClinicalExamination::where('patient_id', $patientId)
+                ->when($excludeExamId, fn ($q) => $q->where('id', '!=', $excludeExamId))
+                ->exists();
+            $hasPriorPrescription = Prescription::where('user_id', $patientId)
+                ->when($excludeExamId, fn ($q) => $q->where(function ($sub) use ($excludeExamId): void {
+                    $sub->whereNull('examination_id')->orWhere('examination_id', '!=', $excludeExamId);
+                }))
+                ->exists();
+            $hasPriorInvoice = Invoice::where('patient_id', $patientId)->exists();
+            $hasPriorLabOrder = LabOrder::where('patient_id', $patientId)->exists();
+            $hasPriorCompletedAppt = Appointment::where('user_id', $patientId)
+                ->where('status', 'completed')
+                ->when($excludeAppointmentId, fn ($q) => $q->where('id', '!=', $excludeAppointmentId))
+                ->exists();
+
+            return ($hasPriorConsultation || $hasPriorExam || $hasPriorPrescription || $hasPriorInvoice || $hasPriorLabOrder || $hasPriorCompletedAppt)
+                ? Consultation::PATIENT_TYPE_OLD
+                : Consultation::PATIENT_TYPE_NEW;
+        }
+
+        $cleanName = trim((string) $patientName);
+        if ($cleanName !== '') {
+            $hasPriorWalkIn = Consultation::whereRaw('LOWER(patient_name) = ?', [Str::lower($cleanName)])
+                ->when($excludeConsultationId, fn ($q) => $q->where('id', '!=', $excludeConsultationId))
+                ->exists();
+
+            if ($hasPriorWalkIn) {
+                return Consultation::PATIENT_TYPE_OLD;
+            }
+        }
+
+        return Consultation::PATIENT_TYPE_NEW;
     }
 
     /**

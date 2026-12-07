@@ -100,10 +100,30 @@ if (urlAuthParams.get("register") === "1") {
 } else if (urlAuthParams.get("forgot-password") === "1") {
     switchAuthView("forgot", { clearFeedback: true });
     modal("auth", true);
+} else if (urlAuthParams.get("staff-login") === "1") {
+    clearAuthFeedback("staff-login");
+    modal("staff-auth", true);
 } else if (urlAuthParams.get("login") === "1") {
     switchAuthView("login", { clearFeedback: true });
     modal("auth", true);
 }
+
+document.querySelectorAll("[data-open-staff-login]").forEach((button) =>
+    button.addEventListener("click", () => {
+        resetPasswordToggles(document.querySelector('[data-modal="auth"]'));
+        clearAuthFeedback("staff-login");
+        modal("staff-auth", true);
+    }),
+);
+
+document.querySelectorAll("[data-staff-to-auth]").forEach((button) =>
+    button.addEventListener("click", () => {
+        resetPasswordToggles(document.querySelector('[data-modal="staff-auth"]'));
+        const target = button.dataset.staffToAuth || "login";
+        switchAuthView(target, { clearFeedback: true });
+        modal("auth", true);
+    }),
+);
 
 document.querySelectorAll("[data-auth-switch]").forEach((button) =>
     button.addEventListener("click", () => {
@@ -182,7 +202,7 @@ const submitAuthForm = (form, type) => {
     if (duplicateNote) duplicateNote.hidden = true;
 
     submit.disabled = true;
-    if (type === "login") {
+    if (type === "login" || type === "staff-login") {
         submit.innerHTML =
             '<span class="lds-ellipsis" role="status" aria-label="Logging in"><div></div><div></div><div></div><div></div></span>';
     } else if (type === "register") {

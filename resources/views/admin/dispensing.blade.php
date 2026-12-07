@@ -207,7 +207,9 @@
 
         <form method="POST" action="{{ route('admin.dispensing.checkout') }}" enctype="multipart/form-data" data-admin-form id="pos_checkout_form" novalidate>
             @csrf
-            @php($posConsultationFee = (float) ($consultationFee ?? \App\Models\ClinicSetting::DEFAULT_CONSULTATION_FEE))
+            @php
+                $posConsultationFee = (float) ($consultationFee ?? \App\Models\ClinicSetting::DEFAULT_CONSULTATION_FEE);
+            @endphp
 
             <div class="pos-workspace">
                 <!-- LEFT COLUMN: PATIENT, SERVICES, FRAME & SUPPLIER DISPATCH -->
@@ -230,22 +232,57 @@
                             </select>
                         </label>
 
+                        @if(!empty($selectedConsultation))
+                            <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 9px; padding: 10px 13px; font-size: 12.5px; color: #1E3A8A; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
+                                <div>
+                                    <strong><i class="bx bx-clipboard"></i> Loaded from Consultation {{ $selectedConsultation->record_number }}</strong>
+                                    @if(filled($selectedConsultation->reason_for_visit))
+                                        <span style="color: #334155;"> · {{ $selectedConsultation->reason_for_visit }}</span>
+                                    @endif
+                                    @if(filled($selectedConsultation->remarks))
+                                        <div style="margin-top: 3px; color: #334155;"><em>Remarks: {{ $selectedConsultation->remarks }}</em></div>
+                                    @endif
+                                </div>
+                                <a href="{{ route('admin.consultations.show', $selectedConsultation) }}" style="font-size: 11.5px; font-weight: 600; color: #1E40AF; text-decoration: underline; white-space: nowrap;">View Consultation</a>
+                            </div>
+                        @endif
+
                         @if($selectedPatient)
+                            @php
+                                $groupsToRender = $prescriptionGroups ?? $activePrescriptions->map(fn ($rx) => [
+                                    'primary_id' => $rx->id,
+                                    'issued_at' => $rx->issued_at,
+                                    'rx_type' => $rx->rx_type,
+                                    'is_current_consultation' => false,
+                                    'items' => collect([$rx]),
+                                ]);
+                            @endphp
                             <div style="background: rgba(240, 186, 127, 0.16); border: 1px solid var(--moa-gold); border-radius: 9px; padding: 11px 13px; font-size: 12.5px;">
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                                     <strong style="color: var(--moa-bronze);">Active Prescriptions on File:</strong>
-                                    <span style="font-size: 11px; color: var(--moa-slate);">{{ $activePrescriptions->count() }} records found</span>
+                                    <span style="font-size: 11px; color: var(--moa-slate);">{{ $groupsToRender->count() }} Rx set(s) found</span>
                                 </div>
-                                @forelse($activePrescriptions as $rx)
-                                    <div style="padding: 5px 0; border-top: 1px dashed rgba(159, 101, 44, 0.2); display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-                                        <div>
-                                            <input type="radio" name="prescription_id" value="{{ $rx->id }}" id="rx_{{ $rx->id }}" @checked($loop->first)>
-                                            <label for="rx_{{ $rx->id }}" style="cursor: pointer; margin-left: 4px;">
-                                                <strong>{{ $rx->eye }} ({{ ucfirst($rx->rx_type) }}):</strong>
-                                                SPH {{ $rx->sphere ?? '0.00' }} · CYL {{ $rx->cylinder ?? '0.00' }} · AXIS {{ $rx->axis ?? '0' }} · PD {{ $rx->pd ?? '—' }} mm
+                                @forelse($groupsToRender as $rxGroup)
+                                    <div style="padding: 6px 0; border-top: 1px dashed rgba(159, 101, 44, 0.2); display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+                                        <div style="display: flex; align-items: flex-start; gap: 6px;">
+                                            <input type="radio" name="prescription_id" value="{{ $rxGroup['primary_id'] }}" id="rx_{{ $rxGroup['primary_id'] }}" data-rx-specs="{{ $rxGroup['specs_summary'] ?? '' }}" onchange="syncCustomLensFromSelectedRx()" @checked($loop->first) style="margin-top: 3px;">
+                                            <label for="rx_{{ $rxGroup['primary_id'] }}" style="cursor: pointer;">
+                                                <div style="font-weight: 700; color: var(--ink); margin-bottom: 2px;">
+                                                    {{ ucfirst($rxGroup['rx_type'] ?? 'spectacle') }} Rx
+                                                    @if(!empty($rxGroup['is_current_consultation']))
+                                                        <span style="font-size: 10px; background: #DCFCE7; color: #166534; padding: 1px 7px; border-radius: 999px; margin-left: 4px;">Latest Consultation</span>
+                                                    @endif
+                                                </div>
+                                                @foreach($rxGroup['items'] as $rxItem)
+                                                    <div style="line-height: 1.45;">
+                                                        <strong>{{ $rxItem->eye }}:</strong>
+                                                        SPH {{ $rxItem->sphere ?? '0.00' }} · CYL {{ $rxItem->cylinder ?? '0.00' }} · AXIS {{ $rxItem->axis ?? '0' }} · PD {{ $rxItem->pd ?? '—' }} mm
+                                                        @if($rxItem->add !== null) · ADD {{ $rxItem->add }} @endif
+                                                    </div>
+                                                @endforeach
                                             </label>
                                         </div>
-                                        <small style="color: var(--moa-slate); white-space: nowrap;">Issued {{ $rx->issued_at->format('M d, Y') }}</small>
+                                        <small style="color: var(--moa-slate); white-space: nowrap;">Issued {{ $rxGroup['issued_at']?->format('M d, Y') }}</small>
                                     </div>
                                 @empty
                                     <div style="color: var(--moa-slate);">No prescription on file. General consultation or eyewear order will apply.</div>
@@ -283,7 +320,7 @@
                             <div class="pos-services-grid">
                                 @forelse($services as $svc)
                                     <label class="pos-service-chip">
-                                        <input type="checkbox" name="service_ids[]" value="{{ $svc->id }}" data-service-price="{{ $svc->fee }}" class="pos-service-check" onchange="updateCartTotal()" @checked(in_array($svc->id, (array) old('service_ids', []))) style="margin-top: 2px; flex-shrink: 0;">
+                                        <input type="checkbox" name="service_ids[]" value="{{ $svc->id }}" data-service-price="{{ $svc->fee }}" class="pos-service-check" onchange="updateCartTotal()" @checked(in_array($svc->id, (array) old('service_ids', $preselectedServiceIds ?? []))) style="margin-top: 2px; flex-shrink: 0;">
                                         <span style="flex: 1; min-width: 0;">
                                             <strong style="display: block; line-height: 1.3; color: var(--ink);">{{ $svc->name }}</strong>
                                             <small style="color: var(--moa-slate); font-size: 11px;">{{ ucfirst($svc->category) }}</small>
@@ -334,12 +371,12 @@
                                 </span>
                             </div>
                             <p style="font-size: 11.5px; color: var(--moa-slate); margin: 5px 0 0;">
-                                Lens pricing varies by prescription grade, thickness/index, and coating (starting at ₱6,000.00). Enter the quoted specs and price below.
+                                Auto-fills from the patient's consultation remarks &amp; OD/OS prescription (you can add lens index/coating details and set the quoted price starting at ₱6,000.00).
                             </p>
                             <div id="custom_lens_fields" style="display: {{ old('custom_lens_enabled') ? 'grid' : 'none' }}; grid-template-columns: 2fr 1fr; gap: 10px; margin-top: 10px;">
                                 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                                     Lens Specs &amp; Quote Notes
-                                    <input type="text" name="custom_lens_description" id="custom_lens_description" value="{{ old('custom_lens_description') }}" placeholder="e.g. 1.67 High-Index Progressive Photochromic AR (OD -6.00)" class="pos-input">
+                                    <input type="text" name="custom_lens_description" id="custom_lens_description" value="{{ old('custom_lens_description', $prefilledLensSpecs ?? '') }}" data-auto-specs="{{ $prefilledLensSpecs ?? '' }}" placeholder="e.g. 1.67 High-Index Progressive Photochromic AR (OD -6.00)" class="pos-input">
                                 </label>
                                 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
                                     Quoted Lens Price (₱, min 6,000)
@@ -493,33 +530,12 @@
                             </label>
                         </div>
 
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                            <label style="display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; font-weight: 600; grid-column: 1 / -1;">
+                        <div style="display: grid; grid-template-columns: 1fr; gap: 8px;">
+                            <label style="display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; font-weight: 600;">
                                 <span class="required">GCash Reference Number (Numbers Only)</span>
                                 <input type="text" name="gcash_reference_number" id="gcash_ref_input" inputmode="numeric" pattern="[0-9]*" oninput="this.value = this.value.replace(/\D+/g, '')" value="{{ old('gcash_reference_number') }}" placeholder="e.g. 1048116305871" class="pos-input">
                             </label>
-                            <label style="display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; font-weight: 600;">
-                                Sender Name
-                                <input type="text" name="gcash_sender_name" id="gcash_sender_name_input" value="{{ old('gcash_sender_name') }}" placeholder="Juan Dela Cruz" class="pos-input">
-                            </label>
-                            <label style="display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; font-weight: 600;">
-                                Sender Mobile No.
-                                <input type="text" name="gcash_sender_number" id="gcash_sender_number_input" value="{{ old('gcash_sender_number') }}" placeholder="0917 123 4567" class="pos-input">
-                            </label>
-                            <label style="display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; font-weight: 600;">
-                                Amount Sent (₱)
-                                <input type="number" step="0.01" min="0" name="gcash_amount" id="gcash_amount_input" value="{{ old('gcash_amount') }}" placeholder="0.00" class="pos-input">
-                            </label>
-                            <label style="display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; font-weight: 600;">
-                                Date / Time
-                                <input type="text" name="gcash_paid_at" id="gcash_paid_at_input" value="{{ old('gcash_paid_at') }}" placeholder="e.g. Dec 07, 2026 1:36 AM" class="pos-input">
-                            </label>
                         </div>
-
-                        <details id="gcash_ocr_raw_wrap" style="display: none; margin-top: 8px; font-size: 11px;">
-                            <summary style="cursor: pointer; color: #1E40AF; font-weight: 600;">View Raw OCR Text</summary>
-                            <pre id="gcash_ocr_raw_text" style="white-space: pre-wrap; background: #FAFBFD; border: 1px solid #CBD5E1; border-radius: 6px; padding: 8px; margin-top: 6px; max-height: 140px; overflow-y: auto;"></pre>
-                        </details>
                     </div>
 
                     <button class="button button-teal arrivals-btn-solid" type="submit" data-admin-submit style="width: 100%; padding: 13px; font-size: 14px; border-radius: 10px;">
@@ -557,6 +573,9 @@
                         {{ $inv->created_at->format('M d, Y · g:i A') }} · Method: {{ $inv->paymentMethodLabel() }}
                         @if($inv->payment_method === 'gcash' && $inv->gcash_reference_number)
                             · Ref: <strong>{{ $inv->gcash_reference_number }}</strong>
+                        @endif
+                        @if($inv->hasGcashReceipt())
+                            · <button type="button" onclick="openGcashReceiptModal('{{ route('admin.billing.gcash-receipt', $inv) }}', '{{ $inv->invoice_number }}', '{{ addslashes($inv->gcash_reference_number ?? '') }}')" style="background: none; border: 0; padding: 0; font: inherit; color: #1E40AF; font-weight: 600; text-decoration: underline; cursor: pointer;">View Receipt</button>
                         @endif
                     </small>
                 </div>
@@ -607,10 +626,28 @@ function addFrameRow() {
     container.appendChild(row);
 }
 
+function syncCustomLensFromSelectedRx() {
+    const descInput = document.getElementById('custom_lens_description');
+    const selectedRx = document.querySelector('input[name="prescription_id"]:checked');
+    if (!descInput || !selectedRx) return;
+
+    const nextSpecs = (selectedRx.dataset.rxSpecs || '').trim();
+    const prevAuto = (descInput.dataset.autoSpecs || '').trim();
+    const current = descInput.value.trim();
+
+    if (nextSpecs !== '' && (current === '' || current === prevAuto)) {
+        descInput.value = nextSpecs;
+        descInput.dataset.autoSpecs = nextSpecs;
+    }
+}
+
 function toggleCustomLens() {
     const checked = document.getElementById('custom_lens_toggle')?.checked;
     const fields = document.getElementById('custom_lens_fields');
     if (fields) fields.style.display = checked ? 'grid' : 'none';
+    if (checked) {
+        syncCustomLensFromSelectedRx();
+    }
 }
 
 function syncSupplierDetails() {
@@ -887,26 +924,13 @@ async function handleGcashScreenshot(input) {
         }
 
         const parsed = parseGcashReceiptText(text);
-        let filledCount = 0;
 
         if (parsed.refNumber) {
             document.getElementById('gcash_ref_input').value = parsed.refNumber.replace(/\D+/g, '');
-            filledCount++;
-        }
-        if (parsed.amount) {
-            document.getElementById('gcash_amount_input').value = parsed.amount;
-            filledCount++;
-        }
-        if (parsed.paidAt) {
-            document.getElementById('gcash_paid_at_input').value = parsed.paidAt;
-            filledCount++;
-        }
-
-        if (filledCount > 0) {
-            statusEl.textContent = `Auto-detected ${filledCount} field(s) — please verify before completing payment.`;
+            statusEl.textContent = 'Auto-detected GCash Reference Number — please verify before completing payment.';
             statusEl.style.color = '#0F766E';
         } else {
-            statusEl.textContent = 'Could not confidently detect fields — please verify or enter manually.';
+            statusEl.textContent = 'Could not detect GCash Reference Number — please enter manually.';
             statusEl.style.color = '#B45309';
         }
     } catch (err) {
@@ -1096,14 +1120,11 @@ function initPosCheckoutModals() {
             `;
         } else {
             const ref = document.getElementById('gcash_ref_input')?.value.trim() || '—';
-            const sender = document.getElementById('gcash_sender_name_input')?.value.trim() || '—';
-            const senderNo = document.getElementById('gcash_sender_number_input')?.value.trim() || '—';
-            const sentAmt = document.getElementById('gcash_amount_input')?.value.trim();
+            const receiptFile = document.getElementById('gcash_receipt_input')?.files?.[0];
             paymentDetailRows = `
                 <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Mode of Payment</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">GCash</td></tr>
                 <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">GCash Reference No.</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">${escapePosHtml(ref)}</td></tr>
-                <tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">Sender</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">${escapePosHtml(sender)} (${escapePosHtml(senderNo)})</td></tr>
-                ${sentAmt ? `<tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">GCash Amount Entered</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">${fmt(sentAmt)}</td></tr>` : ''}
+                ${receiptFile ? `<tr><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;">GCash Receipt Image</td><td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;">${escapePosHtml(receiptFile.name)} (Saved to records)</td></tr>` : ''}
             `;
         }
 
@@ -1234,3 +1255,5 @@ function initPosCheckoutModals() {
     </section>
 </div>
 @endpush
+
+@include('partials.gcash-receipt-modal')

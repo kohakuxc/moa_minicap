@@ -137,6 +137,9 @@
                                 via {{ strtoupper($pmt->payment_method) }}
                                 @if($pmt->gcash_reference_number) (Ref: {{ $pmt->gcash_reference_number }}) @endif
                                 · {{ $pmt->paid_at?->format('M d, Y g:i A') }}
+                                @if($pmt->hasGcashReceipt())
+                                    · <button type="button" onclick="openGcashReceiptModal('{{ route('admin.billing.gcash-receipt', [$inv, 'payment_id' => $pmt->id]) }}', '{{ $inv->invoice_number }}', '{{ addslashes($pmt->gcash_reference_number ?? $inv->gcash_reference_number ?? '') }}')" style="background: none; border: 0; padding: 0; font: inherit; color: #1E40AF; font-weight: 600; text-decoration: underline; cursor: pointer;">View Receipt</button>
+                                @endif
                             </div>
                         @endforeach
                     </div>
@@ -160,7 +163,7 @@
                             @if($inv->gcash_amount !== null) · <strong>Sent:</strong> ₱{{ number_format($inv->gcash_amount, 2) }} @endif
                             @if($inv->gcash_paid_at) · <strong>Date:</strong> {{ $inv->gcash_paid_at }} @endif
                         </div>
-                        @if($inv->gcash_receipt_path)
+                        @if($inv->hasGcashReceipt())
                             <button type="button" class="button button-quiet" onclick="openGcashReceiptModal('{{ route('admin.billing.gcash-receipt', $inv) }}', '{{ $inv->invoice_number }}', '{{ addslashes($inv->gcash_reference_number ?? '') }}')" style="font-size: 11px; padding: 5px 10px; background: #fff; border-color: #93C5FD; color: #1E40AF;">
                                 <i class="bx bx-image"></i> View GCash Screenshot
                             </button>
@@ -227,18 +230,17 @@
                 @endif
 
                 @if($inv->payment_status === 'paid' && auth()->user()->isAdmin())
-                    <details>
-                        <summary style="font-size: 11px; color: #C53030; cursor: pointer; text-decoration: underline;">
-                            Authorize Refund
-                        </summary>
-                        <form method="POST" action="{{ route('admin.billing.refund', $inv) }}" data-form-guard data-guard-kicker="Incomplete Refund Request" data-confirm-title="Authorize invoice refund?" data-confirm-subtitle="Physical inventory frames on this invoice will be automatically restocked. Are you sure you want to authorize this refund?" data-confirm-button="Confirm Refund" style="margin-top: 6px; text-align: left;">
-                            @csrf
-                            <textarea name="refund_reason" rows="1" data-auto-grow class="auto-grow-textarea" data-guard-label="Refund Justification" placeholder="Refund justification..." required style="width: 100%; padding: 6px; font-size: 11px; border: 1px solid #DDD; border-radius: 8px; box-sizing: border-box; margin-bottom: 4px;"></textarea>
-                            <button type="submit" class="button" style="background: #C53030; color: #fff; font-size: 10px; padding: 4px 8px; width: 100%;">
-                                Confirm Refund
-                            </button>
-                        </form>
-                    </details>
+                    <button type="button" class="button"
+                        onclick="openRefundModal({{ json_encode([
+                            'action' => route('admin.billing.refund', $inv),
+                            'invoice_number' => $inv->invoice_number,
+                            'patient' => $inv->patient?->name ?? 'Patient',
+                            'amount' => '₱' . number_format((float) $inv->patient_payable_amount, 2),
+                            'method' => $inv->paymentMethodLabel(),
+                        ]) }})"
+                        style="margin-top: 4px; background: rgba(224, 86, 76, 0.12); color: #C53030; border: 1px solid rgba(224, 86, 76, 0.3); font-size: 11px; padding: 5px 11px;">
+                        <i class="bx bx-undo"></i> Authorize Refund
+                    </button>
                 @endif
             </div>
         </div>
@@ -250,40 +252,120 @@
 </section>
 @endsection
 
+@include('partials.gcash-receipt-modal')
+
 @push('modals')
-<div class="modal-backdrop" id="gcash_receipt_modal" hidden>
-    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="gcash_modal_title" style="max-width: 540px;">
-        <button class="modal-close" type="button" onclick="closeGcashReceiptModal()" aria-label="Close receipt preview">×</button>
-        <h2 id="gcash_modal_title">GCash Payment Screenshot</h2>
-        <p id="gcash_modal_subtitle" style="font-size: 13px; color: var(--moa-slate); margin-bottom: 12px;"></p>
-        <div style="text-align: center; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px;">
-            <img id="gcash_modal_img" src="" alt="GCash Receipt Screenshot" style="max-width: 100%; max-height: 70vh; border-radius: 8px;">
+<div class="modal-backdrop req-modal-backdrop" id="refund_invoice_modal" hidden>
+    <section class="modal req-modal" role="dialog" aria-modal="true" aria-labelledby="refund_modal_title" aria-describedby="refund_modal_desc">
+        <button class="modal-close" type="button" data-close-refund-modal aria-label="Close refund dialog">&times;</button>
+        <div class="req-modal-kicker">
+            <i class="bx bx-undo"></i> Authorize Invoice Refund
         </div>
-        <div style="margin-top: 12px; text-align: right;">
-            <a id="gcash_modal_open_tab" href="#" target="_blank" class="button button-quiet">Open Full Image</a>
-            <button type="button" class="button button-teal" onclick="closeGcashReceiptModal()">Close</button>
+        <h2 id="refund_modal_title">Authorize invoice refund?</h2>
+        <p id="refund_modal_desc" class="req-modal-sub">
+            Approving this refund will mark the invoice as refunded and automatically restock any physical frames or retail items back into clinic inventory.
+        </p>
+
+        <div class="req-modal-summary">
+            <strong id="refund_modal_invoice">INV-00000000</strong>
+            <span id="refund_modal_patient">Patient</span>
+            <small id="refund_modal_amount">₱0.00</small>
         </div>
+
+        <form method="POST" id="refund_invoice_form" action="" novalidate>
+            @csrf
+            <label class="req-modal-field">
+                <span>Refund Justification <strong style="color: #dc2626;">*</strong></span>
+                <textarea name="refund_reason" id="refund_reason_input" rows="3" maxlength="500" required
+                    placeholder="Explain why this refund is being authorized (e.g. returned frame, billing adjustment)..."></textarea>
+                <small class="req-modal-error" id="refund_reason_error" hidden>Please enter a refund justification before confirming.</small>
+            </label>
+
+            <div class="req-modal-actions">
+                <button type="button" class="button button-quiet" data-close-refund-modal>Keep Invoice</button>
+                <button type="submit" class="button req-btn-cancel-confirm">
+                    <i class="bx bx-check-circle"></i> Confirm Refund
+                </button>
+            </div>
+        </form>
     </section>
 </div>
 @endpush
 
 @push('scripts')
 <script>
-function openGcashReceiptModal(url, invoiceNumber, refNumber) {
-    const modal = document.getElementById('gcash_receipt_modal');
-    const img = document.getElementById('gcash_modal_img');
-    const sub = document.getElementById('gcash_modal_subtitle');
-    const openTab = document.getElementById('gcash_modal_open_tab');
-    if (!modal || !img) return;
-    img.src = url;
-    openTab.href = url;
-    sub.textContent = `Invoice: ${invoiceNumber}` + (refNumber ? ` · GCash Ref: ${refNumber}` : '');
-    modal.hidden = false;
-}
+(() => {
+    const refundModal = document.getElementById('refund_invoice_modal');
+    const refundForm = document.getElementById('refund_invoice_form');
+    const refundInvoice = document.getElementById('refund_modal_invoice');
+    const refundPatient = document.getElementById('refund_modal_patient');
+    const refundAmount = document.getElementById('refund_modal_amount');
+    const reasonInput = document.getElementById('refund_reason_input');
+    const reasonError = document.getElementById('refund_reason_error');
 
-function closeGcashReceiptModal() {
-    const modal = document.getElementById('gcash_receipt_modal');
-    if (modal) modal.hidden = true;
-}
+    window.openRefundModal = (details) => {
+        if (!refundModal || !refundForm) return;
+        refundForm.action = details.action || '';
+        if (refundInvoice) refundInvoice.textContent = details.invoice_number || 'Invoice';
+        if (refundPatient) refundPatient.textContent = details.patient || 'Patient';
+        if (refundAmount) {
+            refundAmount.textContent = `${details.amount || '₱0.00'}` + (details.method ? ` · Paid via ${details.method}` : '');
+        }
+        if (reasonInput) {
+            reasonInput.value = '';
+            reasonInput.classList.remove('is-ehr-missing');
+        }
+        if (reasonError) reasonError.hidden = true;
+
+        refundModal.hidden = false;
+        document.body.style.overflow = 'hidden';
+        requestAnimationFrame(() => {
+            refundModal.classList.add('is-open');
+            reasonInput?.focus();
+        });
+    };
+
+    const closeRefundModal = () => {
+        if (!refundModal || refundModal.hidden) return;
+        refundModal.classList.remove('is-open');
+        document.body.style.overflow = '';
+        window.setTimeout(() => {
+            if (!refundModal.classList.contains('is-open')) {
+                refundModal.hidden = true;
+            }
+        }, 220);
+    };
+
+    refundForm?.addEventListener('submit', (event) => {
+        const val = String(reasonInput?.value ?? '').trim();
+        if (!val) {
+            event.preventDefault();
+            if (reasonInput) reasonInput.classList.add('is-ehr-missing');
+            if (reasonError) reasonError.hidden = false;
+            reasonInput?.focus();
+        }
+    });
+
+    reasonInput?.addEventListener('input', () => {
+        if (String(reasonInput.value ?? '').trim() !== '') {
+            reasonInput.classList.remove('is-ehr-missing');
+            if (reasonError) reasonError.hidden = true;
+        }
+    });
+
+    refundModal?.querySelectorAll('[data-close-refund-modal]').forEach((btn) => {
+        btn.addEventListener('click', closeRefundModal);
+    });
+
+    refundModal?.addEventListener('click', (event) => {
+        if (event.target === refundModal) closeRefundModal();
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && refundModal && !refundModal.hidden) {
+            closeRefundModal();
+        }
+    });
+})();
 </script>
 @endpush

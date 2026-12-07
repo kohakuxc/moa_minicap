@@ -300,6 +300,7 @@
                                 data-name="{{ $pat->name }}"
                                 data-phone="{{ $pat->phone }}"
                                 data-dob="{{ $pat->date_of_birth?->toDateString() }}"
+                                data-returning="{{ isset($returningPatientIds[$pat->id]) ? '1' : '0' }}"
                                 @selected((string) $val('patient_id') === (string) $pat->id)>
                             {{ $pat->name }} ({{ $pat->phone ?: $pat->email }})
                         </option>
@@ -309,14 +310,18 @@
 
             <div class="con-field">
                 <span>Patient Status</span>
-                <div style="display: flex; gap: 14px; align-items: center; height: 37px; padding: 0 10px; background: #fff; border: 1px solid #D5CBC0; border-radius: 8px;">
-                    @php($selectedType = $val('patient_type', 'new'))
-                    <label style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 13px; cursor: pointer;">
-                        <input type="radio" name="patient_type" value="old" @checked($selectedType === 'old')> Old
-                    </label>
-                    <label style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 13px; cursor: pointer;">
-                        <input type="radio" name="patient_type" value="new" @checked($selectedType === 'new')> New
-                    </label>
+                @php($selectedType = $val('patient_type', 'new'))
+                <input type="hidden" name="patient_type" id="con_patient_type_hidden" value="{{ $selectedType }}">
+                <div id="con_patient_status_display"
+                     aria-readonly="true"
+                     title="Automatically determined by the system from clinic records"
+                     style="display: flex; gap: 8px; align-items: center; height: 37px; padding: 0 12px; background: #fff; border: 1px solid #D5CBC0; border-radius: 8px; cursor: default;">
+                    <span class="con-pill {{ $selectedType === 'old' ? 'con-pill-old' : 'con-pill-new' }}" id="con_patient_status_pill">
+                        {{ $selectedType === 'old' ? 'Old' : 'New' }}
+                    </span>
+                    <small style="font-size: 11px; color: var(--moa-slate);" id="con_patient_status_hint">
+                        {{ $selectedType === 'old' ? 'Existing clinic record' : 'No prior record' }}
+                    </small>
                 </div>
             </div>
 
@@ -359,7 +364,7 @@
 
                 <label class="con-field">
                     Reason for Visit
-                    <input type="text" name="reason_for_visit" class="con-input" value="{{ $val('reason_for_visit') }}" placeholder="e.g. Comprehensive eye exam">
+                    <input type="text" name="reason_for_visit" id="con_reason_for_visit" class="con-input" value="{{ $val('reason_for_visit') }}" placeholder="e.g. Comprehensive eye exam">
                 </label>
 
                 <label class="con-field">
@@ -425,42 +430,60 @@
             </div>
         @endif
 
+        <div id="con_screening_notice" hidden style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 11px 14px; margin-bottom: 14px; font-size: 13px; color: #1E3A8A;">
+            <i class="bx bx-info-circle"></i> <strong id="con_screening_notice_title">Screening Service Mode:</strong>
+            <span id="con_screening_notice_text">AR Reading, VA W/O Correction, Habitual Rx, and Manifest Refraction are optional for this visit. Record your test results in Remarks.</span>
+        </div>
+
         <div class="con-grid-2">
             <!-- Bottom Left: AR Reading, VA W/O Correction, Remarks -->
             <div class="con-box" style="display: flex; flex-direction: column; gap: 14px;">
-                <div>
-                    <h3 class="con-box-title">AR Reading</h3>
-                    <table class="con-rx-table">
-                        <thead>
-                            <tr>
-                                <th style="width: 48px;">Eye</th>
-                                <th>SPH</th>
-                                <th>CYL</th>
-                                <th>AXIS</th>
-                                <th>Notes / Raw</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td><strong>OD</strong></td>
-                                <td><input type="number" step="0.25" min="-30" max="30" name="ar_od_sph" value="{{ $val('ar_od_sph') }}" placeholder="0.00" @disabled(! $canEditClinical)></td>
-                                <td><input type="number" step="0.25" min="-30" max="0" name="ar_od_cyl" value="{{ $val('ar_od_cyl') }}" placeholder="-0.75" @disabled(! $canEditClinical)></td>
-                                <td><input type="number" min="0" max="180" name="ar_od_axis" value="{{ $val('ar_od_axis') }}" placeholder="180" @disabled(! $canEditClinical)></td>
-                                <td><input type="text" name="ar_od_notes" value="{{ $val('ar_od_notes') }}" placeholder="Optional" style="text-align: left;" @disabled(! $canEditClinical)></td>
-                            </tr>
-                            <tr>
-                                <td><strong>OS</strong></td>
-                                <td><input type="number" step="0.25" min="-30" max="30" name="ar_os_sph" value="{{ $val('ar_os_sph') }}" placeholder="0.00" @disabled(! $canEditClinical)></td>
-                                <td><input type="number" step="0.25" min="-30" max="0" name="ar_os_cyl" value="{{ $val('ar_os_cyl') }}" placeholder="-0.75" @disabled(! $canEditClinical)></td>
-                                <td><input type="number" min="0" max="180" name="ar_os_axis" value="{{ $val('ar_os_axis') }}" placeholder="180" @disabled(! $canEditClinical)></td>
-                                <td><input type="text" name="ar_os_notes" value="{{ $val('ar_os_notes') }}" placeholder="Optional" style="text-align: left;" @disabled(! $canEditClinical)></td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <div data-optical-section="ar">
+                    <h3 class="con-box-title">
+                        <span style="display: inline-flex; align-items: center; gap: 6px;">
+                            AR Reading
+                            <span class="con-pill" data-optional-badge hidden style="background: #EFF6FF; color: #1E40AF; font-size: 10px; text-transform: none;">Optional</span>
+                        </span>
+                        <button type="button" class="con-copy-btn" data-toggle-optical="ar" hidden>Show AR Reading</button>
+                    </h3>
+                    <div data-optical-body="ar">
+                        <table class="con-rx-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 48px;">Eye</th>
+                                    <th>SPH</th>
+                                    <th>CYL</th>
+                                    <th>AXIS</th>
+                                    <th>Notes / Raw</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>OD</strong></td>
+                                    <td><input type="number" step="0.25" min="-30" max="30" name="ar_od_sph" value="{{ $val('ar_od_sph') }}" placeholder="0.00" @disabled(! $canEditClinical)></td>
+                                    <td><input type="number" step="0.25" min="-30" max="0" name="ar_od_cyl" value="{{ $val('ar_od_cyl') }}" placeholder="-0.75" @disabled(! $canEditClinical)></td>
+                                    <td><input type="number" min="0" max="180" name="ar_od_axis" value="{{ $val('ar_od_axis') }}" placeholder="180" @disabled(! $canEditClinical)></td>
+                                    <td><input type="text" name="ar_od_notes" value="{{ $val('ar_od_notes') }}" placeholder="Optional" style="text-align: left;" @disabled(! $canEditClinical)></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>OS</strong></td>
+                                    <td><input type="number" step="0.25" min="-30" max="30" name="ar_os_sph" value="{{ $val('ar_os_sph') }}" placeholder="0.00" @disabled(! $canEditClinical)></td>
+                                    <td><input type="number" step="0.25" min="-30" max="0" name="ar_os_cyl" value="{{ $val('ar_os_cyl') }}" placeholder="-0.75" @disabled(! $canEditClinical)></td>
+                                    <td><input type="number" min="0" max="180" name="ar_os_axis" value="{{ $val('ar_os_axis') }}" placeholder="180" @disabled(! $canEditClinical)></td>
+                                    <td><input type="text" name="ar_os_notes" value="{{ $val('ar_os_notes') }}" placeholder="Optional" style="text-align: left;" @disabled(! $canEditClinical)></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
 
-                <div>
-                    <h3 class="con-box-title">VA W/O Correction</h3>
+                <div data-optical-section="va">
+                    <h3 class="con-box-title">
+                        <span style="display: inline-flex; align-items: center; gap: 6px;">
+                            VA W/O Correction
+                            <span class="con-pill" data-optional-badge hidden style="background: #EFF6FF; color: #1E40AF; font-size: 10px; text-transform: none;">Optional</span>
+                        </span>
+                    </h3>
                     <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
                         <label class="con-field">
                             PH
@@ -485,12 +508,15 @@
 
             <!-- Bottom Right: Habitual Rx & Manifest Refraction -->
             <div class="con-box" style="display: flex; flex-direction: column; gap: 16px;">
-                <div>
+                <div data-optical-section="habitual">
                     <h3 class="con-box-title">
-                        <span>Habitual Rx</span>
-                        @if($val('patient_type', 'new') === 'old')
-                            <span class="con-pill con-pill-old" style="text-transform: none; font-size: 10.5px;">Loaded from prior visit</span>
-                        @endif
+                        <span style="display: inline-flex; align-items: center; gap: 6px;">
+                            <span>Habitual Rx</span>
+                            @if($val('patient_type', 'new') === 'old')
+                                <span class="con-pill con-pill-old" style="text-transform: none; font-size: 10.5px;">Loaded from prior visit</span>
+                            @endif
+                            <span class="con-pill" data-optional-badge hidden style="background: #EFF6FF; color: #1E40AF; font-size: 10px; text-transform: none;">Optional</span>
+                        </span>
                     </h3>
                     <table class="con-rx-table">
                         <thead>
@@ -527,20 +553,25 @@
                     </table>
                 </div>
 
-                <div>
+                <div data-optical-section="manifest">
                     <h3 class="con-box-title">
-                        <span>Manifest Refraction</span>
-                        @if($canEditClinical)
-                            <span class="con-copy-actions">
+                        <span style="display: inline-flex; align-items: center; gap: 6px;">
+                            <span>Manifest Refraction</span>
+                            <span class="con-pill" data-optional-badge hidden style="background: #EFF6FF; color: #1E40AF; font-size: 10px; text-transform: none;">Optional</span>
+                        </span>
+                        <span class="con-copy-actions">
+                            <button type="button" class="con-copy-btn" data-toggle-optical="manifest" hidden>Show Manifest Refraction</button>
+                            @if($canEditClinical)
                                 <button type="button" class="con-copy-btn" data-copy-ar title="Copy SPH, CYL, AXIS from AR Reading">
                                     <i class="bx bx-copy"></i> Copy AR
                                 </button>
                                 <button type="button" class="con-copy-btn" data-copy-old-rx title="Copy values from Habitual Rx">
                                     <i class="bx bx-history"></i> Copy Old Rx
                                 </button>
-                            </span>
-                        @endif
+                            @endif
+                        </span>
                     </h3>
+                    <div data-optical-body="manifest">
                     <table class="con-rx-table">
                         <thead>
                             <tr>
@@ -580,6 +611,7 @@
                             Binocular ADD (Near)
                             <input type="number" step="0.25" min="0" max="10" name="manifest_add" class="con-input" value="{{ $val('manifest_add') }}" placeholder="e.g. +1.50" @disabled(! $canEditClinical)>
                         </label>
+                    </div>
                     </div>
                 </div>
             </div>
@@ -767,6 +799,19 @@
                     birthdayInput.value = opt.dataset.dob;
                     if (ageInput) ageInput.value = computeAge(opt.dataset.dob);
                 }
+                const isReturning = opt.dataset.returning === '1';
+                const statusHidden = document.getElementById('con_patient_type_hidden');
+                const statusPill = document.getElementById('con_patient_status_pill');
+                const statusHint = document.getElementById('con_patient_status_hint');
+                if (statusHidden) statusHidden.value = isReturning ? 'old' : 'new';
+                if (statusPill) {
+                    statusPill.textContent = isReturning ? 'Old' : 'New';
+                    statusPill.classList.toggle('con-pill-old', isReturning);
+                    statusPill.classList.toggle('con-pill-new', !isReturning);
+                }
+                if (statusHint) {
+                    statusHint.textContent = isReturning ? 'Existing clinic record' : 'No prior record';
+                }
             @endif
         });
 
@@ -868,9 +913,103 @@
                 return clone.textContent.replace(/\s+/g, ' ').trim() || el.name;
             };
 
+            const reasonInput = document.getElementById('con_reason_for_visit');
+            const screeningNotice = document.getElementById('con_screening_notice');
+            const screeningNoticeTitle = document.getElementById('con_screening_notice_title');
+            const screeningNoticeText = document.getElementById('con_screening_notice_text');
+            const manualExpanded = { ar: false, manifest: false };
+
+            const hasAnySectionValue = (sectionEl) => Array.from(
+                sectionEl.querySelectorAll('input:not([type="hidden"]), select, textarea')
+            ).some((el) => String(el.value ?? '').trim() !== '');
+
+            const syncScreeningServiceMode = () => {
+                const reason = (reasonInput?.value || '').trim();
+                const isColorVision = /\bcolor\s*vision\b/i.test(reason);
+                const isDepthPerception = /\bdepth\s*perception\b/i.test(reason);
+                const isScleralGp = /\b(scleral|corneal\s*gp)\b/i.test(reason);
+                const hasServiceNotice = isColorVision || isDepthPerception || isScleralGp;
+
+                const optionalSections = isColorVision
+                    ? new Set(['ar', 'va', 'habitual', 'manifest'])
+                    : isDepthPerception
+                      ? new Set(['ar', 'manifest'])
+                      : isScleralGp
+                        ? new Set(['ar'])
+                        : new Set();
+
+                if (screeningNotice) {
+                    screeningNotice.hidden = !hasServiceNotice;
+                    if (isColorVision) {
+                        if (screeningNoticeTitle) screeningNoticeTitle.textContent = 'Color Vision Screening Mode:';
+                        if (screeningNoticeText) screeningNoticeText.textContent = 'AR Reading and Manifest Refraction are not required; VA W/O Correction is optional, and Habitual Rx should be filled if the patient wears glasses. Record color vision findings (e.g. Ishihara score) in Remarks.';
+                    } else if (isDepthPerception) {
+                        if (screeningNoticeTitle) screeningNoticeTitle.textContent = 'Depth Perception Screening Mode:';
+                        if (screeningNoticeText) screeningNoticeText.textContent = 'VA W/O Correction and Habitual Rx are required to verify balanced binocular vision; AR Reading and Manifest Refraction are optional. Record stereopsis findings in Remarks.';
+                    } else if (isScleralGp) {
+                        if (screeningNoticeTitle) screeningNoticeTitle.textContent = 'Scleral & Corneal GP Mode:';
+                        if (screeningNoticeText) screeningNoticeText.textContent = 'VA W/O Correction, Habitual Rx, and Manifest (over-refraction) are required. AR Reading is optional since irregular corneas/keratoconus may be unreadable.';
+                    }
+                }
+
+                ['ar', 'va', 'habitual', 'manifest'].forEach((key) => {
+                    const section = conForm.querySelector(`[data-optical-section="${key}"]`);
+                    if (!section) return;
+                    const isSectionOptional = optionalSections.has(key);
+                    section.dataset.opticalOptional = isSectionOptional ? '1' : '0';
+                    const badge = section.querySelector('[data-optional-badge]');
+                    if (badge) {
+                        badge.hidden = !isSectionOptional;
+                        if (isColorVision && key === 'habitual') {
+                            badge.textContent = 'Optional (if worn)';
+                        } else if (isScleralGp && key === 'ar') {
+                            badge.textContent = 'Optional (if readable)';
+                        } else {
+                            badge.textContent = 'Optional';
+                        }
+                    }
+
+                    if (isSectionOptional) {
+                        section.querySelectorAll('.is-ehr-missing').forEach((el) => el.classList.remove('is-ehr-missing'));
+                    }
+
+                    const toggleBtn = section.querySelector(`[data-toggle-optical="${key}"]`);
+                    const body = section.querySelector(`[data-optical-body="${key}"]`);
+                    if (toggleBtn && body) {
+                        if (isSectionOptional) {
+                            const shouldExpand = manualExpanded[key] || hasAnySectionValue(body);
+                            body.hidden = !shouldExpand;
+                            toggleBtn.hidden = false;
+                            const label = key === 'ar' ? 'AR Reading' : 'Manifest Refraction';
+                            toggleBtn.textContent = shouldExpand ? `Hide ${label}` : `Show ${label}`;
+                        } else {
+                            body.hidden = false;
+                            toggleBtn.hidden = true;
+                        }
+                    }
+                });
+            };
+
+            conForm.querySelectorAll('[data-toggle-optical]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const key = btn.dataset.toggleOptical;
+                    const body = conForm.querySelector(`[data-optical-body="${key}"]`);
+                    if (!body) return;
+                    const nextVisible = body.hidden;
+                    manualExpanded[key] = nextVisible;
+                    body.hidden = !nextVisible;
+                    const label = key === 'ar' ? 'AR Reading' : 'Manifest Refraction';
+                    btn.textContent = nextVisible ? `Hide ${label}` : `Show ${label}`;
+                });
+            });
+
+            reasonInput?.addEventListener('input', syncScreeningServiceMode);
+            reasonInput?.addEventListener('change', syncScreeningServiceMode);
+            syncScreeningServiceMode();
+
             const getCheckedInputs = () => Array.from(
                 conForm.querySelectorAll('input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]), select, textarea')
-            ).filter((el) => !el.disabled && !OPTIONAL_FIELDS.has(el.name));
+            ).filter((el) => !el.disabled && !OPTIONAL_FIELDS.has(el.name) && !el.closest('[data-optical-optional="1"]'));
 
             const openConModal = (missing) => {
                 firstMissingField = missing[0]?.el || null;

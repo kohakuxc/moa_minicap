@@ -98,8 +98,15 @@
                 </div>
 
                 @if($order->prescription)
+                @php
+                    $orderRxPair = ($order->prescription->examination_id && $order->prescription->examination?->prescriptions?->isNotEmpty())
+                        ? $order->prescription->examination->prescriptions->sortBy(fn ($r) => $r->eye === 'OD' ? 0 : 1)->values()
+                        : collect([$order->prescription]);
+                @endphp
                 <div style="background: #F8F5F0; border-radius: 8px; padding: 6px 10px; font-size: 11px; font-family: monospace; color: #555; display: inline-block; margin-top: 4px;">
-                    Rx: SPH {{ $order->prescription->sphere ?? '0.00' }} · CYL {{ $order->prescription->cylinder ?? '0.00' }} · AXIS {{ $order->prescription->axis ?? '0' }} · PD {{ $order->prescription->pd ?? '—' }}
+                    @foreach($orderRxPair as $rxItem)
+                        <div><strong>{{ $rxItem->eye }}:</strong> SPH {{ $rxItem->sphere ?? '0.00' }} · CYL {{ $rxItem->cylinder ?? '0.00' }} · AXIS {{ $rxItem->axis ?? '0' }}@if($rxItem->add !== null) · ADD {{ $rxItem->add }}@endif · PD {{ $rxItem->pd ?? '—' }}</div>
+                    @endforeach
                 </div>
                 @endif
 

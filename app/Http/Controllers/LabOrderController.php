@@ -23,7 +23,7 @@ class LabOrderController extends Controller
 
         $statusFilter = $request->query('status');
 
-        $query = LabOrder::with(['patient', 'prescription', 'frame', 'lensCatalog', 'optician', 'supplier', 'invoices'])
+        $query = LabOrder::with(['patient', 'prescription.examination.prescriptions', 'frame', 'lensCatalog', 'optician', 'supplier', 'invoices'])
             ->latest('created_at');
 
         if ($statusFilter) {

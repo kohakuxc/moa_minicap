@@ -422,6 +422,10 @@ class AuthenticationAndAuthorizationTest extends TestCase
 
         $landing = $this->get('/');
         $landing->assertOk()
+            ->assertSee('data-modal="auth"', false)
+            ->assertSee('data-modal="staff-auth"', false)
+            ->assertSee('data-open-staff-login', false)
+            ->assertSee('data-auth-form="staff-login"', false)
             ->assertSee('data-auth-view="login"', false)
             ->assertSee('data-auth-view="register"', false)
             ->assertSee('data-auth-view="forgot"', false)
@@ -431,6 +435,52 @@ class AuthenticationAndAuthorizationTest extends TestCase
             ->assertSee('maxlength="11"', false)
             ->assertSee('id="shared_form_validation_modal"', false)
             ->assertSee('id="shared_form_confirm_modal"', false);
+    }
+
+    public function test_patient_and_staff_login_modals_enforce_portal_roles(): void
+    {
+        $patient = User::factory()->create([
+            'role' => 'patient',
+            'email' => 'patient-portal@example.com',
+            'password' => 'Password123!',
+            'profile_completed_at' => now(),
+        ]);
+
+        $staff = User::factory()->create([
+            'role' => 'doctor',
+            'email' => 'doctor-portal@example.com',
+            'password' => 'Password123!',
+        ]);
+
+        $this->postJson('/auth/login', [
+            'email' => $staff->email,
+            'password' => 'Password123!',
+            'login_portal' => 'patient',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['email']);
+        $this->assertGuest();
+
+        $this->postJson('/auth/login', [
+            'email' => $patient->email,
+            'password' => 'Password123!',
+            'login_portal' => 'staff',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['email']);
+        $this->assertGuest();
+
+        $this->postJson('/auth/login', [
+            'email' => $staff->email,
+            'password' => 'Password123!',
+            'login_portal' => 'staff',
+        ])->assertOk()->assertJsonPath('redirect', '/admin');
+        $this->assertAuthenticatedAs($staff);
+
+        $this->postJson('/auth/logout')->assertOk();
+
+        $this->postJson('/auth/login', [
+            'email' => $patient->email,
+            'password' => 'Password123!',
+            'login_portal' => 'patient',
+        ])->assertOk()->assertJsonPath('redirect', '/');
+        $this->assertAuthenticatedAs($patient);
     }
 
     public function test_registration_requires_exact_eleven_digit_mobile_number(): void

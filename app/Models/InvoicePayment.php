@@ -24,8 +24,14 @@ class InvoicePayment extends Model
         'gcash_amount',
         'gcash_paid_at',
         'gcash_receipt_path',
+        'gcash_receipt_data',
+        'gcash_receipt_mime',
         'received_by',
         'paid_at',
+    ];
+
+    protected $hidden = [
+        'gcash_receipt_data',
     ];
 
     protected function casts(): array
@@ -47,6 +53,11 @@ class InvoicePayment extends Model
     public function receiver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'received_by');
+    }
+
+    public function hasGcashReceipt(): bool
+    {
+        return filled($this->gcash_receipt_data) || filled($this->gcash_receipt_path);
     }
 
     public function installmentLabel(): string

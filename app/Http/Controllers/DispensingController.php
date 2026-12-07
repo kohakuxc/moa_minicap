@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\ClinicService;
 use App\Models\ClinicSetting;
+use App\Models\Consultation;
 use App\Models\Frame;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
@@ -17,6 +18,7 @@ use App\Models\User;
 use App\Policies\InventoryPolicy;
 use App\Services\InventoryService;
 use App\Services\SupplierOrderNotifier;
+use App\Support\ReceiptImageHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -34,7 +36,12 @@ class DispensingController extends Controller
     {
         Gate::authorize('viewAny', Invoice::class);
 
-        $selectedPatientId = $request->query('patient_id');
+        $consultationId = $request->query('consultation_id');
+        $selectedConsultation = $consultationId
+            ? Consultation::with(['patient', 'clinicalExamination.prescriptions', 'appointment'])->find($consultationId)
+            : null;
+
+        $selectedPatientId = $request->query('patient_id') ?: $selectedConsultation?->patient_id;
         $selectedPatient = $selectedPatientId ? User::with('prescriptions')->find($selectedPatientId) : null;
 
         $patients = User::where('role', User::ROLE_PATIENT)->orderBy('name')->get(['id', 'name', 'email', 'phone']);
@@ -46,9 +53,114 @@ class DispensingController extends Controller
             ->orderBy('check_in_time')
             ->get();
 
-        $activePrescriptions = $selectedPatient
-            ? $selectedPatient->prescriptions()->latest('issued_at')->take(4)->get()
-            : collect();
+        $activePrescriptions = collect();
+        $prescriptionGroups = collect();
+        if ($selectedPatient) {
+            $prioritizedExamId = $selectedConsultation?->clinical_examination_id;
+            $rxQuery = $selectedPatient->prescriptions()->latest('issued_at')->latest('id');
+            if ($prioritizedExamId) {
+                $rxQuery->orderByRaw('CASE WHEN examination_id = ? THEN 0 ELSE 1 END', [$prioritizedExamId]);
+            }
+            $activePrescriptions = $rxQuery->take(8)->get();
+
+            $prescriptionGroups = $activePrescriptions
+                ->groupBy(fn ($rx) => $rx->examination_id ? 'exam_' . $rx->examination_id : 'single_' . $rx->id)
+                ->map(function ($group) use ($prioritizedExamId, $selectedConsultation) {
+                    $ordered = $group->sortBy(fn ($rx) => $rx->eye === 'OD' ? 0 : 1)->values();
+                    $first = $ordered->first();
+                    $isCurrent = $prioritizedExamId && (int) $first->examination_id === (int) $prioritizedExamId;
+
+                    $eyeParts = $ordered->map(function ($rxItem): string {
+                        $parts = [
+                            "{$rxItem->eye}: SPH " . ($rxItem->sphere ?? '0.00'),
+                            'CYL ' . ($rxItem->cylinder ?? '0.00'),
+                            'AXIS ' . ($rxItem->axis ?? '0'),
+                        ];
+                        if ($rxItem->add !== null) {
+                            $parts[] = 'ADD ' . $rxItem->add;
+                        }
+                        if ($rxItem->pd !== null) {
+                            $parts[] = 'PD ' . $rxItem->pd . 'mm';
+                        }
+
+                        return implode(' ', $parts);
+                    })->implode(' | ');
+
+                    $remarksText = $isCurrent && filled($selectedConsultation?->remarks)
+                        ? trim((string) $selectedConsultation->remarks)
+                        : null;
+
+                    $specsSummary = implode(' — ', array_filter([$remarksText, $eyeParts]));
+
+                    return [
+                        'primary_id' => $first->id,
+                        'issued_at' => $first->issued_at,
+                        'rx_type' => $first->rx_type,
+                        'is_current_consultation' => $isCurrent,
+                        'items' => $ordered,
+                        'specs_summary' => $specsSummary,
+                    ];
+                })
+                ->values();
+        }
+
+        $prefilledLensSpecs = $prescriptionGroups->first()['specs_summary'] ?? '';
+        if ($prefilledLensSpecs === '' && $selectedConsultation) {
+            $consultationEyeParts = collect([
+                'OD' => [
+                    'sph' => $selectedConsultation->manifest_od_sph ?? $selectedConsultation->habitual_od_sph,
+                    'cyl' => $selectedConsultation->manifest_od_cyl ?? $selectedConsultation->habitual_od_cyl,
+                    'axis' => $selectedConsultation->manifest_od_axis ?? $selectedConsultation->habitual_od_axis,
+                    'add' => $selectedConsultation->manifest_od_add ?? $selectedConsultation->manifest_add ?? $selectedConsultation->habitual_od_add,
+                    'pd' => $selectedConsultation->manifest_od_pd ?? $selectedConsultation->habitual_od_pd,
+                ],
+                'OS' => [
+                    'sph' => $selectedConsultation->manifest_os_sph ?? $selectedConsultation->habitual_os_sph,
+                    'cyl' => $selectedConsultation->manifest_os_cyl ?? $selectedConsultation->habitual_os_cyl,
+                    'axis' => $selectedConsultation->manifest_os_axis ?? $selectedConsultation->habitual_os_axis,
+                    'add' => $selectedConsultation->manifest_os_add ?? $selectedConsultation->manifest_add ?? $selectedConsultation->habitual_os_add,
+                    'pd' => $selectedConsultation->manifest_os_pd ?? $selectedConsultation->habitual_os_pd,
+                ],
+            ])->filter(fn (array $eye): bool => $eye['sph'] !== null || $eye['cyl'] !== null)
+                ->map(function (array $eye, string $label): string {
+                    $parts = [
+                        "{$label}: SPH " . ($eye['sph'] ?? '0.00'),
+                        'CYL ' . ($eye['cyl'] ?? '0.00'),
+                        'AXIS ' . ($eye['axis'] ?? '0'),
+                    ];
+                    if ($eye['add'] !== null) {
+                        $parts[] = 'ADD ' . $eye['add'];
+                    }
+                    if ($eye['pd'] !== null) {
+                        $parts[] = 'PD ' . $eye['pd'] . 'mm';
+                    }
+
+                    return implode(' ', $parts);
+                })
+                ->implode(' | ');
+
+            $remarksText = filled($selectedConsultation->remarks)
+                ? trim((string) $selectedConsultation->remarks)
+                : null;
+
+            $prefilledLensSpecs = implode(' — ', array_filter([$remarksText, $consultationEyeParts]));
+        }
+
+        $preselectedServiceIds = [];
+        if ($selectedConsultation) {
+            $apptServiceId = $selectedConsultation->appointment?->service_id;
+            if ($apptServiceId && $services->contains('id', $apptServiceId)) {
+                $preselectedServiceIds[] = (int) $apptServiceId;
+            } elseif (filled($selectedConsultation->reason_for_visit)) {
+                $reasonLower = Str::lower(trim($selectedConsultation->reason_for_visit));
+                foreach ($services as $svc) {
+                    $svcLower = Str::lower(trim($svc->name));
+                    if ($svcLower === $reasonLower || str_contains($reasonLower, $svcLower) || str_contains($svcLower, $reasonLower)) {
+                        $preselectedServiceIds[] = (int) $svc->id;
+                    }
+                }
+            }
+        }
 
         $recentInvoices = Invoice::with(['patient', 'items', 'payments', 'labOrder'])
             ->latest('created_at')
@@ -56,12 +168,16 @@ class DispensingController extends Controller
 
         return view('admin.dispensing', [
             'selectedPatient' => $selectedPatient,
+            'selectedConsultation' => $selectedConsultation,
             'patients' => $patients,
             'services' => $services,
             'frames' => $frames,
             'suppliers' => $suppliers,
             'dispensingQueue' => $dispensingQueue,
             'activePrescriptions' => $activePrescriptions,
+            'prescriptionGroups' => $prescriptionGroups,
+            'prefilledLensSpecs' => $prefilledLensSpecs,
+            'preselectedServiceIds' => array_values(array_unique($preselectedServiceIds)),
             'recentInvoices' => $recentInvoices,
             'consultationFee' => ClinicSetting::consultationFee(),
         ]);
@@ -170,7 +286,7 @@ class DispensingController extends Controller
             'gcash_sender_number' => ['nullable', 'string', 'max:60'],
             'gcash_amount' => ['nullable', 'numeric', 'min:0'],
             'gcash_paid_at' => ['nullable', 'string', 'max:100'],
-            'gcash_receipt' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:8192'],
+            'gcash_receipt' => ReceiptImageHelper::validationRules(),
             'send_to_lab' => ['nullable', 'boolean'],
             'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
             'supplier_email' => ['nullable', 'email', 'max:255'],
@@ -235,6 +351,8 @@ class DispensingController extends Controller
         $cashTendered = null;
         $cashChange = null;
         $gcashReceiptPath = null;
+        $gcashReceiptData = null;
+        $gcashReceiptMime = null;
 
         if ($paymentMethod === Invoice::METHOD_CASH) {
             $cashTendered = isset($validated['cash_tendered']) && $validated['cash_tendered'] !== ''
@@ -250,7 +368,10 @@ class DispensingController extends Controller
         }
 
         if ($paymentMethod === Invoice::METHOD_GCASH && $request->hasFile('gcash_receipt')) {
-            $gcashReceiptPath = Storage::disk('local')->putFile('gcash-receipts', $request->file('gcash_receipt'));
+            $storedReceipt = ReceiptImageHelper::store($request->file('gcash_receipt'));
+            $gcashReceiptPath = $storedReceipt['path'] ?: null;
+            $gcashReceiptData = $storedReceipt['data'];
+            $gcashReceiptMime = $storedReceipt['mime'];
         }
 
         $supplier = ! empty($validated['supplier_id']) ? Supplier::find($validated['supplier_id']) : null;
@@ -275,6 +396,8 @@ class DispensingController extends Controller
             $cashTendered,
             $cashChange,
             $gcashReceiptPath,
+            $gcashReceiptData,
+            $gcashReceiptMime,
             $supplier
         ) {
             $invoiceNumber = 'INV-' . date('Ymd') . '-' . strtoupper(Str::random(5));
@@ -296,6 +419,8 @@ class DispensingController extends Controller
                 'gcash_amount' => $paymentMethod === Invoice::METHOD_GCASH && isset($validated['gcash_amount']) && $validated['gcash_amount'] !== '' ? round((float) $validated['gcash_amount'], 2) : null,
                 'gcash_paid_at' => $paymentMethod === Invoice::METHOD_GCASH ? ($validated['gcash_paid_at'] ?? null) : null,
                 'gcash_receipt_path' => $gcashReceiptPath,
+                'gcash_receipt_data' => $gcashReceiptData,
+                'gcash_receipt_mime' => $gcashReceiptMime,
                 'payment_status' => $paymentStatus,
                 'created_by' => $request->user()->id,
             ]);
@@ -313,6 +438,8 @@ class DispensingController extends Controller
                 'gcash_amount' => $inv->gcash_amount,
                 'gcash_paid_at' => $inv->gcash_paid_at,
                 'gcash_receipt_path' => $gcashReceiptPath,
+                'gcash_receipt_data' => $gcashReceiptData,
+                'gcash_receipt_mime' => $gcashReceiptMime,
                 'received_by' => $request->user()->id,
                 'paid_at' => now(),
             ]);

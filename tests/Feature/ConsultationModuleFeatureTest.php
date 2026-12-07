@@ -92,4 +92,91 @@ class ConsultationModuleFeatureTest extends TestCase
         $clinical->assertSee("Loaded from Consultation {$consultation->record_number}");
         $clinical->assertSee('Alternate Exotropia');
     }
+
+    public function test_patient_status_is_not_selectable_and_automatically_determined_from_clinic_records(): void
+    {
+        $receptionist = $this->verifiedUser(User::ROLE_RECEPTIONIST);
+        $optometrist = $this->verifiedUser(User::ROLE_OPTOMETRIST);
+        $freshPatient = $this->verifiedUser(User::ROLE_PATIENT);
+
+        // Form renders read-only Patient Status ("New" / "No prior record") with no radio buttons
+        $formPage = $this->actingAs($receptionist)->get('/admin/consultations?patient_id=' . $freshPatient->id);
+        $formPage->assertOk()
+            ->assertDontSee('type="radio" name="patient_type"', false)
+            ->assertSee('No prior record');
+
+        // Even if a request attempts to pass patient_type=old for a patient with no clinic records, backend marks it 'new'
+        $this->actingAs($receptionist)->post('/admin/consultations', [
+            'consultation_date' => '2026-10-12',
+            'patient_id' => $freshPatient->id,
+            'patient_type' => 'old',
+            'patient_name' => $freshPatient->name,
+        ])->assertRedirect();
+
+        $firstVisit = Consultation::where('patient_id', $freshPatient->id)->firstOrFail();
+        $this->assertSame(Consultation::PATIENT_TYPE_NEW, $firstVisit->patient_type);
+
+        // Updating the same first visit keeps it 'new'
+        $this->actingAs($optometrist)->patch("/admin/consultations/{$firstVisit->id}", [
+            'consultation_date' => '2026-10-12',
+            'patient_id' => $freshPatient->id,
+            'patient_type' => 'old',
+            'patient_name' => $freshPatient->name,
+            'remarks' => 'First visit completed',
+            'status' => 'completed',
+        ])->assertRedirect();
+
+        $this->assertSame(Consultation::PATIENT_TYPE_NEW, $firstVisit->fresh()->patient_type);
+
+        // Next visit for the same patient automatically displays 'Old' / 'Existing clinic record' and saves as 'old'
+        $returningPage = $this->actingAs($optometrist)->get('/admin/consultations?patient_id=' . $freshPatient->id);
+        $returningPage->assertOk()
+            ->assertSee('Existing clinic record')
+            ->assertDontSee('type="radio" name="patient_type"', false);
+
+        $this->actingAs($optometrist)->post('/admin/consultations', [
+            'consultation_date' => '2026-11-01',
+            'patient_id' => $freshPatient->id,
+            'patient_type' => 'new',
+            'patient_name' => $freshPatient->name,
+        ])->assertRedirect();
+
+        $secondVisit = Consultation::where('patient_id', $freshPatient->id)->latest('id')->firstOrFail();
+        $this->assertNotSame($firstVisit->id, $secondVisit->id);
+        $this->assertSame(Consultation::PATIENT_TYPE_OLD, $secondVisit->patient_type);
+    }
+
+    public function test_screening_services_make_refraction_optional_and_prosthetic_eye_is_removed(): void
+    {
+        $optometrist = $this->verifiedUser(User::ROLE_OPTOMETRIST);
+        $patient = $this->verifiedUser(User::ROLE_PATIENT);
+
+        $this->get('/care-services')
+            ->assertOk()
+            ->assertDontSee('Prosthetic/Artificial Eye');
+
+        $formPage = $this->actingAs($optometrist)->get('/admin/consultations?patient_id=' . $patient->id);
+        $formPage->assertOk()
+            ->assertSee('id="con_screening_notice"', false)
+            ->assertSee('data-optical-section="ar"', false)
+            ->assertSee('data-optical-section="manifest"', false)
+            ->assertSee('data-toggle-optical="ar"', false)
+            ->assertSee('data-toggle-optical="manifest"', false);
+
+        // Optometrist completes a Color Vision consultation with only remarks (no AR/VA/Habitual/Manifest fields)
+        $this->actingAs($optometrist)->post('/admin/consultations', [
+            'consultation_date' => '2026-12-08',
+            'patient_id' => $patient->id,
+            'patient_name' => $patient->name,
+            'reason_for_visit' => 'Color Vision',
+            'remarks' => 'Ishihara 14/14 OU — Normal Color Vision',
+            'status' => 'completed',
+        ])->assertRedirect();
+
+        $consultation = Consultation::where('patient_id', $patient->id)->firstOrFail();
+        $this->assertSame(Consultation::STATUS_COMPLETED, $consultation->status);
+        $this->assertSame('Color Vision', $consultation->reason_for_visit);
+        $this->assertNull($consultation->manifest_od_sph);
+        $this->assertSame(0, \App\Models\Prescription::where('user_id', $patient->id)->count());
+    }
 }

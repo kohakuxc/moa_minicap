@@ -35,11 +35,17 @@ class Invoice extends Model
         'gcash_amount',
         'gcash_paid_at',
         'gcash_receipt_path',
+        'gcash_receipt_data',
+        'gcash_receipt_mime',
         'payment_status',
         'refund_reason',
         'refund_approved_by',
         'created_by',
         'reconciled_at',
+    ];
+
+    protected $hidden = [
+        'gcash_receipt_data',
     ];
 
     protected function casts(): array
@@ -108,6 +114,11 @@ class Invoice extends Model
     public function isPartiallyPaid(): bool
     {
         return $this->payment_status === self::STATUS_PARTIALLY_PAID && $this->remainingBalance() > 0;
+    }
+
+    public function hasGcashReceipt(): bool
+    {
+        return filled($this->gcash_receipt_data) || filled($this->gcash_receipt_path);
     }
 
     public function paymentMethodLabel(): string

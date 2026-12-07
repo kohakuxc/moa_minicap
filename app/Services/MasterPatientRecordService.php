@@ -178,6 +178,15 @@ class MasterPatientRecordService
             'recall_due_date' => $recall?->due_date?->format('Y-m-d') ?? '',
             'recall_status' => $recall?->status ? ucfirst($recall->status) : '',
             'recall_notes' => $this->val($recall?->notes),
+            '_gcash_receipts' => $invoices
+                ->filter(fn (Invoice $inv): bool => $inv->hasGcashReceipt())
+                ->map(fn (Invoice $inv): array => [
+                    'invoice_number' => $inv->invoice_number,
+                    'ref' => $inv->gcash_reference_number ?: '',
+                    'url' => route('admin.billing.gcash-receipt', $inv, false),
+                ])
+                ->values()
+                ->all(),
         ];
     }
 

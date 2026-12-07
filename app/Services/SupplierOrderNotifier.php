@@ -18,7 +18,7 @@ class SupplierOrderNotifier
      */
     public function sendOrderEmail(LabOrder $labOrder, ?User $actor = null, ?string $overrideEmail = null): array
     {
-        $labOrder->loadMissing(['patient', 'frame', 'prescription', 'optician', 'supplier']);
+        $labOrder->loadMissing(['patient', 'frame', 'prescription.examination.prescriptions', 'optician', 'supplier']);
 
         $recipient = trim((string) ($overrideEmail ?? $labOrder->supplier_email ?? $labOrder->supplier?->email ?? ''));
         if ($recipient === '') {

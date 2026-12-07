@@ -52,7 +52,6 @@
                 ['name' => 'Myopia Control', 'description' => 'Specialized nearsightedness care for children and young adults to help slow down prescription increases through regular monitoring and tailored lens options.'],
                 ['name' => 'Scleral & Corneal GP Contact Lenses', 'description' => 'Custom-fitted specialty hard (rigid gas-permeable) and scleral contact lenses designed for keratoconus, high astigmatism, and irregular corneas.'],
                 ['name' => 'Low Vision', 'description' => 'Practical vision assessment and personalized recommendations for magnifiers, telescopes, and assistive tools to help make daily reading and tasks easier.'],
-                ['name' => 'Prosthetic/Artificial Eye', 'description' => 'Consultation, custom fitting, professional polishing, and eye socket health checkups for ocular prosthetics (artificial eyes).'],
                 ['name' => 'Color Vision', 'description' => 'Detailed testing for color vision deficiency (color blindness), including screenings required for school, licensing, or employment.'],
                 ['name' => 'Depth Perception', 'description' => 'Binocular 3D depth perception (stereopsis) testing for visual comfort, clinical evaluation, and workplace or licensing clearance.'],
                 ['name' => 'Sports Vision', 'description' => 'Vision evaluation and training focused on tracking moving targets, hand-eye coordination, contrast sensitivity, and reaction speed for athletes.'],

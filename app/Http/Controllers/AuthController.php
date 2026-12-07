@@ -611,6 +611,7 @@ class AuthController extends Controller
             'email' => ['required', 'string', 'email:rfc'],
             'password' => ['required', 'string'],
             'remember' => ['sometimes', 'boolean'],
+            'login_portal' => ['sometimes', 'nullable', 'in:patient,staff'],
         ]);
 
         $email = Str::lower($validated['email']);
@@ -624,10 +625,10 @@ class AuthController extends Controller
             ]);
         }
 
-        if (! Auth::attempt([
-            'email' => $email,
-            'password' => $validated['password'],
-        ], (bool) ($validated['remember'] ?? false))) {
+        $provider = Auth::getProvider();
+        $candidate = $provider->retrieveByCredentials(['email' => $email]);
+
+        if (! $candidate || ! $provider->validateCredentials($candidate, ['password' => $validated['password']])) {
             RateLimiter::hit($key, 60);
 
             throw ValidationException::withMessages([
@@ -635,6 +636,19 @@ class AuthController extends Controller
             ]);
         }
 
+        $portal = $validated['login_portal'] ?? null;
+        if ($portal === 'patient' && $candidate->isStaff()) {
+            throw ValidationException::withMessages([
+                'email' => 'This login is for patients only. Please use the Staff only button below.',
+            ]);
+        }
+        if ($portal === 'staff' && ! $candidate->isStaff()) {
+            throw ValidationException::withMessages([
+                'email' => 'This login is for clinic staff only. Please use the patient login.',
+            ]);
+        }
+
+        Auth::login($candidate, (bool) ($validated['remember'] ?? false));
         RateLimiter::clear($key);
         $request->session()->regenerate();
 

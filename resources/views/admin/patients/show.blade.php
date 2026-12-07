@@ -251,7 +251,7 @@
             </div>
             <div style="text-align: right;">
                 <div style="font: 700 18px/1 'Alegreya SC', serif; color: var(--moa-bronze);">₱{{ number_format($inv->patient_payable_amount, 2) }}</div>
-                @if($inv->gcash_receipt_path)
+                @if($inv->hasGcashReceipt())
                     <a href="{{ route('admin.billing.gcash-receipt', $inv) }}" target="_blank" style="font-size: 11px; color: #1E40AF; text-decoration: underline;">View GCash Screenshot</a>
                 @endif
             </div>

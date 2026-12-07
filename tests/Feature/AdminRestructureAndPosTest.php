@@ -205,14 +205,31 @@ class AdminRestructureAndPosTest extends TestCase
         $this->assertSame('Carlos Mendoza', $invoice->gcash_sender_name);
         $this->assertSame('0917 555 0199', $invoice->gcash_sender_number);
         $this->assertNotNull($invoice->gcash_receipt_path);
+        $this->assertNotEmpty($invoice->gcash_receipt_data);
+        $this->assertStringStartsWith('image/', (string) $invoice->gcash_receipt_mime);
+        $payment = $invoice->payments()->firstOrFail();
+        $this->assertSame($invoice->gcash_receipt_data, $payment->gcash_receipt_data);
         Storage::disk('local')->assertExists($invoice->gcash_receipt_path);
+
+        $dispensingPage = $this->actingAs($receptionist)->get('/admin/dispensing');
+        $dispensingPage->assertOk()
+            ->assertSee('name="gcash_reference_number"', false)
+            ->assertDontSee('name="gcash_sender_name"', false)
+            ->assertDontSee('name="gcash_sender_number"', false)
+            ->assertDontSee('name="gcash_amount"', false)
+            ->assertDontSee('name="gcash_paid_at"', false)
+            ->assertSee('View Receipt');
 
         $billingPage = $this->actingAs($receptionist)->get('/admin/billing');
         $billingPage->assertOk();
         $billingPage->assertSee('0024812941823');
         $billingPage->assertSee('View GCash Screenshot');
 
-        $this->actingAs($receptionist)->get("/admin/billing/{$invoice->id}/gcash-receipt")->assertOk();
+        // Verify receipt image still serves from the database even if local disk file is missing
+        Storage::disk('local')->delete($invoice->gcash_receipt_path);
+        $this->actingAs($receptionist)->get("/admin/billing/{$invoice->id}/gcash-receipt")
+            ->assertOk()
+            ->assertHeader('Content-Type', $invoice->gcash_receipt_mime);
         $this->actingAs($patient)->get("/admin/billing/{$invoice->id}/gcash-receipt")->assertForbidden();
     }
 
@@ -293,13 +310,13 @@ class AdminRestructureAndPosTest extends TestCase
             'Myopia Control',
             'Scleral & Corneal GP Contact Lenses',
             'Low Vision',
-            'Prosthetic/Artificial Eye',
             'Color Vision',
             'Depth Perception',
             'Sports Vision',
         ];
 
-        $this->assertSame(8, \App\Models\ClinicService::count());
+        $this->assertSame(7, \App\Models\ClinicService::count());
+        $this->assertDatabaseMissing('clinic_services', ['slug' => 'prosthetic-artificial-eye']);
         foreach ($expectedServices as $name) {
             $this->assertDatabaseHas('clinic_services', [
                 'name' => $name,

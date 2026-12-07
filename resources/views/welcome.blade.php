@@ -167,10 +167,11 @@
             <button class="modal-close" type="button" data-close-modal aria-label="Close authentication dialog">×</button>
 
             <div class="auth-view" data-auth-view="login">
-                <div class="modal-kicker">WELCOME BACK</div>
-                <h2>Your vision<br>is also our mission.</h2>
+                <div class="modal-kicker">PATIENT LOGIN</div>
+                <h2>Your vision<br>is also <br>our mission.</h2>
                 <p class="modal-intro">Ready for your next appointment?</p>
                 <form data-auth-form="login">
+                    <input type="hidden" name="login_portal" value="patient">
                     <input type="email" name="email" autocomplete="email" required placeholder="Email address">
                     <div class="password-field">
                         <input type="password" name="password" autocomplete="current-password" required placeholder="Password">
@@ -181,6 +182,7 @@
                     <p class="auth-error" data-auth-error="login" role="alert" hidden></p>
                     <button type="submit" class="button button-teal">Log in</button>
                 </form>
+                <button type="button" class="auth-staff-btn" data-open-staff-login>Staff only</button>
                 <p class="form-foot"><button type="button" class="auth-link" data-auth-switch="forgot">Forgot your password?</button></p>
                 <p class="form-foot">New to M.O.A? <button type="button" class="auth-link" data-auth-switch="register">Create an account</button></p>
             </div>
@@ -271,6 +273,29 @@
                 </form>
                 <p class="form-foot" style="margin-top: 18px;"><button type="button" class="auth-link" data-auth-switch="login">Return to login</button></p>
             </div>
+        </div>
+    </div>
+
+    <div class="modal-backdrop" data-modal="staff-auth" hidden>
+        <div class="modal auth-modal staff-auth-modal">
+            <button class="modal-close" type="button" data-close-modal aria-label="Close staff login dialog">×</button>
+            <div class="modal-kicker">CLINIC STAFF ONLY</div>
+            <h2>Staff Portal</h2>
+            <p class="modal-intro">Authorized optometrists, receptionists, and administrators only.</p>
+            <form data-auth-form="staff-login">
+                <input type="hidden" name="login_portal" value="staff">
+                <input type="email" name="email" autocomplete="email" required placeholder="Staff email address">
+                <div class="password-field">
+                    <input type="password" name="password" autocomplete="current-password" required placeholder="Password">
+                    <button type="button" class="password-toggle password-toggle-icon" data-password-toggle aria-label="Show password" aria-pressed="false">
+                        <i class="bx bx-eye-closed" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <p class="auth-error" data-auth-error="staff-login" role="alert" hidden></p>
+                <button type="submit" class="button button-teal">Log in as Staff</button>
+            </form>
+            <p class="form-foot"><button type="button" class="auth-link" data-staff-to-auth="forgot">Forgot your password?</button></p>
+            <p class="form-foot">Are you a patient? <button type="button" class="auth-link" data-staff-to-auth="login">Back to patient log in</button></p>
         </div>
     </div>
     @include('partials.form-guard-modals')

@@ -220,7 +220,14 @@
                     @foreach($columns as $colIndex => $col)
                         @php($cellValue = $row[$col['key']] ?? '')
                         <td class="{{ $colIndex === 0 ? 'pr-sticky-col' : 'pr-cell-clip' }}" title="{{ $cellValue }}">
-                            @if($cellValue === '')
+                            @if($col['key'] === 'gcash_ref_no' && !empty($row['_gcash_receipts']))
+                                <span>{{ $cellValue !== '' ? $cellValue : '—' }}</span>
+                                @foreach($row['_gcash_receipts'] as $rcpt)
+                                    <button type="button" onclick="openGcashReceiptModal('{{ $rcpt['url'] }}', '{{ addslashes($rcpt['invoice_number']) }}', '{{ addslashes($rcpt['ref']) }}')" style="margin-left: 6px; background: #EFF6FF; border: 1px solid #93C5FD; border-radius: 5px; padding: 2px 7px; font-size: 11px; font-weight: 600; color: #1E40AF; cursor: pointer;">
+                                        <i class="bx bx-image"></i> View Receipt
+                                    </button>
+                                @endforeach
+                            @elseif($cellValue === '')
                                 <span class="pr-cell-empty">—</span>
                             @else
                                 {{ $cellValue }}
@@ -244,3 +251,5 @@
     </div>
 </section>
 @endsection
+
+@include('partials.gcash-receipt-modal')

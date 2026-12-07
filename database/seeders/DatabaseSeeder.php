@@ -109,15 +109,6 @@ class DatabaseSeeder extends Seeder
                 'is_active' => true,
             ],
             [
-                'name' => 'Prosthetic/Artificial Eye',
-                'slug' => 'prosthetic-artificial-eye',
-                'category' => 'clinical',
-                'duration_minutes' => 30,
-                'fee' => 0.00,
-                'description' => 'Consultation, custom fitting, professional polishing, and eye socket health checkups for ocular prosthetics (artificial eyes).',
-                'is_active' => true,
-            ],
-            [
                 'name' => 'Color Vision',
                 'slug' => 'color-vision',
                 'category' => 'clinical',

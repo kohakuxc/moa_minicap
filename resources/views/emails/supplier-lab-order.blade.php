@@ -51,17 +51,32 @@
                 <tr>
                     <td style="padding: 8px 10px; border: 1px solid #e5e7eb; background: #f9fafb; font-weight: 600;">Prescription (Rx)</td>
                     <td style="padding: 8px 10px; border: 1px solid #e5e7eb;">
-                        @if($labOrder->prescription)
-                            <strong>{{ $labOrder->prescription->eye }} ({{ ucfirst($labOrder->prescription->rx_type) }}):</strong>
-                            SPH {{ $labOrder->prescription->sphere ?? '0.00' }} ·
-                            CYL {{ $labOrder->prescription->cylinder ?? '0.00' }} ·
-                            AXIS {{ $labOrder->prescription->axis ?? '0' }} ·
-                            PD {{ $labOrder->prescription->pd ?? '—' }} mm
-                            @if($labOrder->prescription->add !== null)
-                                · ADD {{ $labOrder->prescription->add }}
-                            @endif
+                        @php
+                            $rxList = collect();
+                            if ($labOrder->prescription) {
+                                $paired = $labOrder->prescription->examination_id
+                                    ? $labOrder->prescription->examination?->prescriptions
+                                    : null;
+                                $rxList = ($paired && $paired->isNotEmpty())
+                                    ? $paired->sortBy(fn ($item) => $item->eye === 'OD' ? 0 : 1)->values()
+                                    : collect([$labOrder->prescription]);
+                            }
+                        @endphp
+                        @if($rxList->isNotEmpty())
+                            @foreach($rxList as $rxItem)
+                                <div style="{{ !$loop->last ? 'margin-bottom: 4px;' : '' }}">
+                                    <strong>{{ $rxItem->eye }} ({{ ucfirst($rxItem->rx_type) }}):</strong>
+                                    SPH {{ $rxItem->sphere ?? '0.00' }} ·
+                                    CYL {{ $rxItem->cylinder ?? '0.00' }} ·
+                                    AXIS {{ $rxItem->axis ?? '0' }} ·
+                                    PD {{ $rxItem->pd ?? '—' }} mm
+                                    @if($rxItem->add !== null)
+                                        · ADD {{ $rxItem->add }}
+                                    @endif
+                                </div>
+                            @endforeach
                             @if(filled($labOrder->prescription->notes))
-                                <br><em>Rx Notes: {{ $labOrder->prescription->notes }}</em>
+                                <div style="margin-top: 4px;"><em>Rx Notes: {{ $labOrder->prescription->notes }}</em></div>
                             @endif
                         @else
                             Refer to enclosed clinical prescription / notes below.

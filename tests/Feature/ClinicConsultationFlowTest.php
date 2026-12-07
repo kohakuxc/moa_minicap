@@ -2,14 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Mail\SupplierLabOrderMail;
 use App\Models\Appointment;
 use App\Models\ClinicalExamination;
 use App\Models\ClinicService;
 use App\Models\Consultation;
+use App\Models\Frame;
 use App\Models\Prescription;
 use App\Models\QueueTicket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class ClinicConsultationFlowTest extends TestCase
@@ -106,8 +109,8 @@ class ClinicConsultationFlowTest extends TestCase
         $startedForm->assertSee('data-con-incomplete-modal', false);
         $startedForm->assertSee('Please fill all boxes');
 
-        // Step 4: Doctor completes consultation -> saves into Consultation, Patients, EHR & Refraction, Prescriptions
-        $this->actingAs($doctor)->post('/admin/consultations', [
+        // Step 4: Doctor completes consultation -> saves into Consultation, Patients, EHR & Refraction, Prescriptions, and redirects straight to Dispensing & POS
+        $completeResponse = $this->actingAs($doctor)->post('/admin/consultations', [
             'consultation_date' => now()->toDateString(),
             'patient_type' => 'new',
             'patient_id' => $patient->id,
@@ -143,11 +146,28 @@ class ClinicConsultationFlowTest extends TestCase
             'manifest_os_pd' => 31.5,
             'remarks' => 'Myopic astigmatism OU. Anti-reflective lenses advised.',
             'status' => 'completed',
-        ])->assertRedirect();
+        ]);
 
         $consultation = Consultation::where('patient_id', $patient->id)->firstOrFail();
+        $completeResponse->assertRedirect(route('admin.dispensing', [
+            'patient_id' => $patient->id,
+            'consultation_id' => $consultation->id,
+        ]));
+
         $this->assertSame(Consultation::STATUS_COMPLETED, $consultation->status);
         $this->assertNotNull($consultation->clinical_examination_id);
+
+        // Dispensing & POS page loads consultation summary, paired OD/OS Rx, and pre-checks service
+        $dispensingPage = $this->actingAs($doctor)->get(route('admin.dispensing', [
+            'patient_id' => $patient->id,
+            'consultation_id' => $consultation->id,
+        ]));
+        $dispensingPage->assertOk()
+            ->assertSee("Loaded from Consultation {$consultation->record_number}")
+            ->assertSee('Latest Consultation')
+            ->assertSee('OD:')
+            ->assertSee('OS:')
+            ->assertSee('Myopic astigmatism OU. Anti-reflective lenses advised. — OD: SPH -1.25');
 
         // QueueTicket and Appointment marked completed
         $this->assertSame(QueueTicket::STATUS_COMPLETED, $ticket->fresh()->status);
@@ -191,5 +211,55 @@ class ClinicConsultationFlowTest extends TestCase
         $this->actingAs($doctor)->get('/admin/consultations?status=completed&date=' . now()->toDateString())
             ->assertOk()
             ->assertSee($consultation->record_number);
+
+        // Doctor selects Frame + Custom Lens + Custom Supplier in Dispensing & POS -> Supplier email includes BOTH OD and OS Rx + Frame
+        Mail::fake();
+
+        $frame = Frame::create([
+            'sku' => 'MOA-FIT-01',
+            'brand' => 'Komorebi',
+            'model_name' => 'Sora',
+            'category' => 'spectacle',
+            'shape' => 'round',
+            'material' => 'titanium',
+            'color' => 'gold',
+            'gender' => 'unisex',
+            'eye_size' => 50,
+            'bridge_size' => 20,
+            'temple_length' => 145,
+            'retail_price' => 3500.00,
+            'stock_quantity' => 5,
+            'is_active' => true,
+        ]);
+
+        $primaryRx = Prescription::where('examination_id', $exam->id)->where('eye', 'OD')->firstOrFail();
+
+        $this->actingAs($doctor)->post('/admin/dispensing/checkout', [
+            'patient_id' => $patient->id,
+            'prescription_id' => $primaryRx->id,
+            'service_ids' => [$service->id],
+            'frame_ids' => [$frame->id],
+            'custom_lens_enabled' => '1',
+            'custom_lens_description' => '1.67 High-Index Anti-Reflective',
+            'custom_lens_price' => 6500.00,
+            'payment_plan' => 'down_payment',
+            'payment_method' => 'cash',
+            'cash_tendered' => 6500.00,
+            'send_to_lab' => '1',
+            'lab_vendor' => 'Custom Lens Lab',
+            'supplier_email' => 'customlab@example.com',
+            'lab_notes' => 'Fit custom AR lens into selected Komorebi Sora frame.',
+        ])->assertRedirect();
+
+        Mail::assertSent(SupplierLabOrderMail::class, function (SupplierLabOrderMail $mail): bool {
+            $html = $mail->render();
+
+            return $mail->hasTo('customlab@example.com')
+                && str_contains($html, 'Komorebi Sora')
+                && str_contains($html, 'OD (Spectacle)')
+                && str_contains($html, 'OS (Spectacle)')
+                && str_contains($html, '-1.25')
+                && str_contains($html, '-1.50');
+        });
     }
 }
