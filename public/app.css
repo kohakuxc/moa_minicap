@@ -1198,6 +1198,12 @@ footer .brand {
     border-radius: 8px;
     background: #fef2f2;
     border: 1px solid #dc2626;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+.auth-modal[data-auth-active="register"] .password-strength.is-all-valid,
+.auth-modal[data-auth-active="register"] .password-strength:not(:has(li:not(.is-valid))) {
+    background: #eff6ff;
+    border-color: #2563eb;
 }
 .auth-modal[data-auth-active="register"] .turnstile-wrap {
     display: flex;
@@ -1591,6 +1597,18 @@ footer .brand {
 .password-strength li.is-valid::before {
     color: #16a34a;
     content: "✓";
+}
+.password-strength.is-all-valid,
+.password-strength.is-all-valid > span,
+.password-strength.is-all-valid li.is-valid,
+.password-strength:not(:has(li:not(.is-valid))),
+.password-strength:not(:has(li:not(.is-valid))) > span,
+.password-strength:not(:has(li:not(.is-valid))) li.is-valid {
+    color: #1d4ed8;
+}
+.password-strength.is-all-valid li.is-valid::before,
+.password-strength:not(:has(li:not(.is-valid))) li.is-valid::before {
+    color: #2563eb;
 }
 .terms-field {
     display: flex !important;

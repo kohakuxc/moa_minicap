@@ -167,11 +167,17 @@ const passwordRules = {
 };
 
 regPasswordInput?.addEventListener("input", () => {
+    let allValid = true;
     Object.entries(passwordRules).forEach(([name, check]) => {
+        const passed = check(regPasswordInput.value);
+        if (!passed) allValid = false;
         document
             .querySelector(`[data-auth-form="register"] [data-rule="${name}"]`)
-            ?.classList.toggle("is-valid", check(regPasswordInput.value));
+            ?.classList.toggle("is-valid", passed);
     });
+    document
+        .querySelector('[data-auth-form="register"] [data-password-strength]')
+        ?.classList.toggle("is-all-valid", allValid);
 });
 
 const regFormEl = document.querySelector('[data-auth-form="register"]');
