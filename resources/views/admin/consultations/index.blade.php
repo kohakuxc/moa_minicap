@@ -6,9 +6,11 @@
 @php
     $canEditClinical = auth()->user()->isOptometrist();
     $isEditing = $editingConsultation !== null;
+    $isReadOnly = ($isReadOnly ?? false)
+        || ($isEditing && $editingConsultation->status === \App\Models\Consultation::STATUS_COMPLETED);
     $queueFilter = $queueFilter ?? '';
     $showForm = $showForm ?? $isEditing;
-    $isActiveConsultation = $showForm && (! $isEditing || $editingConsultation->status !== \App\Models\Consultation::STATUS_COMPLETED);
+    $isActiveConsultation = $showForm && ! $isReadOnly && (! $isEditing || $editingConsultation->status !== \App\Models\Consultation::STATUS_COMPLETED);
     $waitingCount = $stats['waiting'] ?? 0;
     $inConsultationCount = $stats['in_consultation'] ?? 0;
     $completedTodayCount = $stats['completed_today'] ?? ($stats['completed'] ?? 0);
@@ -98,6 +100,24 @@
         transition: background-color 0.15s ease, border-color 0.15s ease;
     }
     .con-copy-btn:hover { background: #faf5ee; border-color: var(--moa-bronze); }
+    .con-readonly-banner {
+        display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+        background: #F6F4F0; border: 1px solid #D5CBC0; border-radius: 10px;
+        font-size: 13px; color: #3D342C; margin-bottom: 18px;
+    }
+    .con-readonly-val {
+        padding: 8px 10px; border: 1px solid #DFD7CD; border-radius: 8px;
+        font-size: 13px; background: #F5F2ED; color: #3D342C;
+        min-height: 37px; box-sizing: border-box; display: flex; align-items: center;
+        word-break: break-word;
+    }
+    .con-readonly-val.is-multiline { min-height: 58px; align-items: flex-start; white-space: pre-wrap; }
+    .con-readonly-cell {
+        display: block; width: 100%; padding: 5px 6px; border: 1px solid #E5DFD7;
+        border-radius: 6px; font-size: 12px; text-align: center;
+        background: #F5F2ED; color: #3D342C; box-sizing: border-box;
+    }
+    .con-readonly-cell.is-left { text-align: left; }
 </style>
 
 <div class="admin-page-head arrivals-head">
@@ -114,7 +134,7 @@
                 <a href="{{ route('admin.clinical', ['consultation_id' => $editingConsultation->id]) }}" class="button arrivals-btn-outline">
                     <i class="bx bx-pulse"></i> Send to EHR &amp; Refraction
                 </a>
-                @if($editingConsultation->patient_id)
+                @if(! $isReadOnly && $editingConsultation->patient_id)
                     <a href="{{ route('admin.dispensing', ['patient_id' => $editingConsultation->patient_id]) }}" class="button arrivals-btn-outline">
                         <i class="bx bx-cart"></i> Order Frame, Lens &amp; Bill
                     </a>
@@ -252,7 +272,11 @@
             <h2 style="margin-bottom: 2px;">
                 {{ $isEditing ? 'Consultation Record: ' . $editingConsultation->record_number : 'Active Consultation Form' }}
             </h2>
-            <p>Patient details and habitual eye grade are pre-loaded automatically. Enter AR Reading, VA, Manifest Refraction, and Remarks, then click Save &amp; Complete Consultation.</p>
+            @if($isReadOnly)
+                <p>Read-only completed consultation record. Completed records are locked and cannot be edited.</p>
+            @else
+                <p>Patient details and habitual eye grade are pre-loaded automatically. Enter AR Reading, VA, Manifest Refraction, and Remarks, then click Save &amp; Complete Consultation.</p>
+            @endif
         </div>
         <div style="display: flex; gap: 8px; align-items: center;">
             @php($badgeType = $val('patient_type', 'new'))
@@ -264,9 +288,17 @@
                     {{ $editingConsultation->status === 'completed' ? 'Completed' : 'Intake' }}
                 </span>
             @endif
+            @if($isReadOnly)
+                <span class="con-pill" style="background: #EFECE6; color: #52483F;">
+                    <i class="bx bx-lock-alt"></i> Read-Only
+                </span>
+            @endif
         </div>
     </div>
 
+    @if($isReadOnly)
+        @include('admin.consultations._readonly', ['consultation' => $editingConsultation])
+    @else
     <form method="POST" action="{{ $formAction }}" data-admin-form data-consultation-form novalidate>
         @csrf
         @if($isEditing)
@@ -629,10 +661,12 @@
             @endif
         </div>
     </form>
+    @endif
 </section>
 @endif
 @endsection
 
+@if($showForm && ! $isReadOnly)
 @push('modals')
 <div class="modal-backdrop req-modal-backdrop" data-con-incomplete-modal hidden>
     <section class="modal req-modal ehr-incomplete-modal" role="dialog" aria-modal="true" aria-labelledby="con-incomplete-title" aria-describedby="con-incomplete-desc">
@@ -1183,3 +1217,4 @@
     })();
 </script>
 @endpush
+@endif

@@ -24,6 +24,10 @@ class ConsultationPolicy
 
     public function update(User $user, Consultation $consultation): bool
     {
+        if ($consultation->status === Consultation::STATUS_COMPLETED) {
+            return false;
+        }
+
         return $user->isOptometrist();
     }
 

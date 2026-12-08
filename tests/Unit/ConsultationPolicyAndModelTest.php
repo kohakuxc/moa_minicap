@@ -27,6 +27,11 @@ class ConsultationPolicyAndModelTest extends TestCase
             $this->assertTrue($policy->update($clinicalStaff, $consultation));
         }
 
+        $completedConsultation = new Consultation(['status' => Consultation::STATUS_COMPLETED]);
+        foreach ([$admin, $optometrist, $receptionist, $patient] as $user) {
+            $this->assertFalse($policy->update($user, $completedConsultation));
+        }
+
         foreach ([$receptionist, $patient] as $restricted) {
             $this->assertFalse($policy->viewAny($restricted));
             $this->assertFalse($policy->view($restricted, $consultation));
@@ -113,15 +118,25 @@ class ConsultationPolicyAndModelTest extends TestCase
             'allPatients' => collect(),
         ];
 
-        $recView = $this->actingAs($receptionist)->view('admin.consultations.index', $viewParams);
-        $recView->assertSee('Front-Desk Intake Mode');
-        $recView->assertSee('CF-2026-0001');
-        $recView->assertDontSee('Send to EHR &amp; Refraction', false);
+        $intakeConsultation = clone $consultation;
+        $intakeConsultation->status = Consultation::STATUS_INTAKE;
+
+        $recIntakeView = $this->actingAs($receptionist)->view('admin.consultations.index', array_merge($viewParams, [
+            'editingConsultation' => $intakeConsultation,
+        ]));
+        $recIntakeView->assertSee('Front-Desk Intake Mode');
+        $recIntakeView->assertSee('CF-2026-0001');
+        $recIntakeView->assertDontSee('Send to EHR &amp; Refraction', false);
 
         $optView = $this->actingAs($optometrist)->view('admin.consultations.index', $viewParams);
         $optView->assertDontSee('Front-Desk Intake Mode');
         $optView->assertSee('Send to EHR &amp; Refraction', false);
         $optView->assertSee('Print Consultation Form');
+        $optView->assertSee('data-consultation-readonly="1"', false);
+        $optView->assertSee('Read-Only');
+        $optView->assertDontSee('data-consultation-form', false);
+        $optView->assertDontSee('Save &amp; Complete Consultation', false);
+        $optView->assertDontSee('Order Frame, Lens &amp; Bill', false);
 
         $printView = $this->actingAs($optometrist)->view('admin.consultations.print', [
             'consultation' => $consultation,
@@ -136,6 +151,7 @@ class ConsultationPolicyAndModelTest extends TestCase
             'selectedPatient' => null,
             'selectedAppointment' => null,
             'selectedConsultation' => $consultation,
+            'consultations' => $paginator,
             'queuePatients' => collect(),
             'allPatients' => collect(),
             'recentExaminations' => new LengthAwarePaginator(collect(), 0, 10),
@@ -143,6 +159,7 @@ class ConsultationPolicyAndModelTest extends TestCase
         $clinicalView->assertSee('Loaded from Consultation CF-2026-0001');
         $clinicalView->assertSee('Pl = -2.25 x 180');
         $clinicalView->assertDontSee('data-ehr-form', false);
+        $clinicalView->assertDontSee('Frame &amp; Billing', false);
 
         // Verify EHR clinical exams view renders archive panels without manual EHR builder form
         $plainClinical = $this->actingAs($optometrist)->view('admin.clinical', [

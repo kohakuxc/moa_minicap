@@ -102,6 +102,40 @@ class ConsultationModuleFeatureTest extends TestCase
         $clinical->assertSee('Alternate Exotropia');
         $clinical->assertSee(route('admin.consultations.show', $consultation), false);
         $clinical->assertSee(route('admin.consultations.print', $consultation), false);
+        $clinical->assertDontSee('Frame &amp; Billing', false);
+
+        // Opening a completed consultation is strictly read-only and cannot be edited via UI or PATCH
+        $openedReadOnly = $this->actingAs($optometrist)->get(route('admin.consultations.show', $consultation));
+        $openedReadOnly->assertOk()
+            ->assertSee('data-consultation-readonly="1"', false)
+            ->assertSee('Read-Only Archived Consultation')
+            ->assertSee('Shompo Ysabel Ferrero')
+            ->assertSee('Alternate Exotropia')
+            ->assertDontSee('data-consultation-form', false)
+            ->assertDontSee('Save &amp; Complete Consultation', false)
+            ->assertDontSee('Order Frame, Lens &amp; Bill', false)
+            ->assertDontSee('Copy AR')
+            ->assertDontSee('Copy Old Rx')
+            ->assertDontSee('name="_method" value="PATCH"', false);
+
+        $this->actingAs($optometrist)
+            ->get(route('admin.consultations.index', ['edit' => $consultation->id]))
+            ->assertOk()
+            ->assertSee('data-consultation-readonly="1"', false)
+            ->assertDontSee('data-consultation-form', false);
+
+        $this->actingAs($optometrist)
+            ->patch(route('admin.consultations.update', $consultation), [
+                'consultation_date' => '2026-10-12',
+                'patient_name' => 'Tampered Name',
+                'remarks' => 'Tampered Remarks',
+                'status' => 'completed',
+            ])
+            ->assertForbidden();
+
+        $consultation->refresh();
+        $this->assertSame('Shompo Ysabel Ferrero', $consultation->patient_name);
+        $this->assertSame('Alternate Exotropia', $consultation->remarks);
 
         // Search and filters in EHR Clinical Exams filter Consultation Records accurately
         $this->actingAs($optometrist)->get('/admin/clinical?q=Shompo&status=completed&patient_type=new&date=2026-10-11')

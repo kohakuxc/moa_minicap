@@ -89,6 +89,7 @@ class ConsultationController extends Controller
             'editingConsultation' => $editingConsultation,
             'prefill' => $prefill,
             'showForm' => $hasSelectedPatientContext,
+            'isReadOnly' => $editingConsultation !== null && $editingConsultation->status === Consultation::STATUS_COMPLETED,
             'queueFilter' => $queueFilter,
             'stats' => $this->consultationStats(),
         ]));
@@ -143,6 +144,7 @@ class ConsultationController extends Controller
             'editingConsultation' => $consultation,
             'prefill' => $this->buildPrefill($request, $consultation),
             'showForm' => true,
+            'isReadOnly' => $consultation->status === Consultation::STATUS_COMPLETED,
             'queueFilter' => '',
             'stats' => $this->consultationStats(),
         ]));
@@ -189,6 +191,12 @@ class ConsultationController extends Controller
 
     public function update(Request $request, Consultation $consultation)
     {
+        abort_if(
+            $consultation->status === Consultation::STATUS_COMPLETED,
+            403,
+            'Completed consultation records are read-only and cannot be edited.'
+        );
+
         Gate::authorize('update', $consultation);
 
         $user = $request->user();

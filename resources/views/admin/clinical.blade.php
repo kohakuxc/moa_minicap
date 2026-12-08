@@ -72,7 +72,7 @@
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <a href="{{ route('admin.consultations.show', $selectedConsultation) }}" class="button button-quiet" style="font-size: 12px; padding: 6px 12px;">
-                <i class="bx bx-edit-alt"></i> Open Form
+                <i class="bx {{ $selectedConsultation->status === \App\Models\Consultation::STATUS_COMPLETED ? 'bx-show' : 'bx-edit-alt' }}"></i> {{ $selectedConsultation->status === \App\Models\Consultation::STATUS_COMPLETED ? 'View Record' : 'Open Form' }}
             </a>
             <a href="{{ route('admin.consultations.print', $selectedConsultation) }}" target="_blank" class="button button-quiet" style="font-size: 12px; padding: 6px 12px;">
                 <i class="bx bx-printer"></i> Print
@@ -151,13 +151,8 @@
                     </div>
                 </div>
                 <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                    @if($item->patient_id)
-                        <a href="{{ route('admin.dispensing', ['patient_id' => $item->patient_id]) }}" class="button button-quiet" style="font-size: 12px; padding: 6px 12px;">
-                            <i class="bx bx-cart"></i> Frame &amp; Billing
-                        </a>
-                    @endif
                     <a href="{{ route('admin.consultations.show', $item) }}" class="button button-quiet" style="font-size: 12px; padding: 6px 12px;">
-                        <i class="bx bx-edit-alt"></i> Open
+                        <i class="bx {{ $item->status === \App\Models\Consultation::STATUS_COMPLETED ? 'bx-show' : 'bx-edit-alt' }}"></i> Open
                     </a>
                     <a href="{{ route('admin.consultations.print', $item) }}" target="_blank" class="button button-quiet" style="font-size: 12px; padding: 6px 12px;">
                         <i class="bx bx-printer"></i> Print
