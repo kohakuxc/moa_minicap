@@ -282,7 +282,7 @@ class DispensingController extends Controller
             'payment_plan' => ['nullable', 'string', 'in:full,down_payment'],
             'payment_method' => ['required', 'string', 'in:cash,gcash'],
             'cash_tendered' => ['nullable', 'numeric', 'min:0'],
-            'gcash_reference_number' => ['nullable', 'string', 'max:100', 'required_if:payment_method,gcash', 'regex:/^\d+$/'],
+            'gcash_reference_number' => ReceiptImageHelper::gcashReferenceRules($request->input('payment_method')),
             'gcash_sender_name' => ['nullable', 'string', 'max:150'],
             'gcash_sender_number' => ['nullable', 'string', 'max:60'],
             'gcash_amount' => ['nullable', 'numeric', 'min:0'],

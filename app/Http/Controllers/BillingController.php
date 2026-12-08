@@ -181,7 +181,7 @@ class BillingController extends Controller
         $validated = $request->validate([
             'payment_method' => ['required', 'string', 'in:cash,gcash'],
             'cash_tendered' => ['nullable', 'numeric', 'min:0'],
-            'gcash_reference_number' => ['nullable', 'string', 'max:100', 'required_if:payment_method,gcash', 'regex:/^\d+$/'],
+            'gcash_reference_number' => ReceiptImageHelper::gcashReferenceRules($request->input('payment_method')),
             'gcash_sender_name' => ['nullable', 'string', 'max:150'],
             'gcash_sender_number' => ['nullable', 'string', 'max:60'],
             'gcash_receipt' => ReceiptImageHelper::validationRules(),

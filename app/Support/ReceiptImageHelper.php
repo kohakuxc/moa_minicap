@@ -2,12 +2,49 @@
 
 namespace App\Support;
 
+use App\Models\Invoice;
+use App\Models\InvoicePayment;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class ReceiptImageHelper
 {
+    /**
+     * Validate numeric GCash reference numbers and prevent reusing a reference number
+     * that is already recorded in any invoice or payment installment.
+     *
+     * @return list<mixed>
+     */
+    public static function gcashReferenceRules(?string $paymentMethod = null): array
+    {
+        return [
+            'nullable',
+            'string',
+            'max:100',
+            'required_if:payment_method,gcash',
+            'regex:/^\d+$/',
+            function (string $attribute, mixed $value, \Closure $fail) use ($paymentMethod): void {
+                if ($paymentMethod !== null && $paymentMethod !== Invoice::METHOD_GCASH) {
+                    return;
+                }
+
+                $ref = trim((string) $value);
+                if ($ref === '') {
+                    return;
+                }
+
+                $existsInInvoices = Invoice::where('gcash_reference_number', $ref)->exists();
+                $existsInPayments = Schema::hasTable('invoice_payments')
+                    && InvoicePayment::where('gcash_reference_number', $ref)->exists();
+
+                if ($existsInInvoices || $existsInPayments) {
+                    $fail('This GCash Reference Number has already been used in another payment. Please enter a unique GCash Reference Number.');
+                }
+            },
+        ];
+    }
     /**
      * Build validation rules for optional GCash receipt uploads without requiring php_fileinfo.
      *

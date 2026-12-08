@@ -16,31 +16,27 @@
             background: #ffffff;
             color: #000000;
             margin: 0;
-            padding: 0;
+            padding: 18px 10px;
             font-family: "Courier New", Courier, monospace;
-            font-size: 13px;
-            line-height: 1.45;
-        }
-
-        body {
-            padding: 24px 16px;
+            font-size: 11px;
+            line-height: 1.4;
             display: flex;
             flex-direction: column;
             align-items: center;
         }
 
         .toolbar {
-            width: 100%;
-            max-width: 400px;
+            width: 80mm;
+            max-width: 100%;
             display: flex;
             justify-content: space-between;
             gap: 8px;
-            margin-bottom: 14px;
+            margin-bottom: 12px;
             font-family: Arial, sans-serif;
         }
 
         .btn {
-            padding: 8px 14px;
+            padding: 7px 12px;
             border: 1px solid #000000;
             background: #ffffff;
             color: #000000;
@@ -56,12 +52,12 @@
         }
 
         .receipt {
-            width: 100%;
-            max-width: 400px;
+            width: 80mm;
+            max-width: 100%;
             background: #ffffff;
             color: #000000;
             border: 1px solid #000000;
-            padding: 20px 18px;
+            padding: 4mm 3.5mm;
         }
 
         .center {
@@ -69,24 +65,24 @@
         }
 
         .clinic-name {
-            font-size: 16px;
+            font-size: 14px;
             font-weight: 700;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.4px;
             margin: 0;
             color: #000000;
         }
 
         .clinic-sub {
             margin: 2px 0 0;
-            font-size: 11px;
+            font-size: 10px;
             color: #000000;
         }
 
         .doc-title {
-            margin: 10px 0 0;
-            font-size: 13px;
+            margin: 8px 0 0;
+            font-size: 12px;
             font-weight: 700;
-            letter-spacing: 1px;
+            letter-spacing: 0.8px;
             text-transform: uppercase;
             color: #000000;
         }
@@ -94,21 +90,22 @@
         .divider {
             border: 0;
             border-top: 1px dashed #000000;
-            margin: 12px 0;
+            margin: 8px 0;
         }
 
         .solid-divider {
             border: 0;
             border-top: 1px solid #000000;
-            margin: 10px 0;
+            margin: 8px 0;
         }
 
         .meta-row,
         .total-row {
             display: flex;
             justify-content: space-between;
-            gap: 10px;
-            margin-bottom: 4px;
+            gap: 8px;
+            margin-bottom: 3px;
+            font-size: 10.5px;
             color: #000000;
         }
 
@@ -121,13 +118,14 @@
         table.items {
             width: 100%;
             border-collapse: collapse;
-            margin: 6px 0;
+            margin: 4px 0;
+            font-size: 10.5px;
             color: #000000;
         }
 
         table.items th {
             text-align: left;
-            font-size: 11px;
+            font-size: 10px;
             text-transform: uppercase;
             padding: 4px 0;
             border-bottom: 1px solid #000000;
@@ -138,13 +136,15 @@
         table.items td.num {
             text-align: right;
             white-space: nowrap;
+            padding-left: 6px;
         }
 
         table.items td {
-            padding: 6px 0;
+            padding: 5px 0;
             vertical-align: top;
             border-bottom: 1px dotted #000000;
             color: #000000;
+            word-break: break-word;
         }
 
         table.items tr:last-child td {
@@ -152,40 +152,42 @@
         }
 
         .grand-total {
-            font-size: 15px;
+            font-size: 12.5px;
             font-weight: 700;
-            margin: 6px 0;
+            margin: 5px 0;
             color: #000000;
         }
 
         .section-heading {
-            font-size: 11px;
+            font-size: 10px;
             font-weight: 700;
             text-transform: uppercase;
-            margin: 8px 0 6px;
+            margin: 6px 0 4px;
             color: #000000;
         }
 
         .payment-entry {
-            margin-bottom: 6px;
-            font-size: 12px;
+            margin-bottom: 5px;
+            font-size: 10.5px;
             color: #000000;
         }
 
         .footer {
             text-align: center;
-            margin-top: 14px;
-            font-size: 11px;
+            margin-top: 10px;
+            font-size: 9.5px;
             color: #000000;
         }
 
         @media print {
             @page {
-                margin: 10mm;
+                size: 80mm auto;
+                margin: 3mm 2mm;
             }
 
             body {
                 padding: 0;
+                width: 80mm;
                 background: #ffffff !important;
                 color: #000000 !important;
             }
@@ -196,7 +198,8 @@
 
             .receipt {
                 border: 0;
-                max-width: 100%;
+                width: 100%;
+                max-width: 80mm;
                 padding: 0;
             }
         }

@@ -536,6 +536,8 @@ class AdminRestructureAndPosTest extends TestCase
             ->assertSee('Receipt Patient')
             ->assertSee('background: #ffffff;')
             ->assertSee('color: #000000;')
+            ->assertSee('width: 80mm;')
+            ->assertSee('size: 80mm auto;')
             ->assertSee('window.print()', false);
 
         // 2. Remaining 50% balance settlement in Billing also flashes autoprint receipt_url
@@ -551,5 +553,67 @@ class AdminRestructureAndPosTest extends TestCase
             ->assertOk()
             ->assertSee('PAID')
             ->assertSee('Balance Settlement');
+    }
+
+    public function test_duplicate_gcash_reference_number_is_rejected_on_pos_and_balance_collection(): void
+    {
+        $receptionist = User::factory()->create(['role' => User::ROLE_RECEPTIONIST, 'email_verified_at' => now()]);
+        $patient = User::factory()->create(['role' => User::ROLE_PATIENT, 'email_verified_at' => now()]);
+
+        $frame = Frame::create([
+            'sku' => 'FRM-DUP-GCASH',
+            'brand' => 'MOA Optical',
+            'model_name' => 'Signature',
+            'retail_price' => 4000.00,
+            'cost_price' => 2000.00,
+            'stock_quantity' => 5,
+            'reorder_threshold' => 1,
+            'is_active' => true,
+        ]);
+
+        // 1. First payment uses GCash Ref # 9988776655443 (50% down-payment)
+        $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
+            'patient_id' => $patient->id,
+            'frame_ids' => [$frame->id],
+            'custom_lens_enabled' => '1',
+            'custom_lens_description' => '1.60 High-Index AR',
+            'custom_lens_price' => 6000.00,
+            'send_to_lab' => '1',
+            'supplier_email' => 'lab@example.com',
+            'lab_vendor' => 'External Lens Supplier',
+            'lab_notes' => 'Fit lens.',
+            'payment_plan' => 'down_payment',
+            'payment_method' => 'gcash',
+            'gcash_reference_number' => '9988776655443',
+        ])->assertRedirect(route('admin.lab-orders'));
+
+        $this->assertSame(1, Invoice::where('gcash_reference_number', '9988776655443')->count());
+        $partialInvoice = Invoice::latest('id')->firstOrFail();
+
+        // 2. Another POS checkout with the exact same GCash Ref # must be rejected
+        $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
+            'patient_id' => $patient->id,
+            'frame_ids' => [$frame->id],
+            'custom_lens_enabled' => '1',
+            'custom_lens_description' => '1.60 High-Index AR',
+            'custom_lens_price' => 6000.00,
+            'send_to_lab' => '1',
+            'supplier_email' => 'lab@example.com',
+            'lab_vendor' => 'External Lens Supplier',
+            'lab_notes' => 'Duplicate attempt.',
+            'payment_plan' => 'full',
+            'payment_method' => 'gcash',
+            'gcash_reference_number' => '9988776655443',
+        ])->assertSessionHasErrors('gcash_reference_number');
+
+        $this->assertSame(1, Invoice::count());
+
+        // 3. Reusing that same GCash Ref # on 2nd-half balance collection must also be rejected
+        $this->actingAs($receptionist)->post("/admin/billing/{$partialInvoice->id}/collect-balance", [
+            'payment_method' => 'gcash',
+            'gcash_reference_number' => '9988776655443',
+        ])->assertSessionHasErrors('gcash_reference_number');
+
+        $this->assertSame(Invoice::STATUS_PARTIALLY_PAID, $partialInvoice->fresh()->payment_status);
     }
 }

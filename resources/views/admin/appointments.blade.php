@@ -173,17 +173,16 @@
                 </div>
 
                 <div class="arrival-actions-col req-decision-actions">
-                    <form method="POST" action="{{ route('admin.appointments.update', $appointment) }}"
-                        style="margin: 0;" data-admin-form>
-                        @csrf
-                        @method('PATCH')
-                        <input type="hidden" name="status" value="confirmed">
-                        <button type="submit" class="button button-teal arrivals-btn-solid req-btn-accept"
-                            data-admin-submit>
-                            <i class="bx bx-check"></i>
-                            <span>Accept</span>
-                        </button>
-                    </form>
+                    <button type="button" class="button button-teal arrivals-btn-solid req-btn-accept"
+                        data-open-accept-modal
+                        data-action="{{ route('admin.appointments.update', $appointment) }}"
+                        data-appointment-id="{{ $appointment->id }}"
+                        data-patient-name="{{ $patientName }}"
+                        data-service="{{ $appointment->service }}"
+                        data-schedule="{{ $scheduleLabel }}">
+                        <i class="bx bx-check"></i>
+                        <span>Accept</span>
+                    </button>
                     <button type="button" class="button req-btn-cancel" data-open-cancel-modal
                         data-action="{{ route('admin.appointments.update', $appointment) }}"
                         data-appointment-id="{{ $appointment->id }}" data-patient-name="{{ $patientName }}"
@@ -226,6 +225,39 @@
 @endsection
 
 @push('modals')
+    <div class="modal-backdrop req-modal-backdrop" data-accept-request-modal hidden>
+        <section class="modal req-modal" role="dialog" aria-modal="true" aria-labelledby="accept-request-title"
+            aria-describedby="accept-request-desc">
+            <button class="modal-close" type="button" data-close-accept-modal
+                aria-label="Close acceptance dialog">&times;</button>
+            <div class="req-modal-kicker" style="background: #dcfce7; color: #166534;">
+                <i class="bx bx-check-circle"></i> Appointment Approval
+            </div>
+            <h2 id="accept-request-title">Appointment Accepted</h2>
+            <p id="accept-request-desc" class="req-modal-sub">
+                The patient will receive an email, SMS, and portal notification, and this visit will transfer to Awaiting Arrivals.
+            </p>
+
+            <div class="req-modal-summary">
+                <strong data-accept-patient>Patient</strong>
+                <span data-accept-service>Service</span>
+                <small data-accept-schedule>Schedule</small>
+            </div>
+
+            <form method="POST" action="" data-accept-modal-form>
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="status" value="confirmed">
+                <div class="req-modal-actions">
+                    <button type="button" class="button arrivals-btn-outline" data-close-accept-modal>Back</button>
+                    <button type="submit" class="button button-teal arrivals-btn-solid">
+                        <i class="bx bx-check"></i> Confirm
+                    </button>
+                </div>
+            </form>
+        </section>
+    </div>
+
     <div class="modal-backdrop req-modal-backdrop" data-cancel-request-modal hidden>
         <section class="modal req-modal" role="dialog" aria-modal="true" aria-labelledby="cancel-request-title"
             aria-describedby="cancel-request-desc">
@@ -281,6 +313,68 @@
 @push('scripts')
     <script>
         (() => {
+            const acceptBackdrop = document.querySelector('[data-accept-request-modal]');
+            if (acceptBackdrop) {
+                const acceptForm = acceptBackdrop.querySelector('[data-accept-modal-form]');
+                const acceptPatientEl = acceptBackdrop.querySelector('[data-accept-patient]');
+                const acceptServiceEl = acceptBackdrop.querySelector('[data-accept-service]');
+                const acceptScheduleEl = acceptBackdrop.querySelector('[data-accept-schedule]');
+                let lastAcceptTrigger = null;
+
+                const openAcceptModal = ({ action, patientName, service, schedule }) => {
+                    if (action && acceptForm) acceptForm.setAttribute('action', action);
+                    if (acceptPatientEl && patientName) acceptPatientEl.textContent = patientName;
+                    if (acceptServiceEl && service) acceptServiceEl.textContent = service;
+                    if (acceptScheduleEl && schedule) acceptScheduleEl.textContent = schedule;
+
+                    acceptBackdrop.hidden = false;
+                    document.body.style.overflow = 'hidden';
+                    requestAnimationFrame(() => {
+                        acceptBackdrop.classList.add('is-open');
+                        acceptBackdrop.querySelector('button[type="submit"]')?.focus();
+                    });
+                };
+
+                const closeAcceptModal = () => {
+                    acceptBackdrop.classList.remove('is-open');
+                    document.body.style.overflow = '';
+                    window.setTimeout(() => {
+                        if (!acceptBackdrop.classList.contains('is-open')) {
+                            acceptBackdrop.hidden = true;
+                            lastAcceptTrigger?.focus();
+                        }
+                    }, 220);
+                };
+
+                document.querySelectorAll('[data-open-accept-modal]').forEach((button) => {
+                    button.addEventListener('click', () => {
+                        lastAcceptTrigger = button;
+                        openAcceptModal({
+                            action: button.dataset.action,
+                            patientName: button.dataset.patientName,
+                            service: button.dataset.service,
+                            schedule: button.dataset.schedule,
+                        });
+                    });
+                });
+
+                acceptBackdrop.querySelectorAll('[data-close-accept-modal]').forEach((button) => {
+                    button.addEventListener('click', closeAcceptModal);
+                });
+
+                acceptBackdrop.addEventListener('click', (event) => {
+                    if (event.target === acceptBackdrop) {
+                        closeAcceptModal();
+                    }
+                });
+
+                document.addEventListener('keydown', (event) => {
+                    if (event.key === 'Escape' && !acceptBackdrop.hidden) {
+                        closeAcceptModal();
+                    }
+                });
+            }
+
             const backdrop = document.querySelector('[data-cancel-request-modal]');
             if (!backdrop) return;
 

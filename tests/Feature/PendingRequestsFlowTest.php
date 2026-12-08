@@ -61,6 +61,10 @@ class PendingRequestsFlowTest extends TestCase
         $response->assertSee('Pending Flow Patient');
         $response->assertSee('Accept');
         $response->assertSee('Cancel');
+        $response->assertSee('data-open-accept-modal', false);
+        $response->assertSee('data-accept-request-modal', false);
+        $response->assertSee('Appointment Accepted');
+        $response->assertSee('Confirm');
 
         $html = $response->getContent();
         $this->assertStringNotContainsString('<select name="status"', $html);
