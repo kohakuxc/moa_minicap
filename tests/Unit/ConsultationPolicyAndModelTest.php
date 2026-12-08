@@ -141,10 +141,10 @@ class ConsultationPolicyAndModelTest extends TestCase
             'recentExaminations' => new LengthAwarePaginator(collect(), 0, 10),
         ]);
         $clinicalView->assertSee('Loaded from Consultation CF-2026-0001');
-        $clinicalView->assertSee('value="-2.25"', false);
-        $clinicalView->assertSee('value="56"', false);
+        $clinicalView->assertSee('Pl = -2.25 x 180');
+        $clinicalView->assertDontSee('data-ehr-form', false);
 
-        // Verify unmodified input attributes remain intact when no consultation is loaded
+        // Verify EHR clinical exams view renders archive panels without manual EHR builder form
         $plainClinical = $this->actingAs($optometrist)->view('admin.clinical', [
             'selectedPatient' => null,
             'selectedAppointment' => null,
@@ -152,7 +152,8 @@ class ConsultationPolicyAndModelTest extends TestCase
             'allPatients' => collect(),
             'recentExaminations' => new LengthAwarePaginator(collect(), 0, 10),
         ]);
-        $plainClinical->assertSee('<input type="number" step="0.25" min="-30" max="0" name="cyl_od" placeholder="-0.75">', false);
-        $plainClinical->assertSee('<input type="number" step="0.5" min="20" max="100" name="pd" placeholder="e.g. 63.5"', false);
+        $plainClinical->assertSee('Consultation records');
+        $plainClinical->assertSee('Recent clinical examinations');
+        $plainClinical->assertDontSee('data-ehr-form', false);
     }
 }

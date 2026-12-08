@@ -38,15 +38,15 @@ class OpticalRefractionValidationTest extends TestCase
     public function test_optical_refraction_and_quick_rx_views_enforce_min_max_input_attributes(): void
     {
         $optometrist = $this->createOptometrist();
-        $this->createPatient();
+        $patient = $this->createPatient();
 
-        $clinicalPage = $this->actingAs($optometrist)->get('/admin/clinical');
-        $clinicalPage->assertOk();
-        $clinicalPage->assertSee('<input type="number" step="0.25" min="-30" max="0" name="cyl_od" placeholder="-0.75">', false);
-        $clinicalPage->assertSee('<input type="number" step="0.25" min="-30" max="0" name="cyl_os" placeholder="-0.50">', false);
-        $clinicalPage->assertSee('<input type="number" step="0.25" min="0" max="10" name="add_od" placeholder="+1.25">', false);
-        $clinicalPage->assertSee('<input type="number" step="0.25" min="0" max="10" name="add_os" placeholder="+1.25">', false);
-        $clinicalPage->assertSee('<input type="number" step="0.5" min="20" max="100" name="pd" placeholder="e.g. 63.5"', false);
+        $consultationsPage = $this->actingAs($optometrist)->get("/admin/consultations?patient_id={$patient->id}");
+        $consultationsPage->assertOk();
+        $consultationsPage->assertSee('<input type="number" step="0.25" min="-30" max="0" name="manifest_od_cyl"', false);
+        $consultationsPage->assertSee('<input type="number" step="0.25" min="-30" max="0" name="manifest_os_cyl"', false);
+        $consultationsPage->assertSee('<input type="number" step="0.25" min="0" max="10" name="manifest_od_add"', false);
+        $consultationsPage->assertSee('<input type="number" step="0.25" min="0" max="10" name="manifest_os_add"', false);
+        $consultationsPage->assertSee('<input type="number" step="0.5" min="15" max="100" name="manifest_od_pd"', false);
 
         $patientsPage = $this->actingAs($optometrist)->get('/admin/patients');
         $patientsPage->assertOk();
@@ -150,19 +150,17 @@ class OpticalRefractionValidationTest extends TestCase
         ]);
     }
 
-    public function test_clinical_page_renders_empty_fields_popup_modal_guard(): void
+    public function test_clinical_page_renders_archives_without_ehr_examination_form(): void
     {
         $optometrist = $this->createOptometrist();
 
         $response = $this->actingAs($optometrist)->get('/admin/clinical');
 
         $response->assertOk();
-        $response->assertSee('data-ehr-form', false);
-        $response->assertSee('data-ehr-incomplete-modal', false);
-        $response->assertSee('Please fill all text boxes');
-        $response->assertSee('Internal Examination (Direct Ophthalmoscopy)');
-        $response->assertSee('External Examination (SLE)');
-        $response->assertSee('Meibomian Gland (Orifice)');
+        $response->assertSee('Consultation records');
+        $response->assertSee('Recent clinical examinations');
+        $response->assertDontSee('data-ehr-form', false);
+        $response->assertDontSee('EHR Examination — Direct Ophthalmoscopy & SLE');
     }
 
     public function test_figure6_ophthalmoscopy_and_sle_findings_save_and_display_in_clinical_and_address_aligns(): void
@@ -230,12 +228,12 @@ class OpticalRefractionValidationTest extends TestCase
         $this->assertStringContainsString('ROR: OD Clear / OS Clear', (string) $exam->fundus_notes);
         $this->assertStringContainsString('Eyelashes: OD Clean / OS Clean', (string) $exam->slit_lamp_notes);
 
-        $clinicalPage = $this->actingAs($optometrist)->get('/admin/clinical?exam_id=' . $exam->id);
+        $clinicalPage = $this->actingAs($optometrist)->get('/admin/clinical');
         $clinicalPage->assertOk()
             ->assertSee('Direct Ophthalmoscopy:')
             ->assertSee('External Exam (SLE):')
-            ->assertSee('value="0.3"', false)
-            ->assertSee('value="Open"', false);
+            ->assertDontSee('Edit / Ophthalmoscopy')
+            ->assertDontSee('data-ehr-form', false);
 
         // Printable prescription reflects Luzon Branch address and clinic contact number
         $rx = \App\Models\Prescription::where('examination_id', $exam->id)->firstOrFail();
