@@ -201,17 +201,30 @@ class PendingRequestsFlowTest extends TestCase
         $this->assertSame('+639179998877', $smsMessages[0]['recipient']);
         $this->assertStringContainsString($reasonText, $smsMessages[0]['content']);
 
-        // Patient portal shows unread in-app notification alert with cancellation reason
+        // Patient portal keeps alerts inside the topbar notification bell dropdown with a red unread dot (not inline dashboard toasts)
         $portal = $this->actingAs($patient)->get('/dashboard');
         $portal->assertOk();
+        $portal->assertSee('data-notif-menu', false);
+        $portal->assertSee('data-notif-unread-dot', false);
+        $portal->assertSee('data-notif-trigger', false);
+        $portal->assertSee('data-patient-notif-modal', false);
+        $portal->assertDontSee('class="patient-alerts-stack"', false);
         $portal->assertSee('Appointment Request Cancelled');
         $portal->assertSee($reasonText);
 
         $notification = $patient->fresh()->unreadNotifications()->firstOrFail();
         $this->actingAs($patient)
-            ->post("/notifications/{$notification->id}/read")
-            ->assertRedirect();
+            ->postJson("/notifications/{$notification->id}/read")
+            ->assertOk()
+            ->assertJson(['unread_count' => 0]);
 
         $this->assertCount(0, $patient->fresh()->unreadNotifications);
+
+        // Once read, the red unread dot element is gone while notifications remain viewable in the bell menu
+        $this->actingAs($patient)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertDontSee('class="notif-unread-dot"', false)
+            ->assertSee('Appointment Request Cancelled');
     }
 }

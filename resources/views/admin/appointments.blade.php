@@ -16,10 +16,18 @@
             <span class="arrivals-count-chip"
                 style="background: #e8eeff; color: var(--ink);">{{ $counts['awaiting'] ?? $counts['confirmed'] }}</span>
         </a>
-        <a href="{{ route('admin.queue') }}" class="button button-teal arrivals-btn-solid">
-            <i class="bx bx-list-ol"></i>
-            <span>Front-Desk Queue</span>
-        </a>
+        @if(auth()->user()->isOptometrist())
+            <a href="{{ route('admin.appointments.follow-ups') }}" class="button arrivals-btn-outline">
+                <i class="bx bx-calendar-heart"></i>
+                <span>Follow-Ups</span>
+            </a>
+        @endif
+        @if(auth()->user()->isReceptionist())
+            <a href="{{ route('admin.queue') }}" class="button button-teal arrivals-btn-solid">
+                <i class="bx bx-list-ol"></i>
+                <span>Front-Desk Queue</span>
+            </a>
+        @endif
     </div>
 </div>
 
@@ -131,6 +139,9 @@
                     <div class="arrival-contact-row">
                         <span><i class="bx bx-phone"></i> {{ $appointment->user?->phone ?: 'No phone' }}</span>
                         <span><i class="bx bx-envelope"></i> {{ $appointment->user?->email ?: 'No email' }}</span>
+                        @if($appointment->created_at)
+                            <span><i class="bx bx-time-five"></i> Booked {{ $appointment->created_at->copy()->timezone(\App\Support\BookingRules::TIMEZONE)->format('M j, Y · g:i A') }}</span>
+                        @endif
                     </div>
 
                     @if($appointment->notes || $appointment->reason || $appointment->digitalIntake)

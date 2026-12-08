@@ -9,7 +9,9 @@ use App\Models\ClinicSetting;
 use App\Models\Frame;
 use App\Models\LabOrder;
 use App\Models\Prescription;
+use App\Models\RecallAlert;
 use App\Models\User;
+use App\Services\FollowUpService;
 use App\Support\BookingRules;
 use App\Support\IdentityNormalizer;
 use Illuminate\Http\Request;
@@ -25,7 +27,7 @@ class PatientController extends Controller
     {
         $user = $request->user();
         if ($user->isStaff()) {
-            return redirect()->route('admin.dashboard');
+            return redirect($user->staffHomeRoute());
         }
 
         if (! $user->profile_completed_at) {
@@ -54,6 +56,34 @@ class PatientController extends Controller
             fn ($a) => $a->starts_at < now() || $a->status === 'completed'
         );
 
+        $followUpRelations = RecallAlert::hasExtendedColumns()
+            ? ['appointment', 'consultation', 'labOrder.frame']
+            : [];
+
+        $followUps = RecallAlert::with($followUpRelations)
+            ->where('patient_id', $user->id)
+            ->where('recall_type', RecallAlert::TYPE_FOLLOW_UP)
+            ->whereIn('status', [
+                RecallAlert::STATUS_PENDING,
+                RecallAlert::STATUS_NOTIFIED,
+                RecallAlert::STATUS_BOOKED,
+            ])
+            ->orderBy('due_date')
+            ->get()
+            ->filter(function (RecallAlert $alert): bool {
+                if ($alert->status === RecallAlert::STATUS_BOOKED) {
+                    if (RecallAlert::hasExtendedColumns() && $alert->appointment) {
+                        return in_array($alert->appointment->status, BookingRules::ACTIVE_STATUSES, true)
+                            && $alert->appointment->starts_at?->gte(now()->startOfDay());
+                    }
+
+                    return false;
+                }
+
+                return true;
+            })
+            ->values();
+
         return view('patient.dashboard', [
             'user' => $user,
             'upcomingCount' => $upcoming->count(),
@@ -62,13 +92,14 @@ class PatientController extends Controller
             'latestPastVisit' => $pastAppointments->sortByDesc('starts_at')->first(),
             'nextAppointment' => $upcoming->first(),
             'activeLabOrders' => $activeLabOrders,
+            'followUps' => $followUps,
         ]);
     }
 
     public function createAppointment(Request $request)
     {
         $services = Cache::remember('clinic_services.active', 60, fn () => ClinicService::where('is_active', true)->orderBy('name')->get());
-        $doctors = Cache::remember('doctors.active', 60, fn () => User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR])->orderBy('name')->get());
+        $doctors = Cache::remember('doctors.active', 60, fn () => User::active()->whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR])->orderBy('name')->get());
 
         return view('patient.appointments.create', [
             'user' => $request->user(),
@@ -227,6 +258,7 @@ class PatientController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'date_of_birth' => ['required', 'date', 'before:today', 'after:1900-01-01'],
             'phone' => ['nullable', 'string', 'min:7', 'max:30', Rule::unique('users', 'phone')->whereNotNull('phone')->ignore($user->id)],
+            'address' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
         ]);
 
@@ -264,13 +296,18 @@ class PatientController extends Controller
             $user->forceFill(['phone_verified_at' => null]);
         }
 
-        $user->fill([
+        $profileData = [
             'name' => $validated['name'],
             'date_of_birth' => $dob,
             'phone' => $validated['phone'] ?? null,
             'email' => $validated['email'],
             'canonical_email' => $canonicalEmail,
-        ])->forceFill(['profile_completed_at' => now()])->save();
+        ];
+        if (User::hasAddressColumn()) {
+            $profileData['address'] = trim($validated['address']);
+        }
+
+        $user->fill($profileData)->forceFill(['profile_completed_at' => now()])->save();
 
         return redirect()
             ->route($wasCompleted ? 'patient.profile' : 'patient.appointments.create')
@@ -297,9 +334,36 @@ class PatientController extends Controller
             'reason' => trim($validated['reason']),
         ]);
 
+        RecallAlert::releaseBookedAppointment($appointment->id);
         AuditLog::record($request->user(), 'appointment.cancelled_by_patient', $appointment);
 
         return back()->with('success', 'Appointment cancelled.');
+    }
+
+    public function bookFollowUp(Request $request, RecallAlert $recallAlert, FollowUpService $followUpService)
+    {
+        $user = $request->user();
+        if ($recallAlert->patient_id !== $user->id || $recallAlert->recall_type !== RecallAlert::TYPE_FOLLOW_UP) {
+            abort(403);
+        }
+
+        $result = $followUpService->bookFollowUpAppointment(
+            recallAlert: $recallAlert,
+            targetDate: null,
+            preferredTime: null,
+            actor: $user,
+            doctorId: null,
+            notifyPatient: true,
+            isAutoBooked: false,
+        );
+
+        if ($result['error']) {
+            return back()->withErrors(['follow_up' => $result['error']]);
+        }
+
+        $scheduleLabel = $result['appointment']?->starts_at?->format('M j, Y · g:i A') ?? 'your due date';
+
+        return back()->with('success', "Your 3-month follow-up appointment has been confirmed for {$scheduleLabel}. A confirmation email has been sent to {$user->email}.");
     }
 
     public function markNotificationRead(Request $request, string $notification)
@@ -309,6 +373,12 @@ class PatientController extends Controller
             ->where('id', $notification)
             ->first()
             ?->markAsRead();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'unread_count' => $request->user()->unreadNotifications()->count(),
+            ]);
+        }
 
         return back();
     }

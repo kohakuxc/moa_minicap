@@ -8,6 +8,7 @@
     $isEditing = $editingConsultation !== null;
     $queueFilter = $queueFilter ?? '';
     $showForm = $showForm ?? $isEditing;
+    $isActiveConsultation = $showForm && (! $isEditing || $editingConsultation->status !== \App\Models\Consultation::STATUS_COMPLETED);
     $waitingCount = $stats['waiting'] ?? 0;
     $inConsultationCount = $stats['in_consultation'] ?? 0;
     $completedTodayCount = $stats['completed_today'] ?? ($stats['completed'] ?? 0);
@@ -299,6 +300,7 @@
                         <option value="{{ $pat->id }}"
                                 data-name="{{ $pat->name }}"
                                 data-phone="{{ $pat->phone }}"
+                                data-address="{{ $pat->address }}"
                                 data-dob="{{ $pat->date_of_birth?->toDateString() }}"
                                 data-returning="{{ isset($returningPatientIds[$pat->id]) ? '1' : '0' }}"
                                 @selected((string) $val('patient_id') === (string) $pat->id)>
@@ -348,7 +350,7 @@
 
                 <label class="con-field">
                     Address
-                    <input type="text" name="address" class="con-input" value="{{ $val('address') }}" placeholder="Street, Barangay, City">
+                    <input type="text" name="address" id="con_address" class="con-input" value="{{ $val('address') }}" placeholder="Street, Barangay, City">
                 </label>
 
                 <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 10px;">
@@ -487,15 +489,15 @@
                     <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
                         <label class="con-field">
                             PH
-                            <input type="text" name="va_uncorrected_ph" class="con-input" value="{{ $val('va_uncorrected_ph') }}" placeholder="e.g. 20/30" @disabled(! $canEditClinical)>
+                            <input type="text" maxlength="20" name="va_uncorrected_ph" class="con-input" value="{{ $val('va_uncorrected_ph') }}" placeholder="e.g. 20/30" @disabled(! $canEditClinical)>
                         </label>
                         <label class="con-field">
                             OD
-                            <input type="text" name="va_uncorrected_od" class="con-input" value="{{ $val('va_uncorrected_od') }}" placeholder="e.g. 20/40" @disabled(! $canEditClinical)>
+                            <input type="text" maxlength="20" name="va_uncorrected_od" class="con-input" value="{{ $val('va_uncorrected_od') }}" placeholder="e.g. 20/40" @disabled(! $canEditClinical)>
                         </label>
                         <label class="con-field">
                             OS
-                            <input type="text" name="va_uncorrected_os" class="con-input" value="{{ $val('va_uncorrected_os') }}" placeholder="e.g. 20/40" @disabled(! $canEditClinical)>
+                            <input type="text" maxlength="20" name="va_uncorrected_os" class="con-input" value="{{ $val('va_uncorrected_os') }}" placeholder="e.g. 20/40" @disabled(! $canEditClinical)>
                         </label>
                     </div>
                 </div>
@@ -537,7 +539,7 @@
                                 <td><input type="number" step="0.25" min="-30" max="0" name="habitual_od_cyl" value="{{ $val('habitual_od_cyl') }}" placeholder="0.00" @disabled(! $canEditClinical)></td>
                                 <td><input type="number" min="0" max="180" name="habitual_od_axis" value="{{ $val('habitual_od_axis') }}" placeholder="180" @disabled(! $canEditClinical)></td>
                                 <td><input type="number" step="0.25" min="0" max="10" name="habitual_od_add" value="{{ $val('habitual_od_add') }}" placeholder="+1.00" @disabled(! $canEditClinical)></td>
-                                <td><input type="text" name="habitual_od_va" value="{{ $val('habitual_od_va') }}" placeholder="20/20" @disabled(! $canEditClinical)></td>
+                                <td><input type="text" maxlength="20" name="habitual_od_va" value="{{ $val('habitual_od_va') }}" placeholder="20/20" @disabled(! $canEditClinical)></td>
                                 <td><input type="number" step="0.5" min="15" max="100" name="habitual_od_pd" value="{{ $val('habitual_od_pd') }}" placeholder="28" @disabled(! $canEditClinical)></td>
                             </tr>
                             <tr>
@@ -546,7 +548,7 @@
                                 <td><input type="number" step="0.25" min="-30" max="0" name="habitual_os_cyl" value="{{ $val('habitual_os_cyl') }}" placeholder="0.00" @disabled(! $canEditClinical)></td>
                                 <td><input type="number" min="0" max="180" name="habitual_os_axis" value="{{ $val('habitual_os_axis') }}" placeholder="180" @disabled(! $canEditClinical)></td>
                                 <td><input type="number" step="0.25" min="0" max="10" name="habitual_os_add" value="{{ $val('habitual_os_add') }}" placeholder="+1.00" @disabled(! $canEditClinical)></td>
-                                <td><input type="text" name="habitual_os_va" value="{{ $val('habitual_os_va') }}" placeholder="20/20" @disabled(! $canEditClinical)></td>
+                                <td><input type="text" maxlength="20" name="habitual_os_va" value="{{ $val('habitual_os_va') }}" placeholder="20/20" @disabled(! $canEditClinical)></td>
                                 <td><input type="number" step="0.5" min="15" max="100" name="habitual_os_pd" value="{{ $val('habitual_os_pd') }}" placeholder="28" @disabled(! $canEditClinical)></td>
                             </tr>
                         </tbody>
@@ -591,7 +593,7 @@
                                 <td><input type="number" step="0.25" min="-30" max="0" name="manifest_od_cyl" value="{{ $val('manifest_od_cyl') }}" placeholder="-2.25" @disabled(! $canEditClinical)></td>
                                 <td><input type="number" min="0" max="180" name="manifest_od_axis" value="{{ $val('manifest_od_axis') }}" placeholder="180" @disabled(! $canEditClinical)></td>
                                 <td><input type="number" step="0.25" min="0" max="10" name="manifest_od_add" value="{{ $val('manifest_od_add') }}" placeholder="+1.25" @disabled(! $canEditClinical)></td>
-                                <td><input type="text" name="manifest_od_va" value="{{ $val('manifest_od_va') }}" placeholder="20/20" @disabled(! $canEditClinical)></td>
+                                <td><input type="text" maxlength="20" name="manifest_od_va" value="{{ $val('manifest_od_va') }}" placeholder="20/20" @disabled(! $canEditClinical)></td>
                                 <td><input type="number" step="0.5" min="15" max="100" name="manifest_od_pd" value="{{ $val('manifest_od_pd') }}" placeholder="28" @disabled(! $canEditClinical)></td>
                             </tr>
                             <tr>
@@ -600,7 +602,7 @@
                                 <td><input type="number" step="0.25" min="-30" max="0" name="manifest_os_cyl" value="{{ $val('manifest_os_cyl') }}" placeholder="-2.25" @disabled(! $canEditClinical)></td>
                                 <td><input type="number" min="0" max="180" name="manifest_os_axis" value="{{ $val('manifest_os_axis') }}" placeholder="180" @disabled(! $canEditClinical)></td>
                                 <td><input type="number" step="0.25" min="0" max="10" name="manifest_os_add" value="{{ $val('manifest_os_add') }}" placeholder="+1.25" @disabled(! $canEditClinical)></td>
-                                <td><input type="text" name="manifest_os_va" value="{{ $val('manifest_os_va') }}" placeholder="20/20" @disabled(! $canEditClinical)></td>
+                                <td><input type="text" maxlength="20" name="manifest_os_va" value="{{ $val('manifest_os_va') }}" placeholder="20/20" @disabled(! $canEditClinical)></td>
                                 <td><input type="number" step="0.5" min="15" max="100" name="manifest_os_pd" value="{{ $val('manifest_os_pd') }}" placeholder="28" @disabled(! $canEditClinical)></td>
                             </tr>
                         </tbody>
@@ -754,6 +756,31 @@
         </div>
     </section>
 </div>
+
+<div class="modal-backdrop req-modal-backdrop" id="con_leave_confirm_modal" hidden>
+    <section class="modal req-modal" role="dialog" aria-modal="true" aria-labelledby="con-leave-title" aria-describedby="con-leave-desc">
+        <button class="modal-close" type="button" data-close-con-leave aria-label="Close leave confirmation">&times;</button>
+        <div class="req-modal-kicker">
+            <i class="bx bx-error"></i> Consultation In Progress
+        </div>
+        <h2 id="con-leave-title">Leave active consultation?</h2>
+        <p id="con-leave-desc" class="req-modal-sub">
+            A patient consultation is currently active. Unsaved measurements, refraction, and remarks will be lost if you leave this page before completing or saving.
+        </p>
+
+        <div class="req-modal-summary">
+            <strong>Destination</strong>
+            <span id="con_leave_destination_label">Another clinic page</span>
+        </div>
+
+        <div class="req-modal-actions">
+            <button type="button" class="button button-quiet" data-close-con-leave>Stay on Consultation</button>
+            <button type="button" class="button req-btn-cancel-confirm" id="con_leave_confirm_btn">
+                <i class="bx bx-exit"></i> Leave Page
+            </button>
+        </div>
+    </section>
+</div>
 @endpush
 
 @push('scripts')
@@ -761,6 +788,7 @@
     (function () {
         const patientSelect = document.getElementById('con_patient_select');
         const nameInput = document.getElementById('con_patient_name');
+        const addressInput = document.getElementById('con_address');
         const birthdayInput = document.getElementById('con_birthday');
         const ageInput = document.getElementById('con_age');
         const contactInput = document.getElementById('con_contact_no');
@@ -794,6 +822,7 @@
                 window.location.href = "{{ route('admin.consultations.index') }}?" + params.toString();
             @else
                 if (nameInput && opt.dataset.name) nameInput.value = opt.dataset.name;
+                if (addressInput && opt.dataset.address) addressInput.value = opt.dataset.address;
                 if (contactInput && opt.dataset.phone) contactInput.value = opt.dataset.phone;
                 if (birthdayInput && opt.dataset.dob) {
                     birthdayInput.value = opt.dataset.dob;
@@ -857,6 +886,117 @@
         });
 
         const conForm = document.querySelector('[data-consultation-form]');
+        const isActiveConsultation = @json((bool) $isActiveConsultation);
+        let allowConsultationLeave = false;
+
+        if (conForm && isActiveConsultation) {
+            const leaveModal = document.getElementById('con_leave_confirm_modal');
+            const leaveDestLabel = document.getElementById('con_leave_destination_label');
+            const leaveConfirmBtn = document.getElementById('con_leave_confirm_btn');
+            let pendingLeaveHref = null;
+            let pendingLeaveForm = null;
+
+            const openLeaveModal = (destText, { href = null, form = null } = {}) => {
+                if (!leaveModal) return;
+                pendingLeaveHref = href;
+                pendingLeaveForm = form;
+                if (leaveDestLabel) {
+                    leaveDestLabel.textContent = destText || 'Another page';
+                }
+                leaveModal.hidden = false;
+                document.body.style.overflow = 'hidden';
+                requestAnimationFrame(() => {
+                    leaveModal.classList.add('is-open');
+                    leaveModal.querySelector('[data-close-con-leave]:not(.modal-close)')?.focus();
+                });
+            };
+
+            const closeLeaveModal = () => {
+                if (!leaveModal || leaveModal.hidden) return;
+                leaveModal.classList.remove('is-open');
+                document.body.style.overflow = '';
+                pendingLeaveHref = null;
+                pendingLeaveForm = null;
+                window.setTimeout(() => {
+                    if (!leaveModal.classList.contains('is-open')) {
+                        leaveModal.hidden = true;
+                    }
+                }, 220);
+            };
+
+            leaveModal?.querySelectorAll('[data-close-con-leave]').forEach((btn) => {
+                btn.addEventListener('click', closeLeaveModal);
+            });
+
+            leaveModal?.addEventListener('click', (event) => {
+                if (event.target === leaveModal) {
+                    closeLeaveModal();
+                }
+            });
+
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && leaveModal && !leaveModal.hidden) {
+                    closeLeaveModal();
+                }
+            });
+
+            leaveConfirmBtn?.addEventListener('click', () => {
+                const targetHref = pendingLeaveHref;
+                const targetForm = pendingLeaveForm;
+                allowConsultationLeave = true;
+                closeLeaveModal();
+                if (targetHref) {
+                    window.location.href = targetHref;
+                } else if (targetForm) {
+                    targetForm.submit();
+                }
+            });
+
+            document.querySelector('[data-admin-logout-modal] form')?.addEventListener('submit', () => {
+                allowConsultationLeave = true;
+            });
+
+            document.addEventListener('click', (event) => {
+                if (allowConsultationLeave) return;
+                if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                    return;
+                }
+
+                const link = event.target.closest('a[href]');
+                if (!link) return;
+
+                const rawHref = (link.getAttribute('href') || '').trim();
+                if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:') || rawHref.startsWith('mailto:') || rawHref.startsWith('tel:')) {
+                    return;
+                }
+                if (link.target === '_blank' || link.hasAttribute('download')) {
+                    return;
+                }
+
+                event.preventDefault();
+                const linkLabel = link.textContent.replace(/\s+/g, ' ').trim();
+                openLeaveModal(linkLabel || link.href, { href: link.href });
+            }, true);
+
+            document.addEventListener('submit', (event) => {
+                if (allowConsultationLeave) return;
+                const submittedForm = event.target;
+                if (!submittedForm || submittedForm === conForm || submittedForm.closest('[data-admin-logout-modal]')) {
+                    return;
+                }
+
+                event.preventDefault();
+                const submitLabel = submittedForm.querySelector('button[type="submit"], input[type="submit"]')?.textContent?.replace(/\s+/g, ' ').trim();
+                openLeaveModal(submitLabel || 'Leave current consultation', { form: submittedForm });
+            }, true);
+
+            window.addEventListener('beforeunload', (event) => {
+                if (allowConsultationLeave) return;
+                event.preventDefault();
+                event.returnValue = '';
+            });
+        }
+
         const conBackdrop = document.querySelector('[data-con-incomplete-modal]');
         if (conForm && conBackdrop) {
             const missingList = conBackdrop.querySelector('[data-con-missing-list]');
@@ -866,41 +1006,50 @@
             const CON_FIELD_LABELS = {
                 patient_id: 'Scheduled Patient',
                 record_number: 'Record No.',
-                ar_od_sph: 'AR OD SPH',
-                ar_od_cyl: 'AR OD CYL',
-                ar_od_axis: 'AR OD AXIS',
-                ar_os_sph: 'AR OS SPH',
-                ar_os_cyl: 'AR OS CYL',
-                ar_os_axis: 'AR OS AXIS',
-                va_uncorrected_ph: 'VA W/O Correction (PH)',
-                va_uncorrected_od: 'VA W/O Correction (OD)',
-                va_uncorrected_os: 'VA W/O Correction (OS)',
-                habitual_od_sph: 'Habitual OD SPH',
-                habitual_od_cyl: 'Habitual OD CYL',
-                habitual_od_axis: 'Habitual OD AXIS',
-                habitual_od_add: 'Habitual OD ADD',
-                habitual_od_va: 'Habitual OD VA',
-                habitual_od_pd: 'Habitual OD PD',
-                habitual_os_sph: 'Habitual OS SPH',
-                habitual_os_cyl: 'Habitual OS CYL',
-                habitual_os_axis: 'Habitual OS AXIS',
-                habitual_os_add: 'Habitual OS ADD',
-                habitual_os_va: 'Habitual OS VA',
-                habitual_os_pd: 'Habitual OS PD',
-                manifest_od_sph: 'Manifest OD SPH',
-                manifest_od_cyl: 'Manifest OD CYL',
-                manifest_od_axis: 'Manifest OD AXIS',
-                manifest_od_add: 'Manifest OD ADD',
-                manifest_od_va: 'Manifest OD VA',
-                manifest_od_pd: 'Manifest OD PD',
-                manifest_os_sph: 'Manifest OS SPH',
-                manifest_os_cyl: 'Manifest OS CYL',
-                manifest_os_axis: 'Manifest OS AXIS',
-                manifest_os_add: 'Manifest OS ADD',
-                manifest_os_va: 'Manifest OS VA',
-                manifest_os_pd: 'Manifest OS PD',
+                ar_od_sph: 'AR Reading · OD SPH',
+                ar_od_cyl: 'AR Reading · OD CYL',
+                ar_od_axis: 'AR Reading · OD AXIS',
+                ar_od_notes: 'AR Reading · OD Notes',
+                ar_os_sph: 'AR Reading · OS SPH',
+                ar_os_cyl: 'AR Reading · OS CYL',
+                ar_os_axis: 'AR Reading · OS AXIS',
+                ar_os_notes: 'AR Reading · OS Notes',
+                va_uncorrected_ph: 'VA W/O Correction · PH',
+                va_uncorrected_od: 'VA W/O Correction · OD',
+                va_uncorrected_os: 'VA W/O Correction · OS',
+                habitual_od_sph: 'Habitual Rx · OD SPH',
+                habitual_od_cyl: 'Habitual Rx · OD CYL',
+                habitual_od_axis: 'Habitual Rx · OD AXIS',
+                habitual_od_add: 'Habitual Rx · OD ADD',
+                habitual_od_va: 'Habitual Rx · OD VA',
+                habitual_od_pd: 'Habitual Rx · OD PD',
+                habitual_os_sph: 'Habitual Rx · OS SPH',
+                habitual_os_cyl: 'Habitual Rx · OS CYL',
+                habitual_os_axis: 'Habitual Rx · OS AXIS',
+                habitual_os_add: 'Habitual Rx · OS ADD',
+                habitual_os_va: 'Habitual Rx · OS VA',
+                habitual_os_pd: 'Habitual Rx · OS PD',
+                manifest_od_sph: 'Manifest Rx · OD SPH',
+                manifest_od_cyl: 'Manifest Rx · OD CYL',
+                manifest_od_axis: 'Manifest Rx · OD AXIS',
+                manifest_od_add: 'Manifest Rx · OD ADD',
+                manifest_od_va: 'Manifest Rx · OD VA',
+                manifest_od_pd: 'Manifest Rx · OD PD',
+                manifest_os_sph: 'Manifest Rx · OS SPH',
+                manifest_os_cyl: 'Manifest Rx · OS CYL',
+                manifest_os_axis: 'Manifest Rx · OS AXIS',
+                manifest_os_add: 'Manifest Rx · OS ADD',
+                manifest_os_va: 'Manifest Rx · OS VA',
+                manifest_os_pd: 'Manifest Rx · OS PD',
                 manifest_add: 'Binocular ADD (Near)',
             };
+
+            Object.entries(CON_FIELD_LABELS).forEach(([fieldName, labelText]) => {
+                const inputEl = conForm.querySelector(`[name="${CSS.escape(fieldName)}"]`);
+                if (inputEl && !inputEl.dataset.guardLabel) {
+                    inputEl.dataset.guardLabel = labelText;
+                }
+            });
 
             const OPTIONAL_FIELDS = new Set(['ar_od_notes', 'ar_os_notes', 'record_number']);
 
@@ -1053,12 +1202,32 @@
                 }
 
                 const missing = [];
+                const checkedSet = new Set(getCheckedInputs());
 
-                getCheckedInputs().forEach((el) => {
+                conForm.querySelectorAll('input[type="number"]').forEach((el) => {
+                    if (el.disabled) return;
+                    const rawVal = (el.value ?? '').trim();
+                    if (rawVal === '') return;
+                    const numVal = Number(rawVal);
+                    const minBound = el.min !== '' ? Number(el.min) : null;
+                    const maxBound = el.max !== '' ? Number(el.max) : null;
+                    const outOfRange = Number.isNaN(numVal)
+                        || (minBound !== null && numVal < minBound)
+                        || (maxBound !== null && numVal > maxBound);
+                    if (outOfRange) {
+                        el.classList.add('is-ehr-missing');
+                        const rangeText = (minBound !== null && maxBound !== null) ? `${minBound} to ${maxBound}` : 'allowed range';
+                        missing.push({ el, label: `${getConFieldLabel(el)} (must be ${rangeText})` });
+                    }
+                });
+
+                checkedSet.forEach((el) => {
                     const isEmpty = (el.value ?? '').trim() === '';
-                    el.classList.toggle('is-ehr-missing', isEmpty);
                     if (isEmpty) {
+                        el.classList.add('is-ehr-missing');
                         missing.push({ el, label: getConFieldLabel(el) });
+                    } else if (!missing.some((item) => item.el === el)) {
+                        el.classList.remove('is-ehr-missing');
                     }
                 });
 
@@ -1075,7 +1244,9 @@
                         title: 'Confirm consultation details',
                         subtitle: 'All required consultation boxes are filled. Are you sure you want to save and complete this consultation?',
                         buttonText: 'Confirm & Save Consultation',
+                        fieldLabels: CON_FIELD_LABELS,
                         onConfirm: () => {
+                            allowConsultationLeave = true;
                             conForm.dataset.guardConfirmed = '1';
                             conForm.submit();
                         },

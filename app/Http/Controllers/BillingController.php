@@ -75,6 +75,18 @@ class BillingController extends Controller
         ]);
     }
 
+    public function printReceipt(Request $request, Invoice $invoice)
+    {
+        Gate::authorize('view', $invoice);
+
+        $invoice->load(['patient', 'items', 'payments.receiver', 'creator', 'labOrder']);
+
+        return view('admin.receipts.print', [
+            'invoice' => $invoice,
+            'autoprint' => $request->boolean('autoprint'),
+        ]);
+    }
+
     public function showGcashReceipt(Request $request, Invoice $invoice)
     {
         Gate::authorize('view', $invoice);
@@ -254,7 +266,10 @@ class BillingController extends Controller
             AuditLog::record($request->user(), 'invoice.balance_settled:' . $invoice->invoice_number, $invoice);
         });
 
-        return back()->with('success', "Remaining balance of ₱" . number_format($balanceDue, 2) . " collected for invoice {$invoice->invoice_number}. Invoice is now Paid in Full.");
+        return back()
+            ->with('success', "Remaining balance of ₱" . number_format($balanceDue, 2) . " collected for invoice {$invoice->invoice_number}. Invoice is now Paid in Full.")
+            ->with('receipt_url', route('admin.billing.receipt', ['invoice' => $invoice, 'autoprint' => 1]))
+            ->with('receipt_invoice_number', $invoice->invoice_number);
     }
 
     public function approveRefund(Request $request, Invoice $invoice)

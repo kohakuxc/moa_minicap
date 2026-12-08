@@ -31,7 +31,7 @@
                 </nav>
                 <div class="header-actions">
                     @auth
-                        <a class="button button-teal button-small" href="{{ route('admin.dashboard', [], false) }}">Staff Dashboard <span>↗</span></a>
+                        <a class="button button-teal button-small" href="{{ auth()->user()->staffHomeRoute() }}">Staff Dashboard <span>↗</span></a>
                     @else
                         <a class="text-button" href="/?login=1">Log in</a>
                         <a class="button button-teal button-small" href="{{ route('register', [], false) }}">Book an appointment <span>↗</span></a>
@@ -65,6 +65,7 @@
         document.addEventListener('input', (event) => { if (event.target.matches('[data-auto-grow]')) autoGrowTextarea(event.target); });
     </script>
     @include('partials.form-guard-modals')
+    @include('partials.single-session-guard')
     @stack('modals')
     @stack('scripts')
 </body>

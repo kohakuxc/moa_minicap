@@ -10,6 +10,7 @@ use App\Http\Controllers\BillingController;
 use App\Http\Controllers\ClinicalController;
 use App\Http\Controllers\ConsultationController;
 use App\Http\Controllers\DispensingController;
+use App\Http\Controllers\FollowUpController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\LabOrderController;
 use App\Http\Controllers\MasterPatientRecordsController;
@@ -72,6 +73,8 @@ Route::post('/auth/login', [AuthController::class, 'login'])
 Route::post('/auth/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
     ->name('auth.logout');
+Route::get('/auth/session-status', [AuthController::class, 'sessionStatus'])
+    ->name('auth.session-status');
 Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])
     ->middleware('guest')
     ->name('password.email');
@@ -104,6 +107,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('/prescriptions/{prescription}/print', [PatientController::class, 'printPrescription'])->name('patient.prescriptions.print');
     Route::get('/appointments/history', [PatientController::class, 'visitHistory'])->name('patient.appointments.history');
     Route::post('/appointments', [AppointmentController::class, 'store'])->name('appointments.store');
+    Route::post('/appointments/follow-ups/{recallAlert}/book', [PatientController::class, 'bookFollowUp'])->name('patient.follow-ups.book');
     Route::get('/appointment-slots', [AppointmentController::class, 'slots'])->name('appointments.slots');
     Route::patch('/profile', [PatientController::class, 'updateProfile'])->name('profile.update');
     Route::delete('/appointments/{appointment}', [PatientController::class, 'cancelAppointment'])->name('appointments.cancel');
@@ -113,8 +117,15 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 
 // Admin & Staff Internal Clinic Routes
 Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.')->group(function (): void {
-    // 1. Executive Dashboard & Analytics
-    Route::get('/', [AdminController::class, 'index'])->name('dashboard');
+    // 1. Executive Dashboard & Analytics (Admin & Receptionist only)
+    Route::middleware('staff:receptionist,admin')->group(function (): void {
+        Route::get('/', [AdminController::class, 'index'])->name('dashboard');
+        Route::post('/recalls/trigger', function (Request $request) {
+            Artisan::call('clinic:send-recalls');
+            return back()->with('success', 'Automated recall scan executed. Patients due for annual exams or contact lens refills have been notified.');
+        })->name('recalls.trigger');
+    });
+
     Route::post('/availability', [AdminController::class, 'storeAvailability'])->name('availability.store');
     Route::post('/patients/{user}/prescriptions', [AdminController::class, 'storePrescription'])->name('prescriptions.store');
 
@@ -125,37 +136,50 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
         Route::patch('/{appointment}', [AdminAppointmentController::class, 'update'])->name('update');
     });
 
-    // 2. Master Scheduling & Clinic Configuration
-    Route::get('/scheduling', [SchedulingController::class, 'index'])->name('scheduling');
-    Route::post('/scheduling/weekly-schedule', [SchedulingController::class, 'updateWeeklySchedule'])->name('scheduling.weekly.update');
-    Route::post('/scheduling/closed-dates', [SchedulingController::class, 'storeClosedDate'])->name('scheduling.closed-dates.store');
-    Route::delete('/scheduling/closed-dates/{closedDate}', [SchedulingController::class, 'destroyClosedDate'])->name('scheduling.closed-dates.destroy');
-    Route::post('/scheduling/leave', [SchedulingController::class, 'storeLeaveBlock'])->name('leave.store');
-    Route::delete('/scheduling/leave/{leaveBlock}', [SchedulingController::class, 'destroyLeaveBlock'])->name('leave.destroy');
-    Route::post('/scheduling/services', [SchedulingController::class, 'storeService'])->name('services.store');
-    Route::patch('/scheduling/services/{service}/toggle', [SchedulingController::class, 'toggleService'])->name('services.toggle');
-    Route::post('/scheduling/consultation-fee', [SchedulingController::class, 'updateConsultationFee'])->name('scheduling.consultation-fee.update');
+    // 2. Master Scheduling & 3. Clinical EHR & 3b. Optometry Consultation Modules (Optometrist / Admin only)
+    Route::middleware('staff:optometrist,doctor,admin')->group(function (): void {
+        Route::prefix('appointments/follow-ups')->name('appointments.follow-ups')->group(function (): void {
+            Route::get('/', [FollowUpController::class, 'index']);
+            Route::post('/', [FollowUpController::class, 'store'])->name('.store');
+            Route::patch('/{recallAlert}', [FollowUpController::class, 'update'])->name('.update');
+            Route::post('/{recallAlert}/schedule', [FollowUpController::class, 'schedule'])->name('.schedule');
+            Route::post('/{recallAlert}/remind', [FollowUpController::class, 'remind'])->name('.remind');
+        });
 
-    // 3. Clinical EHR & Digital Prescription Builder (Optometrist)
-    Route::get('/clinical', [ClinicalController::class, 'index'])->name('clinical');
-    Route::post('/clinical/examinations', [ClinicalController::class, 'storeExamination'])->name('examinations.store');
+        Route::get('/scheduling', [SchedulingController::class, 'index'])->name('scheduling');
+        Route::post('/scheduling/weekly-schedule', [SchedulingController::class, 'updateWeeklySchedule'])->name('scheduling.weekly.update');
+        Route::post('/scheduling/closed-dates', [SchedulingController::class, 'storeClosedDate'])->name('scheduling.closed-dates.store');
+        Route::delete('/scheduling/closed-dates/{closedDate}', [SchedulingController::class, 'destroyClosedDate'])->name('scheduling.closed-dates.destroy');
+        Route::post('/scheduling/leave', [SchedulingController::class, 'storeLeaveBlock'])->name('leave.store');
+        Route::delete('/scheduling/leave/{leaveBlock}', [SchedulingController::class, 'destroyLeaveBlock'])->name('leave.destroy');
+        Route::post('/scheduling/services', [SchedulingController::class, 'storeService'])->name('services.store');
+        Route::patch('/scheduling/services/{service}/toggle', [SchedulingController::class, 'toggleService'])->name('services.toggle');
+        Route::post('/scheduling/consultation-fee', [SchedulingController::class, 'updateConsultationFee'])->name('scheduling.consultation-fee.update');
 
-    // 3b. Optometry Consultation Form Module (All Clinic Staff)
-    Route::prefix('consultations')->name('consultations.')->group(function (): void {
-        Route::get('/', [ConsultationController::class, 'index'])->name('index');
-        Route::post('/start/{queueTicket}', [ConsultationController::class, 'start'])->name('start');
-        Route::post('/', [ConsultationController::class, 'store'])->name('store');
-        Route::get('/{consultation}', [ConsultationController::class, 'show'])->name('show');
-        Route::patch('/{consultation}', [ConsultationController::class, 'update'])->name('update');
-        Route::get('/{consultation}/print', [ConsultationController::class, 'print'])->name('print');
+        // 3. Clinical EHR & Digital Prescription Builder (Optometrist)
+        Route::get('/clinical', [ClinicalController::class, 'index'])->name('clinical');
+        Route::post('/clinical/examinations', [ClinicalController::class, 'storeExamination'])->name('examinations.store');
+
+        // 3b. Optometry Consultation Form Module (Optometrist & Admin)
+        Route::prefix('consultations')->name('consultations.')->group(function (): void {
+            Route::get('/', [ConsultationController::class, 'index'])->name('index');
+            Route::post('/start/{queueTicket}', [ConsultationController::class, 'start'])->name('start');
+            Route::post('/', [ConsultationController::class, 'store'])->name('store');
+            Route::get('/{consultation}', [ConsultationController::class, 'show'])->name('show');
+            Route::patch('/{consultation}', [ConsultationController::class, 'update'])->name('update');
+            Route::get('/{consultation}/print', [ConsultationController::class, 'print'])->name('print');
+        });
     });
 
-    // 4. Front-Desk & Queue Management (Receptionist)
-    Route::get('/queue', [QueueController::class, 'index'])->name('queue');
-    Route::post('/queue/walk-in', [QueueController::class, 'generateWalkIn'])->name('queue.walk-in');
+    // 4. Front-Desk & Queue Management (Executive & Desk — Receptionist & Admin only)
+    Route::middleware('staff:receptionist,admin')->group(function (): void {
+        Route::get('/queue', [QueueController::class, 'index'])->name('queue');
+        Route::post('/queue/walk-in', [QueueController::class, 'generateWalkIn'])->name('queue.walk-in');
+        Route::patch('/queue/ticket/{ticket}', [QueueController::class, 'updateTicketStatus'])->name('queue.ticket.update');
+        Route::get('/live-queue', [QueueController::class, 'liveBoard'])->name('live-queue');
+    });
+    Route::post('/queue/arrive/{appointment}', [QueueController::class, 'markArrived'])->name('queue.arrive');
     Route::post('/queue/check-in/{appointment}', [QueueController::class, 'checkInAppointment'])->name('queue.check-in');
-    Route::patch('/queue/ticket/{ticket}', [QueueController::class, 'updateTicketStatus'])->name('queue.ticket.update');
-    Route::get('/live-queue', [QueueController::class, 'liveBoard'])->name('live-queue');
 
     // 5. Optical Dispensing & POS (Receptionist)
     Route::get('/dispensing', [DispensingController::class, 'index'])->name('dispensing');
@@ -188,6 +212,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
 
     // 7. Billing & Invoices Governance
     Route::get('/billing', [BillingController::class, 'index'])->name('billing');
+    Route::get('/billing/{invoice}/receipt', [BillingController::class, 'printReceipt'])->name('billing.receipt');
     Route::get('/billing/{invoice}/gcash-receipt', [BillingController::class, 'showGcashReceipt'])->name('billing.gcash-receipt');
     Route::post('/billing/{invoice}/collect-balance', [BillingController::class, 'collectBalance'])->name('billing.collect-balance');
     Route::post('/billing/reconcile', [BillingController::class, 'reconcileDaily'])->name('billing.reconcile');
@@ -207,17 +232,13 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     Route::get('/audit-logs/export', [AuditLogController::class, 'export'])->name('audit-logs.export');
 
-    // 8. Automated Recall CRM Trigger
-    Route::post('/recalls/trigger', function (Request $request) {
-        Artisan::call('clinic:send-recalls');
-        return back()->with('success', 'Automated recall scan executed. Patients due for annual exams or contact lens refills have been notified.');
-    })->name('recalls.trigger');
-
     // 9. Staff & Administrator Governance
     Route::get('/staff', [StaffManagementController::class, 'index'])->name('staff.index');
     Route::post('/staff', [StaffManagementController::class, 'store'])->name('staff.store');
     Route::patch('/staff/{user}', [StaffManagementController::class, 'update'])->name('staff.update');
-    Route::patch('/staff/{user}/revoke', [StaffManagementController::class, 'revoke'])->name('staff.revoke');
+    Route::patch('/staff/{user}/archive', [StaffManagementController::class, 'archive'])->name('staff.archive');
+    Route::patch('/staff/{user}/restore', [StaffManagementController::class, 'restore'])->name('staff.restore');
+    Route::patch('/staff/{user}/revoke', [StaffManagementController::class, 'archive'])->name('staff.revoke');
 
     // 10. Administrator Self-Profile & Security
     Route::get('/profile', [StaffManagementController::class, 'profile'])->name('profile');

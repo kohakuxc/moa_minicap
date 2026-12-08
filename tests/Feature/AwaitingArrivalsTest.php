@@ -200,12 +200,21 @@ class AwaitingArrivalsTest extends TestCase
 
         $this->actingAs($admin)->get('/admin/appointments')
             ->assertOk()
-            ->assertSee('CheckIn Ready Patient');
+            ->assertSee('CheckIn Ready Patient')
+            ->assertSee('Booked ' . $appointment->created_at->copy()->timezone(\App\Support\BookingRules::TIMEZONE)->format('M j, Y · g:i A'));
 
-        $this->actingAs($admin)->post("/admin/queue/check-in/{$appointment->id}")
-            ->assertRedirect(route('admin.queue'))
+        $checkInResponse = $this->actingAs($admin)->post("/admin/queue/check-in/{$appointment->id}");
+        $ticket = QueueTicket::where('appointment_id', $appointment->id)->firstOrFail();
+
+        $checkInResponse
+            ->assertRedirect(route('admin.consultations.index', [
+                'queue_ticket_id' => $ticket->id,
+                'patient_id' => $patient->id,
+                'appointment_id' => $appointment->id,
+            ]))
             ->assertSessionHas('success');
 
+        $this->assertSame(QueueTicket::STATUS_IN_CONSULTATION, $ticket->status);
         $this->assertNotNull($appointment->fresh()->checked_in_at);
         $this->assertSame('in_progress', $appointment->fresh()->status);
 
@@ -213,6 +222,89 @@ class AwaitingArrivalsTest extends TestCase
         $afterCheckIn->assertOk()
             ->assertSee('No awaiting arrivals found')
             ->assertDontSee('Comprehensive Eye Exam');
+    }
+
+    public function test_receptionist_check_in_marks_arrived_to_waiting_room_and_optometrist_check_in_starts_consultation(): void
+    {
+        $this->travelTo(now()->startOfDay()->setTime(9, 0));
+
+        $receptionist = $this->createVerifiedUser(User::ROLE_RECEPTIONIST);
+        $optometrist = $this->createVerifiedUser(User::ROLE_OPTOMETRIST);
+        $patient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Johnmar Canido']);
+
+        $appointment = Appointment::create([
+            'user_id' => $patient->id,
+            'doctor_id' => $optometrist->id,
+            'service' => 'Color Vision',
+            'starts_at' => now()->setTime(13, 0),
+            'duration_minutes' => 30,
+            'status' => 'confirmed',
+        ]);
+
+        // Receptionist Check In -> marks Arrived in Waiting Room and opens Front-Desk & Queue
+        $this->actingAs($receptionist)->post("/admin/queue/check-in/{$appointment->id}")
+            ->assertRedirect(route('admin.queue'))
+            ->assertSessionHas('success');
+
+        $appointment->refresh();
+        $ticket = $appointment->queueTicket;
+        $this->assertNotNull($ticket);
+        $this->assertSame('arrived', $appointment->status);
+        $this->assertNull($appointment->checked_in_at);
+        $this->assertSame(QueueTicket::STATUS_WAITING, $ticket->status);
+
+        // Patient remains branded as Arrived · Waiting Room on Awaiting Arrivals until doctor checks them in
+        $this->actingAs($optometrist)->get('/admin/appointments')
+            ->assertOk()
+            ->assertSee('Arrived · In Waiting Room')
+            ->assertSee('Johnmar Canido');
+
+        // Optometrist Check In -> moves from Waiting Room to In Consultation and routes to Consultation
+        $this->actingAs($optometrist)->post("/admin/queue/check-in/{$appointment->id}")
+            ->assertRedirect(route('admin.consultations.index', [
+                'queue_ticket_id' => $ticket->id,
+                'patient_id' => $patient->id,
+                'appointment_id' => $appointment->id,
+            ]))
+            ->assertSessionHas('success');
+
+        $this->assertSame(QueueTicket::STATUS_IN_CONSULTATION, $ticket->fresh()->status);
+        $this->assertSame('in_progress', $appointment->fresh()->status);
+        $this->assertNotNull($appointment->fresh()->checked_in_at);
+    }
+
+    public function test_mark_arrived_puts_patient_in_waiting_room_for_any_staff_before_check_in(): void
+    {
+        $this->travelTo(now()->startOfDay()->setTime(9, 0));
+
+        $admin = $this->createVerifiedUser(User::ROLE_ADMIN);
+        $doctor = $this->createVerifiedUser(User::ROLE_OPTOMETRIST);
+        $patient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Arrived Patient']);
+
+        $appointment = Appointment::create([
+            'user_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'service' => 'Low Vision',
+            'starts_at' => now()->setTime(11, 0),
+            'duration_minutes' => 30,
+            'status' => 'confirmed',
+        ]);
+
+        $this->actingAs($admin)->post("/admin/queue/arrive/{$appointment->id}")
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $appointment->refresh();
+        $ticket = $appointment->queueTicket;
+        $this->assertNotNull($ticket);
+        $this->assertSame('arrived', $appointment->status);
+        $this->assertSame(QueueTicket::STATUS_WAITING, $ticket->status);
+        $this->assertNull($appointment->checked_in_at);
+
+        $this->actingAs($admin)->get('/admin/appointments')
+            ->assertOk()
+            ->assertSee('Arrived Patient')
+            ->assertSee('Arrived &middot; Waiting Room', false);
     }
 
     public function test_check_in_and_walk_in_avoid_duplicate_ticket_numbers_from_previous_days(): void
@@ -248,7 +340,7 @@ class AwaitingArrivalsTest extends TestCase
         ]);
 
         $this->actingAs($admin)->post("/admin/queue/check-in/{$appointment->id}")
-            ->assertRedirect(route('admin.queue'))
+            ->assertRedirect()
             ->assertSessionHas('success');
 
         $this->assertSame('A-002', $appointment->fresh()->check_in_token);

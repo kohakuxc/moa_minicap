@@ -21,11 +21,7 @@
     </div>
 </div>
 
-@if(session('success'))
-    <p class="portal-feedback" role="status" style="border-left: 4px solid var(--moa-teal); background: rgba(100, 188, 180, 0.12); color: #164e63;">
-        <i class="bx bx-check-circle"></i> {{ session('success') }}
-    </p>
-@endif
+@include('partials.receipt-autoprint-banner')
 
 @if($errors->any())
     <div class="admin-validation" role="alert">
@@ -229,19 +225,24 @@
                     </details>
                 @endif
 
-                @if($inv->payment_status === 'paid' && auth()->user()->isAdmin())
-                    <button type="button" class="button"
-                        onclick="openRefundModal({{ json_encode([
-                            'action' => route('admin.billing.refund', $inv),
-                            'invoice_number' => $inv->invoice_number,
-                            'patient' => $inv->patient?->name ?? 'Patient',
-                            'amount' => '₱' . number_format((float) $inv->patient_payable_amount, 2),
-                            'method' => $inv->paymentMethodLabel(),
-                        ]) }})"
-                        style="margin-top: 4px; background: rgba(224, 86, 76, 0.12); color: #C53030; border: 1px solid rgba(224, 86, 76, 0.3); font-size: 11px; padding: 5px 11px;">
-                        <i class="bx bx-undo"></i> Authorize Refund
-                    </button>
-                @endif
+                <div style="margin-top: 8px; display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap;">
+                    <a href="{{ route('admin.billing.receipt', $inv) }}" target="_blank" rel="noopener" class="button button-quiet" style="font-size: 11px; padding: 5px 11px;">
+                        <i class="bx bx-printer"></i> Print Receipt
+                    </a>
+                    @if($inv->payment_status === 'paid' && auth()->user()->isAdmin())
+                        <button type="button" class="button"
+                            onclick="openRefundModal({{ json_encode([
+                                'action' => route('admin.billing.refund', $inv),
+                                'invoice_number' => $inv->invoice_number,
+                                'patient' => $inv->patient?->name ?? 'Patient',
+                                'amount' => '₱' . number_format((float) $inv->patient_payable_amount, 2),
+                                'method' => $inv->paymentMethodLabel(),
+                            ]) }})"
+                            style="background: rgba(224, 86, 76, 0.12); color: #C53030; border: 1px solid rgba(224, 86, 76, 0.3); font-size: 11px; padding: 5px 11px;">
+                            <i class="bx bx-undo"></i> Authorize Refund
+                        </button>
+                    @endif
+                </div>
             </div>
         </div>
         @empty

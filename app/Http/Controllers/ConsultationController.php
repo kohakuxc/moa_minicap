@@ -441,9 +441,13 @@ class ConsultationController extends Controller
             ->orderBy('check_in_time')
             ->get();
 
+        $patientColumns = User::hasAddressColumn()
+            ? ['id', 'name', 'email', 'phone', 'address', 'date_of_birth']
+            : ['id', 'name', 'email', 'phone', 'date_of_birth'];
+
         $allPatients = User::where('role', User::ROLE_PATIENT)
             ->orderBy('name')
-            ->get(['id', 'name', 'email', 'phone', 'date_of_birth']);
+            ->get($patientColumns);
 
         $returningPatientIds = collect()
             ->merge(Consultation::whereNotNull('patient_id')->pluck('patient_id'))
@@ -481,7 +485,7 @@ class ConsultationController extends Controller
                 'consultation_date' => $editing->consultation_date?->toDateString(),
                 'patient_type' => $resolvedType,
                 'patient_name' => $editing->patient_name,
-                'address' => $editing->address,
+                'address' => filled($editing->address) ? $editing->address : ($editing->patient?->address ?? ''),
                 'birthday' => $editing->birthday?->toDateString(),
                 'age' => $editing->age,
                 'contact_no' => $editing->contact_no,
@@ -548,7 +552,7 @@ class ConsultationController extends Controller
             'consultation_date' => now()->toDateString(),
             'patient_type' => $patientType,
             'patient_name' => $patient?->name ?? $queueTicket?->patient_name ?? $request->query('patient_name', ''),
-            'address' => $previous?->address ?? '',
+            'address' => filled($patient?->address) ? $patient->address : ($previous?->address ?? ''),
             'birthday' => $birthday?->toDateString() ?? '',
             'age' => $birthday ? $birthday->age : ($previous?->age ?? ''),
             'contact_no' => $patient?->phone ?? $previous?->contact_no ?? '',
@@ -717,6 +721,10 @@ class ConsultationController extends Controller
                 }
             }
 
+            if (User::hasAddressColumn() && blank($patient->address) && filled($consultation->address)) {
+                $profileUpdates['address'] = $consultation->address;
+            }
+
             if ($profileUpdates !== []) {
                 $patient->update($profileUpdates);
             }
@@ -837,6 +845,10 @@ class ConsultationController extends Controller
             );
 
             AuditLog::record($optometrist, 'prescription.' . strtolower($eye) . '_issued', $prescription);
+        }
+
+        if ($consultation->status === Consultation::STATUS_COMPLETED) {
+            app(\App\Services\FollowUpService::class)->scheduleFromConsultation($consultation, $optometrist);
         }
     }
 }

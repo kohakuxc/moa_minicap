@@ -6,15 +6,11 @@
 <div class="admin-page-head">
     <div>
         <h1>Lens <em>Status.</em></h1>
-        <p>Monitor prescription lens surfacing, beveling, coating, quality checks, and dispensing handoffs.</p>
+        <p>Monitor supplier lens fabrication, clinic delivery, patient pickup readiness, and dispensing handoffs.</p>
     </div>
 </div>
 
-@if(session('success'))
-    <p class="portal-feedback" role="status" style="border-left: 4px solid var(--moa-teal); background: rgba(100, 188, 180, 0.12); color: #164e63;">
-        <i class="bx bx-check-circle"></i> {{ session('success') }}
-    </p>
-@endif
+@include('partials.receipt-autoprint-banner')
 
 @if($errors->any())
     <div class="admin-validation" role="alert">
@@ -29,19 +25,19 @@
         All Stages ({{ array_sum($pipelineCounts) }})
     </a>
     <a href="{{ route('admin.lab-orders', ['status' => 'ordered']) }}" class="button {{ $selectedStatus === 'ordered' ? 'button-dark' : 'button-quiet' }}" style="font-size: 12px; padding: 6px 14px;">
-        1. Ordered ({{ $pipelineCounts['ordered'] }})
+        1. Ordered ({{ $pipelineCounts['ordered'] ?? 0 }})
     </a>
     <a href="{{ route('admin.lab-orders', ['status' => 'in_edging_coating']) }}" class="button {{ $selectedStatus === 'in_edging_coating' ? 'button-dark' : 'button-quiet' }}" style="font-size: 12px; padding: 6px 14px;">
-        2. In Edging & Coating ({{ $pipelineCounts['in_edging_coating'] }})
+        2. In Edging &amp; Coating ({{ $pipelineCounts['in_edging_coating'] ?? 0 }})
     </a>
-    <a href="{{ route('admin.lab-orders', ['status' => 'quality_check']) }}" class="button {{ $selectedStatus === 'quality_check' ? 'button-dark' : 'button-quiet' }}" style="font-size: 12px; padding: 6px 14px;">
-        3. Quality Check ({{ $pipelineCounts['quality_check'] }})
+    <a href="{{ route('admin.lab-orders', ['status' => 'delivered_by_supplier']) }}" class="button {{ $selectedStatus === 'delivered_by_supplier' ? 'button-dark' : 'button-quiet' }}" style="font-size: 12px; padding: 6px 14px;">
+        3. Delivered by Supplier ({{ $pipelineCounts['delivered_by_supplier'] ?? ($pipelineCounts['quality_check'] ?? 0) }})
     </a>
     <a href="{{ route('admin.lab-orders', ['status' => 'ready_for_pickup']) }}" class="button {{ $selectedStatus === 'ready_for_pickup' ? 'button-dark' : 'button-quiet' }}" style="font-size: 12px; padding: 6px 14px;">
-        4. Ready for Pickup ({{ $pipelineCounts['ready_for_pickup'] }})
+        4. Ready for Patient Pickup ({{ $pipelineCounts['ready_for_pickup'] ?? 0 }})
     </a>
     <a href="{{ route('admin.lab-orders', ['status' => 'dispensed']) }}" class="button {{ $selectedStatus === 'dispensed' ? 'button-dark' : 'button-quiet' }}" style="font-size: 12px; padding: 6px 14px;">
-        5. Dispensed ({{ $pipelineCounts['dispensed'] }})
+        5. Dispensed ({{ $pipelineCounts['dispensed'] ?? 0 }})
     </a>
 </div>
 
@@ -121,11 +117,11 @@
                     <span class="record-status" style="font-size: 12px; font-weight: 700;
                         @if($order->status === 'ordered') background: rgba(240, 186, 127, 0.25); color: #7A5530;
                         @elseif($order->status === 'in_edging_coating') background: rgba(159, 101, 44, 0.15); color: #9F652C;
-                        @elseif($order->status === 'quality_check') background: rgba(240, 186, 127, 0.35); color: #553C00;
+                        @elseif(in_array($order->status, ['delivered_by_supplier', 'quality_check'], true)) background: rgba(240, 186, 127, 0.35); color: #553C00;
                         @elseif($order->status === 'ready_for_pickup') background: rgba(100, 188, 180, 0.25); color: #164e63;
                         @elseif($order->status === 'dispensed') background: rgba(100, 188, 180, 0.4); color: #0d3b4c;
                         @endif">
-                        ● {{ ucfirst(str_replace('_', ' ', $order->status)) }}
+                        ● {{ $order->statusLabel() }}
                     </span>
                 </div>
 
@@ -134,9 +130,9 @@
                     @method('PATCH')
                     <select name="status" style="padding: 6px 8px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 12px;">
                         <option value="ordered" @selected($order->status === 'ordered')>1. Ordered</option>
-                        <option value="in_edging_coating" @selected($order->status === 'in_edging_coating')>2. In Edging & Coating</option>
-                        <option value="quality_check" @selected($order->status === 'quality_check')>3. Quality Check</option>
-                        <option value="ready_for_pickup" @selected($order->status === 'ready_for_pickup')>4. Ready for Pickup</option>
+                        <option value="in_edging_coating" @selected($order->status === 'in_edging_coating')>2. In Edging &amp; Coating</option>
+                        <option value="delivered_by_supplier" @selected(in_array($order->status, ['delivered_by_supplier', 'quality_check'], true))>3. Delivered by Supplier</option>
+                        <option value="ready_for_pickup" @selected($order->status === 'ready_for_pickup')>4. Ready for Patient Pickup</option>
                         <option value="dispensed" @selected($order->status === 'dispensed')>5. Dispensed to Patient</option>
                         <option value="cancelled" @selected($order->status === 'cancelled')>Cancelled</option>
                     </select>
@@ -152,6 +148,14 @@
                         <i class="bx bx-envelope"></i> {{ $order->supplier_notified_at ? 'Resend Email' : 'Email Supplier' }}
                     </button>
                 </form>
+                @if($order->invoices->isNotEmpty())
+                    @php($latestOrderInvoice = $order->invoices->sortByDesc('id')->first())
+                    <div style="margin-top: 8px; display: flex; justify-content: flex-end;">
+                        <a href="{{ route('admin.billing.receipt', $latestOrderInvoice) }}" target="_blank" rel="noopener" class="button button-quiet" style="font-size: 11px; padding: 5px 10px;">
+                            <i class="bx bx-printer"></i> Print Receipt
+                        </a>
+                    </div>
+                @endif
             </div>
         </div>
         @empty

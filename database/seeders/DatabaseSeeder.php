@@ -22,10 +22,10 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // 1. Core Staff and Patients
-        $admin = User::updateOrCreate(['email' => 'admin@moa.test'], [
-            'name' => 'Clinic Administrator',
+        $admin = User::updateOrCreate(['email' => User::ORIGINAL_ADMIN_EMAIL], [
+            'name' => 'Dr. MOA',
             'role' => User::ROLE_ADMIN,
-            'phone' => '555-0199',
+            'phone' => '+639170000001',
             'password' => Hash::make('password'),
             'email_verified_at' => now(),
             'profile_completed_at' => now(),

@@ -20,17 +20,19 @@ class ConsultationPolicyAndModelTest extends TestCase
         $receptionist = new User(['role' => User::ROLE_RECEPTIONIST]);
         $patient = new User(['role' => User::ROLE_PATIENT]);
 
-        foreach ([$admin, $optometrist, $receptionist] as $staff) {
-            $this->assertTrue($policy->viewAny($staff));
-            $this->assertTrue($policy->view($staff, $consultation));
-            $this->assertTrue($policy->create($staff));
-            $this->assertTrue($policy->update($staff, $consultation));
+        foreach ([$admin, $optometrist] as $clinicalStaff) {
+            $this->assertTrue($policy->viewAny($clinicalStaff));
+            $this->assertTrue($policy->view($clinicalStaff, $consultation));
+            $this->assertTrue($policy->create($clinicalStaff));
+            $this->assertTrue($policy->update($clinicalStaff, $consultation));
         }
 
-        $this->assertFalse($policy->viewAny($patient));
-        $this->assertFalse($policy->view($patient, $consultation));
-        $this->assertFalse($policy->create($patient));
-        $this->assertFalse($policy->update($patient, $consultation));
+        foreach ([$receptionist, $patient] as $restricted) {
+            $this->assertFalse($policy->viewAny($restricted));
+            $this->assertFalse($policy->view($restricted, $consultation));
+            $this->assertFalse($policy->create($restricted));
+            $this->assertFalse($policy->update($restricted, $consultation));
+        }
 
         $this->assertTrue($policy->completeClinical($admin));
         $this->assertTrue($policy->completeClinical($optometrist));

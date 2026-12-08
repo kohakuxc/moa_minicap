@@ -101,9 +101,10 @@
         .replace(/_/g, ' ')
         .replace(/\b\w/g, (c) => c.toUpperCase());
 
-    const getFieldLabel = (el, form) => {
+    const getFieldLabel = (el, form, fieldLabels = null) => {
         if (!el) return 'Field';
         if (el.dataset.guardLabel) return el.dataset.guardLabel;
+        if (fieldLabels && el.name && fieldLabels[el.name]) return fieldLabels[el.name];
 
         let labelEl = el.closest('label');
         if (!labelEl && el.id && form) {
@@ -117,9 +118,23 @@
             if (text) return text;
         }
 
+        const cell = el.closest('td');
+        const row = cell?.closest('tr');
+        const table = row?.closest('table');
+        if (cell && row && table) {
+            const cellIndex = Array.from(row.children).indexOf(cell);
+            const headers = table.querySelectorAll('thead th');
+            const colTitle = headers[cellIndex]?.textContent?.replace(/\s+/g, ' ').trim();
+            const rowTitle = row.children[0] !== cell
+                ? row.children[0]?.textContent?.replace(/\s+/g, ' ').trim()
+                : '';
+            if (colTitle && colTitle.toLowerCase() !== 'eye') {
+                return rowTitle ? `${rowTitle} ${colTitle}` : colTitle;
+            }
+        }
+
         const aria = el.getAttribute('aria-label');
         if (aria) return aria.trim();
-        if (el.placeholder) return el.placeholder.replace(/^(e\.g\.|enter)\s+/i, '').trim();
         return humanizeName(el.name);
     };
 
@@ -206,7 +221,9 @@
                 const label = getFieldLabel(el, form);
                 const reason = el.validity.tooShort
                     ? `${label} (min ${el.minLength} chars)`
-                    : (el.validity.rangeUnderflow ? `${label} (min ${el.min})` : `${label} (invalid)`);
+                    : (el.validity.rangeUnderflow
+                        ? `${label} (min ${el.min})`
+                        : (el.validity.rangeOverflow ? `${label} (max ${el.max})` : `${label} (invalid)`));
                 missing.push({ el, label: reason });
             }
         });
@@ -214,7 +231,7 @@
         return missing;
     };
 
-    const buildSummaryRows = (form) => {
+    const buildSummaryRows = (form, fieldLabels = null) => {
         const rows = [];
         const seenGroups = new Set();
         const controls = Array.from(
@@ -233,7 +250,7 @@
                 if (checked) {
                     rows.push({
                         label: humanizeName(el.name),
-                        value: getFieldLabel(checked, form),
+                        value: getFieldLabel(checked, form, fieldLabels),
                     });
                 }
                 return;
@@ -241,7 +258,7 @@
 
             if (el.type === 'checkbox') {
                 rows.push({
-                    label: getFieldLabel(el, form),
+                    label: getFieldLabel(el, form, fieldLabels),
                     value: el.checked ? 'Yes' : 'No',
                 });
                 return;
@@ -251,7 +268,7 @@
                 const count = el.files?.length || 0;
                 if (count > 0) {
                     rows.push({
-                        label: getFieldLabel(el, form),
+                        label: getFieldLabel(el, form, fieldLabels),
                         value: el.files[0].name,
                     });
                 }
@@ -269,7 +286,7 @@
             }
 
             rows.push({
-                label: getFieldLabel(el, form),
+                label: getFieldLabel(el, form, fieldLabels),
                 value: displayValue,
             });
         });
@@ -280,12 +297,20 @@
 
         return `
             <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
-                ${rows.map(({ label, value }) => `
+                <thead>
                     <tr>
-                        <td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;width:38%;color:#031273;">${escapeHtml(label)}</td>
-                        <td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;color:#364772;word-break:break-word;">${escapeHtml(value)}</td>
+                        <th style="text-align:left;padding:7px 10px;border:1px solid #e1e8f7;background:#f4f7ff;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:#031273;width:42%;">Field</th>
+                        <th style="text-align:left;padding:7px 10px;border:1px solid #e1e8f7;background:#f4f7ff;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:#031273;">Entered Value</th>
                     </tr>
-                `).join('')}
+                </thead>
+                <tbody>
+                    ${rows.map(({ label, value }) => `
+                        <tr>
+                            <td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;font-weight:600;width:42%;color:#031273;">${escapeHtml(label)}</td>
+                            <td style="padding:6px 10px;border:1px solid #e1e8f7;background:#fff;color:#364772;word-break:break-word;">${escapeHtml(value)}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
             </table>
         `;
     };
@@ -318,7 +343,7 @@
         if (confirmDesc) confirmDesc.textContent = options.subtitle || form.dataset.confirmSubtitle || 'All required boxes are filled. Please review the details listed below — are you sure you want to confirm and submit?';
         if (confirmBtnLabel) confirmBtnLabel.textContent = options.buttonText || form.dataset.confirmButton || 'Confirm & Submit';
         if (confirmSummary) {
-            confirmSummary.innerHTML = options.summaryHtml || buildSummaryRows(form);
+            confirmSummary.innerHTML = options.summaryHtml || buildSummaryRows(form, options.fieldLabels || null);
         }
 
         openBackdrop(confirmModal, confirmSubmitBtn);

@@ -28,15 +28,21 @@ class ConsultationModuleFeatureTest extends TestCase
 
         $this->get('/admin/consultations')->assertRedirect('/login');
         $this->actingAs($patient)->get('/admin/consultations')->assertForbidden();
+        $this->actingAs($receptionist)->get('/admin/consultations')->assertForbidden();
 
-        // Receptionist sees intake mode banner and disabled clinical inputs when opening a patient's form
+        // Optometrist creates consultation with intake + optical data
         $samplePatient = $this->verifiedUser(User::ROLE_PATIENT);
-        $recPage = $this->actingAs($receptionist)->get('/admin/consultations?patient_id=' . $samplePatient->id);
+        $recPage = $this->actingAs($optometrist)->get('/admin/consultations?patient_id=' . $samplePatient->id);
         $recPage->assertOk();
-        $recPage->assertSee('Front-Desk Intake Mode');
 
-        // Receptionist submits walk-in consultation; clinical optical fields must not be saved by receptionist
+        // Optometrist creates consultation; receptionists cannot submit consultations
         $this->actingAs($receptionist)->post('/admin/consultations', [
+            'consultation_date' => '2026-10-11',
+            'patient_type' => 'new',
+            'patient_name' => 'Blocked Walk-In',
+        ])->assertForbidden();
+
+        $this->actingAs($optometrist)->post('/admin/consultations', [
             'consultation_date' => '2026-10-11',
             'patient_type' => 'new',
             'patient_name' => 'Shompo Ysabel Ferrero',
@@ -46,13 +52,11 @@ class ConsultationModuleFeatureTest extends TestCase
             'reason_for_visit' => 'Eye checkup',
             'chief_complaint' => 'Blurry distance vision',
             'manifest_od_sph' => -2.25,
-            'status' => 'completed',
+            'status' => 'intake',
         ])->assertRedirect();
 
         $consultation = Consultation::where('patient_name', 'Shompo Ysabel Ferrero')->firstOrFail();
         $this->assertSame(Consultation::STATUS_INTAKE, $consultation->status);
-        $this->assertNull($consultation->manifest_od_sph);
-        $this->assertNull($consultation->optometrist_id);
 
         // Optometrist completes optical measurements and marks completed
         $this->actingAs($optometrist)->patch("/admin/consultations/{$consultation->id}", [
@@ -79,8 +83,9 @@ class ConsultationModuleFeatureTest extends TestCase
         $this->assertSame(-2.25, (float) $consultation->manifest_od_cyl);
         $this->assertSame('Alternate Exotropia', $consultation->remarks);
 
-        // Printable form renders faithfully
-        $print = $this->actingAs($receptionist)->get("/admin/consultations/{$consultation->id}/print");
+        // Printable form renders faithfully for optometrist and is blocked for receptionist
+        $this->actingAs($receptionist)->get("/admin/consultations/{$consultation->id}/print")->assertForbidden();
+        $print = $this->actingAs($optometrist)->get("/admin/consultations/{$consultation->id}/print");
         $print->assertOk();
         $print->assertSee('Optometry Consultation Form');
         $print->assertSee('Shompo Ysabel Ferrero');
@@ -100,13 +105,13 @@ class ConsultationModuleFeatureTest extends TestCase
         $freshPatient = $this->verifiedUser(User::ROLE_PATIENT);
 
         // Form renders read-only Patient Status ("New" / "No prior record") with no radio buttons
-        $formPage = $this->actingAs($receptionist)->get('/admin/consultations?patient_id=' . $freshPatient->id);
+        $formPage = $this->actingAs($optometrist)->get('/admin/consultations?patient_id=' . $freshPatient->id);
         $formPage->assertOk()
             ->assertDontSee('type="radio" name="patient_type"', false)
             ->assertSee('No prior record');
 
         // Even if a request attempts to pass patient_type=old for a patient with no clinic records, backend marks it 'new'
-        $this->actingAs($receptionist)->post('/admin/consultations', [
+        $this->actingAs($optometrist)->post('/admin/consultations', [
             'consultation_date' => '2026-10-12',
             'patient_id' => $freshPatient->id,
             'patient_type' => 'old',
@@ -178,5 +183,74 @@ class ConsultationModuleFeatureTest extends TestCase
         $this->assertSame('Color Vision', $consultation->reason_for_visit);
         $this->assertNull($consultation->manifest_od_sph);
         $this->assertSame(0, \App\Models\Prescription::where('user_id', $patient->id)->count());
+    }
+
+    public function test_consultation_numerical_textboxes_enforce_allowed_ranges_on_view_and_submit(): void
+    {
+        $optometrist = $this->verifiedUser(User::ROLE_OPTOMETRIST);
+        $patient = $this->verifiedUser(User::ROLE_PATIENT);
+
+        $formPage = $this->actingAs($optometrist)->get('/admin/consultations?patient_id=' . $patient->id);
+        $formPage->assertOk()
+            ->assertSee('clampBoundedNumberInput', false)
+            ->assertSee('min="-30" max="30" name="ar_od_sph"', false)
+            ->assertSee('min="-30" max="0" name="ar_od_cyl"', false)
+            ->assertSee('min="0" max="180" name="ar_od_axis"', false)
+            ->assertSee('min="0" max="10" name="habitual_od_add"', false)
+            ->assertSee('min="15" max="100" name="habitual_od_pd"', false)
+            ->assertSee('min="0" max="130"', false);
+
+        $patientsPage = $this->actingAs($optometrist)->get('/admin/patients');
+        $patientsPage->assertOk()
+            ->assertSee('<input type="number" step="0.25" min="-30" max="30" name="sphere">', false);
+
+        $this->actingAs($optometrist)
+            ->post('/admin/consultations', [
+                'consultation_date' => '2026-12-09',
+                'patient_id' => $patient->id,
+                'patient_name' => $patient->name,
+                'age' => 999,
+                'ar_od_sph' => 3213123123,
+                'ar_od_cyl' => 1323123123,
+                'ar_od_axis' => 123123,
+                'habitual_od_axis' => 1812,
+                'habitual_os_cyl' => -1233,
+                'manifest_od_add' => 12312,
+                'manifest_od_pd' => 1323,
+                'manifest_add' => 312313,
+            ])
+            ->assertSessionHasErrors([
+                'age',
+                'ar_od_sph',
+                'ar_od_cyl',
+                'ar_od_axis',
+                'habitual_od_axis',
+                'habitual_os_cyl',
+                'manifest_od_add',
+                'manifest_od_pd',
+                'manifest_add',
+            ]);
+
+        $this->assertDatabaseCount('consultations', 0);
+    }
+
+    public function test_consultation_autofills_address_from_patient_profile(): void
+    {
+        $optometrist = $this->verifiedUser(User::ROLE_OPTOMETRIST);
+        $patient = User::factory()->create([
+            'role' => User::ROLE_PATIENT,
+            'email_verified_at' => now(),
+            'profile_completed_at' => now(),
+            'address' => '789 Katipunan Ave., Quezon City',
+        ]);
+
+        $profilePage = $this->actingAs($patient)->get('/profile');
+        $profilePage->assertOk()
+            ->assertSee('name="address"', false)
+            ->assertSee('789 Katipunan Ave., Quezon City');
+
+        $consultationPage = $this->actingAs($optometrist)->get('/admin/consultations?patient_id=' . $patient->id);
+        $consultationPage->assertOk()
+            ->assertSee('value="789 Katipunan Ave., Quezon City"', false);
     }
 }

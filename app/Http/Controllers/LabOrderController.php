@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\LabOrder;
 use App\Notifications\GlassesReadyForPickupNotification;
+use App\Services\FollowUpService;
 use App\Services\SupplierOrderNotifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -14,7 +15,8 @@ use Illuminate\Validation\Rule;
 class LabOrderController extends Controller
 {
     public function __construct(
-        protected SupplierOrderNotifier $supplierOrderNotifier
+        protected SupplierOrderNotifier $supplierOrderNotifier,
+        protected FollowUpService $followUpService,
     ) {}
 
     public function index(Request $request)
@@ -26,7 +28,12 @@ class LabOrderController extends Controller
         $query = LabOrder::with(['patient', 'prescription.examination.prescriptions', 'frame', 'lensCatalog', 'optician', 'supplier', 'invoices'])
             ->latest('created_at');
 
-        if ($statusFilter) {
+        if ($statusFilter === LabOrder::STATUS_DELIVERED_BY_SUPPLIER) {
+            $query->whereIn('status', [
+                LabOrder::STATUS_DELIVERED_BY_SUPPLIER,
+                LabOrder::STATUS_QUALITY_CHECK,
+            ]);
+        } elseif ($statusFilter) {
             $query->where('status', $statusFilter);
         }
 
@@ -36,7 +43,10 @@ class LabOrderController extends Controller
         $pipelineCounts = [
             'ordered' => LabOrder::where('status', LabOrder::STATUS_ORDERED)->count(),
             'in_edging_coating' => LabOrder::where('status', LabOrder::STATUS_IN_EDGING_COATING)->count(),
-            'quality_check' => LabOrder::where('status', LabOrder::STATUS_QUALITY_CHECK)->count(),
+            'delivered_by_supplier' => LabOrder::whereIn('status', [
+                LabOrder::STATUS_DELIVERED_BY_SUPPLIER,
+                LabOrder::STATUS_QUALITY_CHECK,
+            ])->count(),
             'ready_for_pickup' => LabOrder::where('status', LabOrder::STATUS_READY_FOR_PICKUP)->count(),
             'dispensed' => LabOrder::where('status', LabOrder::STATUS_DISPENSED)->count(),
         ];
@@ -56,6 +66,7 @@ class LabOrderController extends Controller
             'status' => ['required', Rule::in([
                 LabOrder::STATUS_ORDERED,
                 LabOrder::STATUS_IN_EDGING_COATING,
+                LabOrder::STATUS_DELIVERED_BY_SUPPLIER,
                 LabOrder::STATUS_QUALITY_CHECK,
                 LabOrder::STATUS_READY_FOR_PICKUP,
                 LabOrder::STATUS_DISPENSED,
@@ -102,11 +113,16 @@ class LabOrderController extends Controller
                     'lab_order_id' => $labOrder->id,
                     'error' => $e->getMessage(),
                 ]);
-                $pickupNotice = ' Ready for pickup saved, though email delivery failed (' . $e->getMessage() . ').';
+                $pickupNotice = ' Ready for patient pickup saved, though email delivery failed (' . $e->getMessage() . ').';
             }
         }
 
-        return back()->with('success', "Lab order {$labOrder->order_number} moved to " . ucfirst(str_replace('_', ' ', $validated['status'])) . ".{$pickupNotice}");
+        if ($validated['status'] === LabOrder::STATUS_DISPENSED && $previousStatus !== LabOrder::STATUS_DISPENSED && $labOrder->patient) {
+            $followUpResult = $this->followUpService->scheduleFromGlassesDispensed($labOrder, $request->user());
+            $pickupNotice .= $followUpResult['note'];
+        }
+
+        return back()->with('success', "Lab order {$labOrder->order_number} moved to {$labOrder->statusLabel($validated['status'])}.{$pickupNotice}");
     }
 
     public function emailSupplier(Request $request, LabOrder $labOrder)

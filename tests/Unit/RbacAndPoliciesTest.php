@@ -134,8 +134,13 @@ class RbacAndPoliciesTest extends TestCase
     public function test_queue_and_billing_policies(): void
     {
         $queuePolicy = new QueuePolicy();
+        $this->assertTrue($queuePolicy->viewAny($this->receptionist));
+        $this->assertTrue($queuePolicy->viewAny($this->admin));
+        $this->assertFalse($queuePolicy->viewAny($this->optometrist));
         $this->assertTrue($queuePolicy->manage($this->receptionist));
         $this->assertTrue($queuePolicy->manage($this->admin));
+        $this->assertFalse($queuePolicy->manage($this->optometrist));
+        $this->assertTrue($queuePolicy->checkIn($this->optometrist));
         $this->assertFalse($queuePolicy->manage($this->patient));
 
         $billingPolicy = new BillingPolicy();

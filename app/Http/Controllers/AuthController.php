@@ -543,9 +543,7 @@ class AuthController extends Controller
 
             return response()->json([
                 'status' => 'completed',
-                'redirect' => $user->isStaff()
-                    ? route('admin.dashboard', [], false)
-                    : ($user->profile_completed_at ? route('dashboard', [], false) : route('profile.create', [], false)),
+                'redirect' => $user->staffHomeRoute(),
             ]);
         }
 
@@ -586,6 +584,7 @@ class AuthController extends Controller
                 Cache::forget("pending_handoff:{$token}");
                 Auth::login($user);
                 $request->session()->regenerate();
+                $this->stampActiveSession($request, $user);
                 $request->session()->forget(['pending_registration_token', 'pending_desktop_secret']);
 
                 return response()->json([
@@ -636,6 +635,12 @@ class AuthController extends Controller
             ]);
         }
 
+        if ($candidate->isArchived()) {
+            throw ValidationException::withMessages([
+                'email' => 'This account has been archived. Please contact the clinic administrator.',
+            ]);
+        }
+
         $portal = $validated['login_portal'] ?? null;
         if ($portal === 'patient' && $candidate->isStaff()) {
             throw ValidationException::withMessages([
@@ -648,21 +653,33 @@ class AuthController extends Controller
             ]);
         }
 
-        Auth::login($candidate, (bool) ($validated['remember'] ?? false));
+        $remember = (bool) ($validated['remember'] ?? false);
+        Auth::login($candidate, $remember);
         RateLimiter::clear($key);
         $request->session()->regenerate();
+        $this->stampActiveSession($request, $candidate, $remember);
+
+        $redirect = $request->user()->isStaff()
+            ? $request->user()->staffHomeRoute()
+            : ($request->user()->profile_completed_at ? '/' : '/profile/create');
 
         return response()->json([
             'message' => 'You are now logged in.',
             'user' => $request->user()->only(['id', 'name', 'email', 'phone', 'role']),
-            'redirect' => $request->user()->isStaff()
-                ? '/admin'
-                : ($request->user()->profile_completed_at ? '/' : '/profile/create'),
+            'redirect' => $redirect,
         ]);
     }
 
     public function logout(Request $request)
     {
+        $user = Auth::user();
+        if ($user instanceof User && User::hasActiveSessionColumn()) {
+            $currentToken = (string) $request->session()->get('moa_device_token', '');
+            if ($currentToken !== '' && hash_equals((string) ($user->active_session_id ?? ''), $currentToken)) {
+                $user->forceFill(['active_session_id' => null])->saveQuietly();
+            }
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
@@ -670,6 +687,20 @@ class AuthController extends Controller
         return $request->expectsJson()
             ? response()->json(['message' => 'You have been logged out.'])
             : redirect('/');
+    }
+
+    public function sessionStatus(Request $request): JsonResponse
+    {
+        if (! Auth::check()) {
+            return response()->json([
+                'active' => false,
+                'replaced' => false,
+                'redirect' => '/?login=1',
+                'message' => 'Your session has ended. Please log in again.',
+            ], 401);
+        }
+
+        return response()->json(['active' => true]);
     }
 
     public function sendVerification(Request $request): JsonResponse
@@ -758,6 +789,7 @@ class AuthController extends Controller
         if (! Auth::check()) {
             Auth::login($user);
             $request->session()->regenerate();
+            $this->stampActiveSession($request, $user);
         }
 
         return $this->verifiedUserResponse($user, $request);
@@ -767,11 +799,11 @@ class AuthController extends Controller
     {
         if ($user->isStaff()) {
             $message = $customMessage ?? 'Email verified.';
-            $target = route('admin.dashboard', [], false);
+            $target = $user->staffHomeRoute();
 
             return $request->expectsJson()
                 ? response()->json(['message' => $message, 'redirect' => $target])
-                : redirect()->route('admin.dashboard')->with('success', $message);
+                : redirect($target)->with('success', $message);
         }
 
         $targetRoute = $user->profile_completed_at ? 'dashboard' : 'profile.create';
@@ -953,6 +985,7 @@ class AuthController extends Controller
         event(new Verified($user));
         Auth::login($user);
         $request->session()->regenerate();
+        $this->stampActiveSession($request, $user);
 
         $message = config('services.sms.otp_enabled', false)
             ? 'Email and mobile number verified! Please complete your profile.'
@@ -1008,6 +1041,26 @@ class AuthController extends Controller
         $visible = substr($local, 0, min(2, strlen($local)));
 
         return $visible.str_repeat('*', max(3, strlen($local) - strlen($visible))).'@'.$domain;
+    }
+
+    private function stampActiveSession(Request $request, User $user, bool $keepRememberToken = false): void
+    {
+        if (! User::hasActiveSessionColumn()) {
+            return;
+        }
+
+        $deviceToken = Str::random(64);
+        $request->session()->put('moa_device_token', $deviceToken);
+
+        $attributes = [
+            'active_session_id' => $deviceToken,
+        ];
+
+        if (! $keepRememberToken && $user->getRememberToken() !== null) {
+            $attributes['remember_token'] = null;
+        }
+
+        $user->forceFill($attributes)->saveQuietly();
     }
 
     private function maskPhone(string $phone): string

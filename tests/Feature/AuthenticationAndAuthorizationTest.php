@@ -305,14 +305,25 @@ class AuthenticationAndAuthorizationTest extends TestCase
             'profile_completed_at' => null,
         ]);
 
+        // Missing address is rejected during profile completion
         $this->actingAs($user)->patch('/profile', [
             'name' => 'New Patient',
             'date_of_birth' => '1996-06-15',
             'email' => 'newpatient@example.com',
             'phone' => '0917-555-0188',
+        ])->assertSessionHasErrors(['address']);
+
+        $this->actingAs($user)->patch('/profile', [
+            'name' => 'New Patient',
+            'date_of_birth' => '1996-06-15',
+            'email' => 'newpatient@example.com',
+            'phone' => '0917-555-0188',
+            'address' => '123 Bonifacio St., Quezon City',
         ])->assertRedirect(route('patient.appointments.create'));
 
-        $this->assertNotNull($user->fresh()->profile_completed_at);
+        $freshUser = $user->fresh();
+        $this->assertNotNull($freshUser->profile_completed_at);
+        $this->assertSame('123 Bonifacio St., Quezon City', $freshUser->address);
     }
 
     public function test_password_reset_request_is_generic(): void
@@ -470,8 +481,23 @@ class AuthenticationAndAuthorizationTest extends TestCase
             'email' => $staff->email,
             'password' => 'Password123!',
             'login_portal' => 'staff',
-        ])->assertOk()->assertJsonPath('redirect', '/admin');
+        ])->assertOk()->assertJsonPath('redirect', '/admin/appointments?range=today');
         $this->assertAuthenticatedAs($staff);
+
+        $this->postJson('/auth/logout')->assertOk();
+
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'email' => 'admin-portal@example.com',
+            'password' => 'Password123!',
+        ]);
+
+        $this->postJson('/auth/login', [
+            'email' => $admin->email,
+            'password' => 'Password123!',
+            'login_portal' => 'staff',
+        ])->assertOk()->assertJsonPath('redirect', '/admin');
+        $this->assertAuthenticatedAs($admin);
 
         $this->postJson('/auth/logout')->assertOk();
 
@@ -481,6 +507,21 @@ class AuthenticationAndAuthorizationTest extends TestCase
             'login_portal' => 'patient',
         ])->assertOk()->assertJsonPath('redirect', '/');
         $this->assertAuthenticatedAs($patient);
+
+        $this->postJson('/auth/logout')->assertOk();
+
+        $receptionist = User::factory()->create([
+            'role' => 'receptionist',
+            'email' => 'receptionist-portal@example.com',
+            'password' => 'Password123!',
+        ]);
+
+        $this->postJson('/auth/login', [
+            'email' => $receptionist->email,
+            'password' => 'Password123!',
+            'login_portal' => 'staff',
+        ])->assertOk()->assertJsonPath('redirect', '/admin/appointments?range=today');
+        $this->assertAuthenticatedAs($receptionist);
     }
 
     public function test_registration_requires_exact_eleven_digit_mobile_number(): void

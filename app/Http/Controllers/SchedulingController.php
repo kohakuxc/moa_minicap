@@ -21,7 +21,7 @@ class SchedulingController extends Controller
 {
     public function index(Request $request)
     {
-        $doctors = User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR])->orderBy('name')->get();
+        $doctors = User::active()->whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR])->orderBy('name')->get();
         $selectedDoctorId = $request->query('doctor_id');
         $selectedDoctor = $selectedDoctorId
             ? $doctors->firstWhere('id', (int) $selectedDoctorId)

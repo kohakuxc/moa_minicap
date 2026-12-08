@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=DM+Sans:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=DM+Sans:wght@400;500;600;700&family=Dancing+Script:wght@600;700&display=swap"
         rel="stylesheet">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <style>
@@ -158,8 +158,9 @@
         }
 
         .seal-signature-line {
-            font-family: 'Brush Script MT', cursive, sans-serif;
-            font-size: 26px;
+            font-family: 'Dancing Script', 'Brush Script MT', cursive;
+            font-size: 28px;
+            font-weight: 700;
             color: var(--moa-bronze);
             margin-bottom: 2px;
         }
@@ -305,12 +306,19 @@
                 </div>
             </div>
 
+            @php
+                $doctorDisplayName = $prescription->doctor ? $prescription->doctor->name : 'Dr. MOA';
+                $signatureDisplayName = strcasecmp(trim((string) $doctorDisplayName), 'Dr. MOA') === 0
+                    ? 'Dr. Manuelo O. Andot'
+                    : $doctorDisplayName;
+            @endphp
+
             <div class="doctor-signature-seal">
                 <div class="seal-signature-line">
-                    {{ $prescription->doctor ? $prescription->doctor->name : 'Dr. MOA' }}
+                    {{ $signatureDisplayName }}
                 </div>
                 <div class="seal-doctor-name">
-                    {{ $prescription->doctor ? $prescription->doctor->name : 'Dr. MOA' }}
+                    {{ $doctorDisplayName }}
                     <div style="font-size: 11px; color: var(--moa-slate); font-weight: normal;">Licensed Optometrist ·
                         PRC #049281</div>
                 </div>

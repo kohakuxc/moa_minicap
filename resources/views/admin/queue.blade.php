@@ -53,16 +53,23 @@
                                 <span class="ticket-badge">{{ $t->ticket_number }}</span>
                                 <small style="color: var(--moa-slate);">{{ $t->check_in_time->diffForHumans() }}</small>
                             </div>
-                            <div style="font-weight: 700; font-size: 14px;">{{ $t->patient_name }}</div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px;">
+                                <div style="font-weight: 700; font-size: 14px;">{{ $t->patient_name }}</div>
+                                <span class="record-status" style="background: #FEF3C7; color: #92400E; font-size: 10px; padding: 2px 7px;">Arrived · Waiting</span>
+                            </div>
                             <div style="font-size: 12px; color: #666; margin: 4px 0 10px;">
                                 {{ $t->clinicService ? $t->clinicService->name : 'General Care' }}
                             </div>
                             <div style="display: flex; gap: 6px;">
-                                <a href="{{ route('admin.consultations.index', ['patient_id' => $t->patient_id, 'appointment_id' => $t->appointment_id, 'queue_ticket_id' => $t->id, 'patient_name' => $t->patient_name]) }}"
-                                    class="button button-quiet"
-                                    style="font-size: 11px; padding: 5px 8px; flex: 1; text-align: center;">
-                                    Consult Form
-                                </a>
+                                @if(auth()->user()->isOptometrist())
+                                    <form method="POST" action="{{ route('admin.consultations.start', $t) }}" style="margin: 0; flex: 1;">
+                                        @csrf
+                                        <button type="submit" class="button button-quiet"
+                                            style="font-size: 11px; padding: 5px 8px; width: 100%; text-align: center;">
+                                            Consult Form
+                                        </button>
+                                    </form>
+                                @endif
                                 <form method="POST" action="{{ route('admin.queue.ticket.update', $t) }}"
                                     style="margin: 0; flex: 1; display: flex; gap: 6px;">
                                     @csrf
@@ -100,16 +107,13 @@
                             </div>
                             <div style="font-weight: 700; font-size: 14px; margin-bottom: 10px;">{{ $t->patient_name }}</div>
                             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                                <a href="{{ route('admin.consultations.index', ['patient_id' => $t->patient_id, 'appointment_id' => $t->appointment_id, 'queue_ticket_id' => $t->id, 'patient_name' => $t->patient_name]) }}"
-                                    class="button button-quiet"
-                                    style="font-size: 11px; padding: 5px 8px; flex: 1; text-align: center;">
-                                    Consult Form
-                                </a>
-                                <a href="{{ route('admin.clinical', ['patient_id' => $t->patient_id, 'appointment_id' => $t->appointment_id]) }}"
-                                    class="button button-quiet"
-                                    style="font-size: 11px; padding: 5px 8px; flex: 1; text-align: center;">
-                                    EHR Exam <i class="bx bx-right-arrow-alt"></i>
-                                </a>
+                                @if(auth()->user()->isOptometrist())
+                                    <a href="{{ route('admin.consultations.index', ['patient_id' => $t->patient_id, 'appointment_id' => $t->appointment_id, 'queue_ticket_id' => $t->id, 'patient_name' => $t->patient_name]) }}"
+                                        class="button button-quiet"
+                                        style="font-size: 11px; padding: 5px 8px; flex: 1; text-align: center;">
+                                        Consult Form
+                                    </a>
+                                @endif
                                 <form method="POST" action="{{ route('admin.queue.ticket.update', $t) }}"
                                     style="margin: 0; flex: 1;">
                                     @csrf
@@ -214,12 +218,30 @@
                                 @if($apt->doctor) · with {{ $apt->doctor->name }} @endif
                             </small>
                         </div>
-                        <div>
+                        <div style="display: flex; gap: 6px; align-items: center;">
                             @if($apt->checked_in_at)
                                 <span class="record-status" style="background: rgba(100, 188, 180, 0.15); color: #164e63;">
                                     Checked In ({{ $apt->check_in_token }})
                                 </span>
+                            @elseif($apt->status === 'arrived')
+                                <span class="record-status" style="background: #FEF3C7; color: #92400E;">
+                                    Arrived · Waiting ({{ $apt->check_in_token }})
+                                </span>
+                                @if(auth()->user()->isOptometrist())
+                                    <form method="POST" action="{{ route('admin.queue.check-in', $apt) }}" style="margin: 0;">
+                                        @csrf
+                                        <button type="submit" class="button button-teal" style="font-size: 12px; padding: 6px 12px;">
+                                            Check In
+                                        </button>
+                                    </form>
+                                @endif
                             @else
+                                <form method="POST" action="{{ route('admin.queue.arrive', $apt) }}" style="margin: 0;">
+                                    @csrf
+                                    <button type="submit" class="button button-quiet" style="font-size: 12px; padding: 6px 10px;">
+                                        Mark Arrived
+                                    </button>
+                                </form>
                                 <form method="POST" action="{{ route('admin.queue.check-in', $apt) }}" style="margin: 0;">
                                     @csrf
                                     <button type="submit" class="button button-quiet" style="font-size: 12px; padding: 6px 12px;">

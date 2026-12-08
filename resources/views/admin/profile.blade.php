@@ -33,7 +33,7 @@
             </div>
             @if($adminUser->isOriginalAdmin())
                 <span class="staff-role-badge" style="background: rgba(240, 186, 127, 0.4); color: #7A5530; border: 1px solid var(--moa-gold);">
-                    <i class="bx bxs-badge-check"></i> Original Admin
+                    <i class="bx bxs-badge-check"></i> Admin
                 </span>
             @endif
         </div>

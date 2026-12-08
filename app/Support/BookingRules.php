@@ -70,7 +70,7 @@ class BookingRules
     ];
 
     /** Statuses that occupy one of the daily appointment slots. */
-    public const ACTIVE_STATUSES = ['requested', 'confirmed', 'in_progress'];
+    public const ACTIVE_STATUSES = ['requested', 'confirmed', 'arrived', 'in_progress'];
 
     public const CACHE_WEEKLY_KEY = 'clinic_schedule.weekly';
 

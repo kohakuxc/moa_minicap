@@ -35,6 +35,7 @@
 				<label>Date of birth<input name="date_of_birth" type="date" value="{{ old('date_of_birth', optional($user->date_of_birth)->format('Y-m-d')) }}" max="{{ now()->subDay()->toDateString() }}" min="1900-01-01" autocomplete="bday" required>@error('date_of_birth')<span class="auth-error">{{ $message }}</span>@enderror</label>
 				<label>Email address<input name="email" type="email" value="{{ old('email', $user->email) }}" autocomplete="email" required>@error('email')<span class="auth-error">{{ $message }}</span>@enderror</label>
 				<label>Phone number<input name="phone" value="{{ old('phone', $user->phone) }}" autocomplete="tel" required>@error('phone')<span class="auth-error">{{ $message }}</span>@enderror</label>
+				<label style="grid-column: 1 / -1;">Address<input name="address" value="{{ old('address', $user->address) }}" autocomplete="street-address" maxlength="255" placeholder="Street, Barangay, City" required>@error('address')<span class="auth-error">{{ $message }}</span>@enderror</label>
 			</div>
 			<button class="button button-teal" type="submit">{{ ($editing ?? false) ? 'Save changes' : 'Save profile and continue' }}</button>
 		</form>

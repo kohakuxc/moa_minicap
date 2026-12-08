@@ -91,34 +91,34 @@ class StaffManagementTest extends TestCase
         $this->assertStringContainsString('permanent and cannot be modified', $errors->first('email'));
     }
 
-    public function test_original_admin_cannot_be_revoked(): void
+    public function test_original_admin_cannot_be_archived(): void
     {
         $controller = new StaffManagementController();
 
-        $request = Request::create('/admin/staff/1/revoke', 'PATCH');
+        $request = Request::create('/admin/staff/1/archive', 'PATCH');
         $request->setUserResolver(fn () => $this->secondaryAdmin);
 
-        $response = $controller->revoke($request, $this->originalAdmin);
+        $response = $controller->archive($request, $this->originalAdmin);
 
         $this->assertTrue(session()->has('errors'));
         $errors = session()->get('errors')->getBag('default');
         $this->assertTrue($errors->has('error'));
-        $this->assertStringContainsString('cannot be revoked', $errors->first('error'));
+        $this->assertStringContainsString('cannot be archived', $errors->first('error'));
     }
 
-    public function test_admin_cannot_revoke_himself(): void
+    public function test_admin_cannot_archive_himself(): void
     {
         $controller = new StaffManagementController();
 
-        $request = Request::create('/admin/staff/2/revoke', 'PATCH');
+        $request = Request::create('/admin/staff/2/archive', 'PATCH');
         $request->setUserResolver(fn () => $this->secondaryAdmin);
 
-        $response = $controller->revoke($request, $this->secondaryAdmin);
+        $response = $controller->archive($request, $this->secondaryAdmin);
 
         $this->assertTrue(session()->has('errors'));
         $errors = session()->get('errors')->getBag('default');
         $this->assertTrue($errors->has('error'));
-        $this->assertStringContainsString('cannot revoke your own', $errors->first('error'));
+        $this->assertStringContainsString('cannot archive your own', $errors->first('error'));
     }
 
     public function test_staff_hierarchy_rank_ordering(): void

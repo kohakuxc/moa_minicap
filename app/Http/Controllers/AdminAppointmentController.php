@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Appointment;
 use App\Models\AuditLog;
+use App\Models\RecallAlert;
 use App\Notifications\AppointmentStatusNotification;
 use App\Services\SmsService;
 use App\Support\BookingRules;
@@ -20,7 +21,7 @@ class AdminAppointmentController extends Controller
     {
         Appointment::markExpiredAsNoShow();
 
-        $acceptedStatuses = ['confirmed', 'rescheduled'];
+        $acceptedStatuses = ['confirmed', 'rescheduled', 'arrived'];
         $statusFilter = trim((string) $request->query('status', ''));
         if (! in_array($statusFilter, $acceptedStatuses, true)) {
             $statusFilter = '';
@@ -75,30 +76,39 @@ class AdminAppointmentController extends Controller
         $appointments = $query->paginate(20)->withQueryString();
 
         $collection = $appointments->getCollection();
+        $arrivedItems = $collection->filter(fn (Appointment $apt) => $apt->status === 'arrived')->values();
+        $unarrivedItems = $collection->reject(fn (Appointment $apt) => $apt->status === 'arrived')->values();
+
         $groups = collect([
+            [
+                'key' => 'arrived',
+                'label' => 'Arrived · In Waiting Room',
+                'meta' => 'Already in the clinic waiting room for doctor consultation',
+                'items' => $arrivedItems,
+            ],
             [
                 'key' => 'today',
                 'label' => 'Today',
                 'meta' => $todayStart->format('l, M j, Y'),
-                'items' => $collection->filter(fn (Appointment $apt) => $apt->starts_at->between($todayStart, $todayEnd))->values(),
+                'items' => $unarrivedItems->filter(fn (Appointment $apt) => $apt->starts_at->between($todayStart, $todayEnd))->values(),
             ],
             [
                 'key' => 'tomorrow',
                 'label' => 'Tomorrow',
                 'meta' => $tomorrowStart->format('l, M j, Y'),
-                'items' => $collection->filter(fn (Appointment $apt) => $apt->starts_at->between($tomorrowStart, $tomorrowEnd))->values(),
+                'items' => $unarrivedItems->filter(fn (Appointment $apt) => $apt->starts_at->between($tomorrowStart, $tomorrowEnd))->values(),
             ],
             [
                 'key' => 'upcoming',
                 'label' => 'Upcoming Scheduled',
                 'meta' => 'Future confirmed visits',
-                'items' => $collection->filter(fn (Appointment $apt) => $apt->starts_at->gt($tomorrowEnd))->values(),
+                'items' => $unarrivedItems->filter(fn (Appointment $apt) => $apt->starts_at->gt($tomorrowEnd))->values(),
             ],
             [
                 'key' => 'earlier',
                 'label' => 'Earlier Scheduled',
                 'meta' => 'Past dates awaiting resolution',
-                'items' => $collection->filter(fn (Appointment $apt) => $apt->starts_at->lt($todayStart))->values(),
+                'items' => $unarrivedItems->filter(fn (Appointment $apt) => $apt->starts_at->lt($todayStart))->values(),
             ],
         ])->filter(fn (array $group) => $group['items']->isNotEmpty())->values();
 
@@ -108,6 +118,7 @@ class AdminAppointmentController extends Controller
 
         $counts = [
             'awaiting_total' => (clone $baseAwaiting)->count(),
+            'arrived' => (clone $baseAwaiting)->where('status', 'arrived')->count(),
             'today' => (clone $baseAwaiting)->whereBetween('starts_at', [$todayStart, $todayEnd])->count(),
             'tomorrow' => (clone $baseAwaiting)->whereBetween('starts_at', [$tomorrowStart, $tomorrowEnd])->count(),
             'upcoming' => (clone $baseAwaiting)->where('starts_at', '>', $tomorrowEnd)->count(),
@@ -169,7 +180,7 @@ class AdminAppointmentController extends Controller
         $counts = [
             'requested' => Appointment::where('status', 'requested')->count(),
             'confirmed' => Appointment::where('status', 'confirmed')->count(),
-            'awaiting' => Appointment::whereIn('status', ['confirmed', 'rescheduled'])
+            'awaiting' => Appointment::whereIn('status', ['confirmed', 'rescheduled', 'arrived'])
                 ->whereNotNull('starts_at')
                 ->whereNull('checked_in_at')
                 ->count(),
@@ -193,7 +204,7 @@ class AdminAppointmentController extends Controller
         Gate::authorize('update', $appointment);
 
         $validated = $request->validate([
-            'status' => ['required', Rule::in(['requested', 'confirmed', 'in_progress', 'completed', 'rejected', 'cancelled', 'rescheduled', 'no_show'])],
+            'status' => ['required', Rule::in(['requested', 'confirmed', 'arrived', 'in_progress', 'completed', 'rejected', 'cancelled', 'rescheduled', 'no_show'])],
             'starts_at' => ['nullable', 'date'],
             'reason' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -216,6 +227,10 @@ class AdminAppointmentController extends Controller
         ], fn ($value) => $value !== null));
 
         $appointment->refresh()->loadMissing('user');
+
+        if (in_array($validated['status'], ['cancelled', 'rejected', 'no_show'], true)) {
+            RecallAlert::releaseBookedAppointment($appointment->id);
+        }
 
         if ($previousStatus !== $validated['status']
             && in_array($validated['status'], ['confirmed', 'cancelled', 'rejected'], true)) {

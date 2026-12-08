@@ -416,6 +416,7 @@ class RegistrationAntiSpamTest extends TestCase
                 'date_of_birth' => '1994-01-10',
                 'email' => 'ana@example.com',
                 'phone' => '0917-333-4444',
+                'address' => '45 Mabini Ave., Manila',
             ])
             ->assertSessionHasErrors(['phone']);
 
@@ -426,6 +427,7 @@ class RegistrationAntiSpamTest extends TestCase
                 'date_of_birth' => '1991-06-15',
                 'email' => 'ana@example.com',
                 'phone' => '09175556666',
+                'address' => '45 Mabini Ave., Manila',
             ])
             ->assertSessionHasErrors(['name']);
     }

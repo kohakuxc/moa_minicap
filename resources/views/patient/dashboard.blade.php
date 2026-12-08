@@ -62,6 +62,66 @@
         {{ $visitCount }} past {{ \Illuminate\Support\Str::plural('visit', $visitCount) }}.
     </p>
 
+    <!-- 3-Month Vision & Eyewear Follow-Up Notice -->
+    @if(isset($followUps) && $followUps->isNotEmpty())
+        @foreach($followUps as $followUp)
+            @php
+                $isBooked = $followUp->status === \App\Models\RecallAlert::STATUS_BOOKED && $followUp->appointment;
+                $bookedAt = $isBooked ? $followUp->appointment->starts_at : null;
+            @endphp
+            <section class="admin-panel"
+                     data-patient-followup-card="{{ $followUp->id }}"
+                     style="background: #FFFDF9; border: 1px solid #E5DFD7; border-left: 4px solid {{ $isBooked ? 'var(--moa-teal)' : 'var(--moa-bronze)' }}; border-radius: 12px; padding: 18px 20px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                <div style="flex: 1; min-width: 240px;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span style="display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; padding: 3px 8px; border-radius: 999px; background: {{ $isBooked ? 'rgba(100, 188, 180, 0.18)' : 'rgba(159, 101, 44, 0.14)' }}; color: {{ $isBooked ? '#164e63' : '#7A5530' }};">
+                            {{ $isBooked ? '3-Month Follow-Up Scheduled' : '3-Month Follow-Up Due' }}
+                        </span>
+                        @if($followUp->source === \App\Models\RecallAlert::SOURCE_GLASSES_DISPENSED)
+                            <span style="font-size: 11.5px; color: var(--moa-slate);">Post-Eyewear Check</span>
+                        @endif
+                    </div>
+                    <h2 style="margin: 6px 0 4px; font-size: 18px;">
+                        {{ $followUp->service_name ?: \App\Services\FollowUpService::DEFAULT_SERVICE_NAME }}
+                    </h2>
+                    @if($isBooked && $bookedAt)
+                        <p style="margin: 0; font-size: 13.5px; color: #164e63; font-weight: 600;">
+                            Scheduled Visit: {{ $bookedAt->format('l, M j, Y · g:i A') }}
+                        </p>
+                    @else
+                        <p style="margin: 0; font-size: 13.5px; color: #57534E;">
+                            Recommended return date: <strong>{{ $followUp->due_date?->format('M j, Y') ?? 'In 3 months' }}</strong>
+                            @if($followUp->due_date)
+                                ({{ $followUp->due_date->diffForHumans() }})
+                            @endif
+                        </p>
+                    @endif
+                    @if(filled($followUp->notes))
+                        <p style="margin: 5px 0 0; font-size: 12.5px; color: var(--moa-slate);">{{ $followUp->notes }}</p>
+                    @endif
+                </div>
+
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                    @if($isBooked)
+                        <a href="{{ route('patient.appointments.upcoming', [], false) }}" class="button button-teal">
+                            <i class="bx bx-calendar-check"></i> View Scheduled Visit
+                        </a>
+                    @else
+                        <form method="POST" action="{{ route('patient.follow-ups.book', $followUp) }}" style="margin: 0;">
+                            @csrf
+                            <button type="submit" class="button button-teal">
+                                <i class="bx bx-calendar-plus"></i> Book 3-Month Follow-Up
+                            </button>
+                        </form>
+                        <a href="{{ route('patient.appointments.create', [], false) }}" class="button button-quiet">
+                            Choose Custom Date
+                        </a>
+                    @endif
+                </div>
+            </section>
+        @endforeach
+    @endif
+
     <!-- Active Eyewear Lab Order Tracker -->
     @if(isset($activeLabOrders) && $activeLabOrders->isNotEmpty())
         @foreach($activeLabOrders as $order)
@@ -69,6 +129,7 @@
             $stages = [
                 'ordered' => 1,
                 'in_edging_coating' => 2,
+                'delivered_by_supplier' => 3,
                 'quality_check' => 3,
                 'ready_for_pickup' => 4,
                 'dispensed' => 5,
@@ -86,7 +147,7 @@
                 </div>
                 <div style="text-align: right;">
                     <span class="record-status" style="background: rgba(100, 188, 180, 0.2); color: #164e63; font-weight: 700;">
-                        ● {{ ucfirst(str_replace('_', ' ', $order->status)) }}
+                        ● {{ $order->statusLabel() }}
                     </span>
                     @if($order->estimated_completion_date)
                         <div style="font-size: 12px; color: var(--moa-slate); margin-top: 4px;">
@@ -101,21 +162,21 @@
                 <div style="text-align: center;">
                     <div style="height: 6px; border-radius: 3px; background: {{ $currentStage >= 1 ? 'var(--moa-teal)' : '#E2D9D0' }}; margin-bottom: 8px;"></div>
                     <div style="font-size: 11px; font-weight: 700; color: {{ $currentStage >= 1 ? 'var(--moa-dark)' : 'var(--moa-slate)' }};">1. Ordered</div>
-                    <small style="font-size: 10px; color: var(--moa-slate);">Rx Received</small>
+                    <small style="font-size: 10px; color: var(--moa-slate);">Sent to Supplier</small>
                 </div>
                 <div style="text-align: center;">
                     <div style="height: 6px; border-radius: 3px; background: {{ $currentStage >= 2 ? 'var(--moa-teal)' : '#E2D9D0' }}; margin-bottom: 8px;"></div>
-                    <div style="font-size: 11px; font-weight: 700; color: {{ $currentStage >= 2 ? 'var(--moa-dark)' : 'var(--moa-slate)' }};">2. Edging & Tint</div>
-                    <small style="font-size: 10px; color: var(--moa-slate);">Lab Fabrication</small>
+                    <div style="font-size: 11px; font-weight: 700; color: {{ $currentStage >= 2 ? 'var(--moa-dark)' : 'var(--moa-slate)' }};">2. In Edging &amp; Coating</div>
+                    <small style="font-size: 10px; color: var(--moa-slate);">Supplier Fabrication</small>
                 </div>
                 <div style="text-align: center;">
                     <div style="height: 6px; border-radius: 3px; background: {{ $currentStage >= 3 ? 'var(--moa-teal)' : '#E2D9D0' }}; margin-bottom: 8px;"></div>
-                    <div style="font-size: 11px; font-weight: 700; color: {{ $currentStage >= 3 ? 'var(--moa-dark)' : 'var(--moa-slate)' }};">3. Quality Check</div>
-                    <small style="font-size: 10px; color: var(--moa-slate);">Dispensing Audit</small>
+                    <div style="font-size: 11px; font-weight: 700; color: {{ $currentStage >= 3 ? 'var(--moa-dark)' : 'var(--moa-slate)' }};">3. Delivered by Supplier</div>
+                    <small style="font-size: 10px; color: var(--moa-slate);">Received at Clinic</small>
                 </div>
                 <div style="text-align: center;">
                     <div style="height: 6px; border-radius: 3px; background: {{ $currentStage >= 4 ? 'var(--moa-gold)' : '#E2D9D0' }}; margin-bottom: 8px;"></div>
-                    <div style="font-size: 11px; font-weight: 700; color: {{ $currentStage >= 4 ? 'var(--moa-bronze)' : 'var(--moa-slate)' }};">4. Ready for Pickup</div>
+                    <div style="font-size: 11px; font-weight: 700; color: {{ $currentStage >= 4 ? 'var(--moa-bronze)' : 'var(--moa-slate)' }};">4. Ready for Patient Pickup</div>
                     <small style="font-size: 10px; color: var(--moa-slate);">Clinic Front-Desk</small>
                 </div>
             </div>
@@ -133,7 +194,7 @@
                     @if($orderInvoice->isPartiallyPaid())
                         <div style="color: #92400E; font-weight: 700;">
                             @if($order->status === 'ready_for_pickup')
-                                Ready for Pickup — Remaining Balance Due: ₱{{ number_format($orderInvoice->remainingBalance(), 2) }}
+                                Ready for Patient Pickup — Remaining Balance Due: ₱{{ number_format($orderInvoice->remainingBalance(), 2) }}
                             @else
                                 Remaining Balance on Pickup: ₱{{ number_format($orderInvoice->remainingBalance(), 2) }}
                             @endif

@@ -117,6 +117,32 @@ class SendRecallsCommand extends Command
 
         $this->info("Recall Scan Complete: {$annualCount} annual exam recalls, {$refillCount} contact lens refill alerts generated" . ($isDryRun ? ' (dry-run mode).' : '.'));
 
+        // 3. 3-Month Follow-Ups due within the next 14 days
+        $dueFollowUps = RecallAlert::with('patient')
+            ->where('recall_type', RecallAlert::TYPE_FOLLOW_UP)
+            ->whereIn('status', [RecallAlert::STATUS_PENDING, RecallAlert::STATUS_NOTIFIED])
+            ->whereDate('due_date', '<=', now()->addDays(14)->toDateString())
+            ->where(function ($q): void {
+                $q->whereNull('last_notified_at')
+                    ->orWhere('last_notified_at', '<=', now()->subDays(14));
+            })
+            ->get();
+
+        $followUpCount = 0;
+        if (! $isDryRun && $dueFollowUps->isNotEmpty()) {
+            $followUpService = app(\App\Services\FollowUpService::class);
+            foreach ($dueFollowUps as $followUpAlert) {
+                $followUpService->sendReminder($followUpAlert);
+                $followUpCount++;
+            }
+        } else {
+            $followUpCount = $dueFollowUps->count();
+        }
+
+        if ($followUpCount > 0) {
+            $this->info("Dispatched {$followUpCount} 3-month follow-up reminder(s).");
+        }
+
         return self::SUCCESS;
     }
 }

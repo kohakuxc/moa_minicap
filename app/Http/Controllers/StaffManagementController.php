@@ -26,10 +26,11 @@ class StaffManagementController extends Controller
             User::ROLE_RECEPTIONIST,
         ];
 
-        $staffMembers = User::whereIn('role', $staffRoles)
+        $staffMembers = User::active()
+            ->whereIn('role', $staffRoles)
             ->orderByRaw("
                 CASE 
-                    WHEN email = ? THEN 1
+                    WHEN LOWER(TRIM(email)) = ? THEN 1
                     WHEN role = 'admin' THEN 2
                     WHEN role = 'doctor' THEN 3
                     WHEN role = 'optometrist' THEN 4
@@ -37,6 +38,12 @@ class StaffManagementController extends Controller
                     ELSE 6
                 END
             ", [User::ORIGINAL_ADMIN_EMAIL])
+            ->orderBy('name')
+            ->get();
+
+        $archivedStaff = User::archived()
+            ->whereIn('role', $staffRoles)
+            ->orderByDesc('archived_at')
             ->orderBy('name')
             ->get();
 
@@ -49,6 +56,7 @@ class StaffManagementController extends Controller
 
         return view('admin.staff', [
             'staffMembers' => $staffMembers,
+            'archivedStaff' => $archivedStaff,
             'stats' => $stats,
             'currentUser' => $request->user(),
         ]);
@@ -61,16 +69,20 @@ class StaffManagementController extends Controller
     {
         abort_unless($request->user()->isAdmin(), 403, 'Administrator privileges required.');
 
+        $allowedRoles = $request->user()->isOriginalAdmin()
+            ? [User::ROLE_ADMIN, User::ROLE_OPTOMETRIST, User::ROLE_RECEPTIONIST]
+            : [User::ROLE_OPTOMETRIST, User::ROLE_RECEPTIONIST];
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
-            'role' => ['required', Rule::in([
-                User::ROLE_ADMIN,
-                User::ROLE_OPTOMETRIST,
-                User::ROLE_RECEPTIONIST,
-            ])],
+            'role' => ['required', Rule::in($allowedRoles)],
             'password' => ['required', 'string', 'min:8'],
+        ], [
+            'role.in' => $request->user()->isOriginalAdmin()
+                ? 'Please select a valid clinic staff role.'
+                : 'Only the original Admin account can create another Admin.',
         ]);
 
         $newUser = User::create([
@@ -114,16 +126,24 @@ class StaffManagementController extends Controller
             }
         }
 
+        if ($user->isAdmin() && ! $user->isOriginalAdmin() && $user->id !== $request->user()->id && ! $request->user()->isOriginalAdmin()) {
+            abort(403, 'Only the original Admin account can modify another administrator.');
+        }
+
+        $allowedRoles = $user->isOriginalAdmin()
+            ? [User::ROLE_ADMIN]
+            : ($request->user()->isOriginalAdmin() || $user->id === $request->user()->id
+                ? [User::ROLE_ADMIN, User::ROLE_OPTOMETRIST, User::ROLE_RECEPTIONIST]
+                : [User::ROLE_OPTOMETRIST, User::ROLE_RECEPTIONIST]);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:30'],
-            'role' => ['required', Rule::in([
-                User::ROLE_ADMIN,
-                User::ROLE_OPTOMETRIST,
-                User::ROLE_RECEPTIONIST,
-            ])],
+            'role' => ['required', Rule::in($allowedRoles)],
             'password' => ['nullable', 'string', 'min:8'],
+        ], [
+            'role.in' => 'Only the original Admin account can assign the Admin role.',
         ]);
 
         $user->name = Str::squish($validated['name']);
@@ -146,26 +166,65 @@ class StaffManagementController extends Controller
     }
 
     /**
-     * Revoke staff privileges and transition account to patient role.
+     * Archive a staff account and disable all clinic & login access.
      */
-    public function revoke(Request $request, User $user)
+    public function archive(Request $request, User $user)
     {
         abort_unless($request->user()->isAdmin(), 403, 'Administrator privileges required.');
 
         if ($user->isOriginalAdmin()) {
-            return back()->withErrors(['error' => 'The original administrator account (doctor.demo@moa.local) cannot be revoked or demoted.']);
+            return back()->withErrors(['error' => 'The original administrator account (doctor.demo@moa.local) cannot be archived or deactivated.']);
         }
 
         if ($request->user()->id === $user->id) {
-            return back()->withErrors(['error' => 'You cannot revoke your own administrator account.']);
+            return back()->withErrors(['error' => 'You cannot archive your own administrator account.']);
         }
 
-        $user->update(['role' => User::ROLE_PATIENT]);
+        if ($user->isAdmin() && ! $request->user()->isOriginalAdmin()) {
+            return back()->withErrors(['error' => 'Only the original Admin account can archive another administrator.']);
+        }
 
-        AuditLog::record($request->user(), 'staff.revoked', $user);
+        if (! User::hasArchivedAtColumn()) {
+            return back()->withErrors(['error' => 'Database migration for account archiving has not been applied yet.']);
+        }
+
+        $user->update(['archived_at' => now()]);
+
+        AuditLog::record($request->user(), 'staff.archived', $user);
         Cache::forget('doctors.active');
 
-        return back()->with('success', "Staff access revoked for \"{$user->name}\". Account transitioned to Patient role.");
+        return back()->with('success', "Account archived for \"{$user->name}\". Login and clinic access have been disabled.");
+    }
+
+    /**
+     * Restore a previously archived staff account.
+     */
+    public function restore(Request $request, User $user)
+    {
+        abort_unless($request->user()->isAdmin(), 403, 'Administrator privileges required.');
+
+        if ($user->isAdmin() && ! $request->user()->isOriginalAdmin()) {
+            return back()->withErrors(['error' => 'Only the original Admin account can restore another administrator.']);
+        }
+
+        if (! User::hasArchivedAtColumn()) {
+            return back()->withErrors(['error' => 'Database migration for account archiving has not been applied yet.']);
+        }
+
+        $user->update(['archived_at' => null]);
+
+        AuditLog::record($request->user(), 'staff.restored', $user);
+        Cache::forget('doctors.active');
+
+        return back()->with('success', "Archived account restored for \"{$user->name}\".");
+    }
+
+    /**
+     * Backward-compatible alias for archiving a staff account.
+     */
+    public function revoke(Request $request, User $user)
+    {
+        return $this->archive($request, $user);
     }
 
     /**

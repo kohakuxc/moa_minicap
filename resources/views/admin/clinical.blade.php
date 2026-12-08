@@ -5,7 +5,7 @@
 @section('content')
 <div class="admin-page-head">
     <div>
-        <h1>EHR clinical examination & <em>refraction builder.</em></h1>
+        <h1>EHR clinical exams</h1>
         <p>Comprehensive patient visual assessment, binocular refraction, tonometry, fundus observations, and tamper-evident digital prescriptions.</p>
     </div>
 </div>

@@ -37,33 +37,47 @@
             aria-label="Close navigation"></button>
         <aside class="admin-sidebar" data-admin-sidebar>
             <div class="admin-sidebar-top">
-                <a class="brand" href="{{ route('admin.dashboard', [], false) }}"><span
+                <a class="brand" href="{{ $adminUser->staffHomeRoute() }}"><span
                         class="brand-mark"><i></i><i></i></span>M.O.A</a>
                 <button class="sidebar-close" type="button" data-close-admin-sidebar
                     aria-label="Close navigation">×</button>
             </div>
-            <a class="admin-profile-chip" href="{{ route('admin.profile') }}" style="text-decoration: none; color: inherit;" title="Manage your administrator profile">
-                <span class="patient-avatar"
-                    style="background: #9F652C; color: #fff;">{{ strtoupper(substr($adminUser->name, 0, 1)) }}</span>
-                <span>
-                    <strong>{{ $adminUser->name }}</strong>
-                    <span class="staff-role-badge">{{ ucfirst($adminUser->role) }}</span>
-                </span>
-            </a>
+            @if($adminUser->isAdmin())
+                <a class="admin-profile-chip" href="{{ route('admin.profile') }}"
+                    style="text-decoration: none; color: inherit;" title="Manage your administrator profile">
+                    <span class="patient-avatar"
+                        style="background: #9F652C; color: #fff;">{{ strtoupper(substr($adminUser->name, 0, 1)) }}</span>
+                    <span>
+                        <strong>{{ $adminUser->name }}</strong>
+                        <span class="staff-role-badge">{{ ucfirst($adminUser->role) }}</span>
+                    </span>
+                </a>
+            @else
+                <div class="admin-profile-chip">
+                    <span class="patient-avatar"
+                        style="background: #9F652C; color: #fff;">{{ strtoupper(substr($adminUser->name, 0, 1)) }}</span>
+                    <span>
+                        <strong>{{ $adminUser->name }}</strong>
+                        <span class="staff-role-badge">{{ ucfirst($adminUser->role) }}</span>
+                    </span>
+                </div>
+            @endif
             <nav class="patient-nav" aria-label="Clinic navigation">
-                <span class="patient-nav-label">Executive & Desk</span>
-                <a class="patient-nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}"
-                    href="{{ route('admin.dashboard') }}">
-                    <span class="nav-icon"><i class="bx bx-home"></i></span>Overview & KPIs
-                </a>
-                <a class="patient-nav-link {{ request()->routeIs('admin.queue') ? 'active' : '' }}"
-                    href="{{ route('admin.queue') }}">
-                    <span class="nav-icon"><i class="bx bx-list-ol"></i></span>Front-Desk & Queue
-                </a>
-                <a class="patient-nav-link {{ request()->routeIs('admin.live-queue') ? 'active' : '' }}"
-                    href="{{ route('admin.live-queue') }}" target="_blank">
-                    <span class="nav-icon"><i class="bx bx-calendar-plus"></i></span>Waiting Room Display
-                </a>
+                @if($adminUser->isReceptionist())
+                    <span class="patient-nav-label">Executive & Desk</span>
+                    <a class="patient-nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}"
+                        href="{{ route('admin.dashboard') }}">
+                        <span class="nav-icon"><i class="bx bx-home"></i></span>Overview & KPIs
+                    </a>
+                    <a class="patient-nav-link {{ request()->routeIs('admin.queue') ? 'active' : '' }}"
+                        href="{{ route('admin.queue') }}">
+                        <span class="nav-icon"><i class="bx bx-list-ol"></i></span>Front-Desk & Queue
+                    </a>
+                    <a class="patient-nav-link {{ request()->routeIs('admin.live-queue') ? 'active' : '' }}"
+                        href="{{ route('admin.live-queue') }}" target="_blank">
+                        <span class="nav-icon"><i class="bx bx-calendar-plus"></i></span>Waiting Room Display
+                    </a>
+                @endif
 
                 <span class="patient-nav-label patient-nav-label-spaced">Appointments</span>
                 <a class="patient-nav-link {{ request()->routeIs('admin.appointments.requests') ? 'active' : '' }}"
@@ -74,20 +88,24 @@
                     href="{{ route('admin.appointments.index', ['range' => 'today']) }}">
                     <span class="nav-icon"><i class="bx bx-calendar-check"></i></span>Awaiting Arrivals
                 </a>
+                @if($adminUser->isOptometrist())
+                    <a class="patient-nav-link {{ request()->routeIs('admin.appointments.follow-ups*') ? 'active' : '' }}"
+                        href="{{ route('admin.appointments.follow-ups') }}">
+                        <span class="nav-icon"><i class="bx bx-calendar-heart"></i></span>Follow-Ups
+                    </a>
+                @endif
 
-                <span class="patient-nav-label patient-nav-label-spaced">Clinical Modules</span>
-                <a class="patient-nav-link {{ request()->routeIs('admin.consultations.*') ? 'active' : '' }}"
-                    href="{{ route('admin.consultations.index') }}">
-                    <span class="nav-icon"><i class="bx bx-clipboard"></i></span>Consultations
-                </a>
-                <a class="patient-nav-link {{ request()->routeIs('admin.clinical') ? 'active' : '' }}"
-                    href="{{ route('admin.clinical') }}">
-                    <span class="nav-icon"><i class="bx bx-pulse"></i></span>EHR & Refraction
-                </a>
-                <a class="patient-nav-link {{ request()->routeIs('admin.scheduling') ? 'active' : '' }}"
-                    href="{{ route('admin.scheduling') }}">
-                    <span class="nav-icon"><i class="bx bx-calendar-event"></i></span>Master Scheduling
-                </a>
+                @if($adminUser->isOptometrist())
+                    <span class="patient-nav-label patient-nav-label-spaced">Clinical Modules</span>
+                    <a class="patient-nav-link {{ request()->routeIs('admin.consultations.*') ? 'active' : '' }}"
+                        href="{{ route('admin.consultations.index') }}">
+                        <span class="nav-icon"><i class="bx bx-clipboard"></i></span>Consultations
+                    </a>
+                    <a class="patient-nav-link {{ request()->routeIs('admin.clinical') ? 'active' : '' }}"
+                        href="{{ route('admin.clinical') }}">
+                        <span class="nav-icon"><i class="bx bx-pulse"></i></span>EHR Clinical Exams
+                    </a>
+                @endif
 
                 <span class="patient-nav-label patient-nav-label-spaced">Optical & Financial</span>
                 <a class="patient-nav-link {{ request()->routeIs('admin.dispensing') ? 'active' : '' }}"
@@ -113,12 +131,18 @@
                     <span class="nav-icon"><i class="bx bx-error-alt"></i></span>Inventory Alerts
                 </a>
 
-                @if($adminUser->isAdmin())
-                <span class="patient-nav-label patient-nav-label-spaced">Governance</span>
-                <a class="patient-nav-link {{ request()->routeIs('admin.staff.*') ? 'active' : '' }}"
-                    href="{{ route('admin.staff.index') }}">
-                    <span class="nav-icon"><i class="bx bx-shield-quarter"></i></span>Staff & Admins
-                </a>
+                @if($adminUser->isOptometrist())
+                    <span class="patient-nav-label patient-nav-label-spaced">Governance</span>
+                    <a class="patient-nav-link {{ request()->routeIs('admin.scheduling') ? 'active' : '' }}"
+                        href="{{ route('admin.scheduling') }}">
+                        <span class="nav-icon"><i class="bx bx-calendar-event"></i></span>Master Scheduling
+                    </a>
+                    @if($adminUser->isAdmin())
+                        <a class="patient-nav-link {{ request()->routeIs('admin.staff.*') ? 'active' : '' }}"
+                            href="{{ route('admin.staff.index') }}">
+                            <span class="nav-icon"><i class="bx bx-shield-quarter"></i></span>Staff & Admins
+                        </a>
+                    @endif
                 @endif
 
                 <span class="patient-nav-label patient-nav-label-spaced">Records</span>
@@ -140,10 +164,12 @@
                 </a>
             </nav>
             <div class="patient-sidebar-footer">
-                <a class="patient-nav-link {{ request()->routeIs('admin.profile') ? 'active' : '' }}"
-                    href="{{ route('admin.profile') }}">
-                    <span class="nav-icon"><i class="bx bx-user-circle"></i></span>My Profile
-                </a>
+                @if($adminUser->isAdmin())
+                    <a class="patient-nav-link {{ request()->routeIs('admin.profile') ? 'active' : '' }}"
+                        href="{{ route('admin.profile') }}">
+                        <span class="nav-icon"><i class="bx bx-user-circle"></i></span>My Profile
+                    </a>
+                @endif
                 <button class="patient-nav-link patient-logout-link" type="button" data-open-admin-logout>
                     <span class="nav-icon"><i class="bx bx-log-out"></i></span>Log out
                 </button>
@@ -153,7 +179,7 @@
             <header class="patient-mobile-header">
                 <button class="sidebar-toggle" type="button" data-open-admin-sidebar aria-label="Open navigation"><i
                         class="bx bx-menu"></i></button>
-                <a class="brand" href="{{ route('admin.dashboard', [], false) }}"><span
+                <a class="brand" href="{{ $adminUser->staffHomeRoute() }}"><span
                         class="brand-mark"><i></i><i></i></span>M.O.A</a>
                 <span class="patient-mobile-spacer"></span>
             </header>
@@ -180,8 +206,111 @@
         const autoGrowTextarea = (el) => { el.style.height = ''; if (!el.value) return; el.style.height = 'auto'; if (el.scrollHeight > 0) el.style.height = el.scrollHeight + 'px'; };
         document.querySelectorAll('[data-auto-grow]').forEach(autoGrowTextarea);
         document.addEventListener('input', (event) => { if (event.target.matches('[data-auto-grow]')) autoGrowTextarea(event.target); });
+
+        (() => {
+            const isBoundedNumberInput = (el) => el instanceof HTMLInputElement
+                && el.type === 'number'
+                && (el.min !== '' || el.max !== '');
+
+            const parseBound = (raw) => {
+                if (raw === '' || raw === null || raw === undefined) return null;
+                const parsed = Number(raw);
+                return Number.isNaN(parsed) ? null : parsed;
+            };
+
+            const getMaxDecimals = (el) => {
+                const step = (el.getAttribute('step') || '').trim();
+                if (step === 'any') return null;
+                if (step === '') return 0;
+                const dotIndex = step.indexOf('.');
+                return dotIndex === -1 ? 0 : (step.length - dotIndex - 1);
+            };
+
+            const ALLOWED_NAV_KEYS = new Set([
+                'Backspace', 'Delete', 'Tab', 'Enter', 'Escape',
+                'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End',
+            ]);
+
+            document.addEventListener('keydown', (event) => {
+                const el = event.target;
+                if (!isBoundedNumberInput(el)) return;
+                if (event.ctrlKey || event.metaKey || event.altKey || ALLOWED_NAV_KEYS.has(event.key)) return;
+
+                if (event.key === 'e' || event.key === 'E' || event.key === '+') {
+                    event.preventDefault();
+                    return;
+                }
+
+                const minVal = parseBound(el.min);
+                const maxVal = parseBound(el.max);
+                const maxDecimals = getMaxDecimals(el);
+
+                if (event.key === '-' && minVal !== null && minVal >= 0) {
+                    event.preventDefault();
+                    return;
+                }
+
+                if ((event.key === '.' || event.key === ',') && maxDecimals === 0) {
+                    event.preventDefault();
+                }
+            });
+
+            const clampBoundedNumberInput = (el, clampMinOnPositive) => {
+                if (!isBoundedNumberInput(el)) return;
+
+                let raw = el.value ?? '';
+                if (raw === '') {
+                    if (clampMinOnPositive && el.validity?.badInput) {
+                        el.value = '';
+                    }
+                    return;
+                }
+
+                const minVal = parseBound(el.min);
+                const maxVal = parseBound(el.max);
+                const maxDecimals = getMaxDecimals(el);
+
+                if (maxDecimals !== null) {
+                    const dotIdx = raw.indexOf('.');
+                    if (dotIdx !== -1) {
+                        if (maxDecimals === 0) {
+                            raw = raw.slice(0, dotIdx);
+                        } else if (raw.length - dotIdx - 1 > maxDecimals) {
+                            raw = raw.slice(0, dotIdx + 1 + maxDecimals);
+                        }
+                    }
+                }
+
+                const num = Number(raw);
+                if (Number.isNaN(num)) {
+                    el.value = '';
+                    return;
+                }
+
+                if (maxVal !== null && num > maxVal) {
+                    el.value = String(maxVal);
+                    return;
+                }
+
+                if (minVal !== null && num < minVal) {
+                    if (minVal <= 0 || num < 0 || clampMinOnPositive) {
+                        el.value = String(minVal);
+                        return;
+                    }
+                }
+
+                if (raw !== el.value) {
+                    el.value = raw;
+                }
+            };
+
+            document.addEventListener('input', (event) => clampBoundedNumberInput(event.target, false));
+            document.addEventListener('change', (event) => clampBoundedNumberInput(event.target, true));
+            document.addEventListener('blur', (event) => clampBoundedNumberInput(event.target, true), true);
+        })();
     </script>
     @include('partials.form-guard-modals')
+    @include('partials.single-session-guard')
     @stack('modals')
     @stack('scripts')
 </body>

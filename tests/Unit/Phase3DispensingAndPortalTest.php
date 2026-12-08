@@ -37,6 +37,7 @@ class Phase3DispensingAndPortalTest extends TestCase
     {
         $this->assertSame('ordered', LabOrder::STATUS_ORDERED);
         $this->assertSame('in_edging_coating', LabOrder::STATUS_IN_EDGING_COATING);
+        $this->assertSame('delivered_by_supplier', LabOrder::STATUS_DELIVERED_BY_SUPPLIER);
         $this->assertSame('quality_check', LabOrder::STATUS_QUALITY_CHECK);
         $this->assertSame('ready_for_pickup', LabOrder::STATUS_READY_FOR_PICKUP);
         $this->assertSame('dispensed', LabOrder::STATUS_DISPENSED);
@@ -317,9 +318,33 @@ class Phase3DispensingAndPortalTest extends TestCase
         $staffView->assertSee('Optometrist (Consultations, Clinical EHR, Examinations, Rx)');
         $staffView->assertDontSee('Doctor (Consultations');
         $staffView->assertDontSee('value="doctor"', false);
-        $staffView->assertSee('id="revoke-staff-modal"', false);
-        $staffView->assertSee('Revoke staff access?');
-        $staffView->assertDontSee("return confirm('Revoke staff privileges", false);
+        $staffView->assertDontSee('<option value="admin">', false);
+        $staffView->assertDontSee('Owner / Admin');
+        $staffView->assertSee('id="archive-staff-modal"', false);
+        $staffView->assertSee('id="restore-staff-modal"', false);
+        $staffView->assertSee('Archive this staff account?');
+        $staffView->assertDontSee('id="revoke-staff-modal"', false);
+
+        $originalAdmin = new User([
+            'name' => 'Dr. MOA',
+            'email' => User::ORIGINAL_ADMIN_EMAIL,
+            'role' => User::ROLE_ADMIN,
+        ]);
+        $originalAdmin->id = 100;
+
+        $originalStaffView = $this->actingAs($originalAdmin)->view('admin.staff', [
+            'staffMembers' => collect([$originalAdmin]),
+            'stats' => [
+                'total_staff' => 1,
+                'total_admins' => 1,
+                'total_clinical' => 0,
+                'total_reception' => 0,
+            ],
+            'currentUser' => $originalAdmin,
+        ]);
+
+        $originalStaffView->assertSee('<option value="admin">Admin', false);
+        $originalStaffView->assertDontSee('Owner / Admin');
     }
 
     public function test_downpayment_balance_pickup_notification_and_supplier_email_render_cleanly(): void
@@ -437,13 +462,15 @@ class Phase3DispensingAndPortalTest extends TestCase
             'pipelineCounts' => [
                 'ordered' => 0,
                 'in_edging_coating' => 0,
-                'quality_check' => 0,
+                'delivered_by_supplier' => 0,
                 'ready_for_pickup' => 1,
                 'dispensed' => 0,
             ],
             'selectedStatus' => null,
         ]);
         $labView->assertSee('Email Supplier');
+        $labView->assertSee('3. Delivered by Supplier');
+        $labView->assertSee('4. Ready for Patient Pickup');
         $labView->assertSee('Balance Due on Pickup: ₱5,000.00');
 
         \Illuminate\Support\Facades\Auth::logout();
@@ -452,5 +479,38 @@ class Phase3DispensingAndPortalTest extends TestCase
         $registerView->assertSee('id="shared_form_validation_modal"', false);
         $registerView->assertSee('id="shared_form_confirm_modal"', false);
         $registerView->assertSee('Confirm your account details');
+
+        $rxPrintView = $this->view('patient.prescriptions.print', [
+            'user' => $patient,
+            'patient' => $patient,
+            'prescription' => new \App\Models\Prescription([
+                'id' => 1,
+                'rx_type' => 'spectacle',
+                'issued_at' => now(),
+                'pd' => 63.0,
+            ]),
+            'odPrescription' => null,
+            'osPrescription' => null,
+        ]);
+        $rxPrintView->assertSee('Dancing+Script', false);
+        $rxPrintView->assertSee("font-family: 'Dancing Script'", false);
+        $rxPrintView->assertSeeInOrder(['<div class="seal-signature-line">', 'Dr. Manuelo O. Andot', '<div class="seal-doctor-name">', 'Dr. MOA'], false);
+
+        $drMoaRx = new \App\Models\Prescription([
+            'id' => 2,
+            'rx_type' => 'spectacle',
+            'issued_at' => now(),
+            'pd' => 63.0,
+        ]);
+        $drMoaRx->setRelation('doctor', new User(['name' => 'Dr. MOA', 'role' => User::ROLE_OPTOMETRIST]));
+
+        $drMoaPrintView = $this->view('patient.prescriptions.print', [
+            'user' => $patient,
+            'patient' => $patient,
+            'prescription' => $drMoaRx,
+            'odPrescription' => null,
+            'osPrescription' => null,
+        ]);
+        $drMoaPrintView->assertSeeInOrder(['<div class="seal-signature-line">', 'Dr. Manuelo O. Andot', '<div class="seal-doctor-name">', 'Dr. MOA'], false);
     }
 }

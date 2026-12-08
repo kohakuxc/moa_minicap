@@ -164,9 +164,33 @@ class AdminRestructureAndPosTest extends TestCase
             'is_active' => true,
         ]);
 
-        // Reject insufficient cash tendered (mandatory consultation fee 1500 + 500 service = 2000)
+        $frame = Frame::create([
+            'sku' => 'FRM-GCASH-01',
+            'brand' => 'Komorebi',
+            'model_name' => 'Aki',
+            'color' => 'black',
+            'gender' => 'unisex',
+            'eye_size' => 50,
+            'bridge_size' => 19,
+            'temple_length' => 145,
+            'retail_price' => 2500.00,
+            'stock_quantity' => 5,
+            'reorder_threshold' => 2,
+            'is_active' => true,
+        ]);
+
+        // Reject insufficient cash tendered (mandatory consultation fee 1500 + 500 service + 2500 frame + 6000 lens)
         $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
             'patient_id' => $patient->id,
+            'frame_ids' => [$frame->id],
+            'custom_lens_enabled' => '1',
+            'custom_lens_description' => '1.60 High-Index AR',
+            'custom_lens_price' => 6000.00,
+            'send_to_lab' => '1',
+            'supplier_email' => 'lab@example.com',
+            'lab_vendor' => 'External Lens Supplier',
+            'lab_notes' => 'Fit lens to frame.',
+            'payment_plan' => 'full',
             'payment_method' => 'cash',
             'cash_tendered' => 500.00,
         ])->assertSessionHasErrors('cash_tendered');
@@ -175,6 +199,15 @@ class AdminRestructureAndPosTest extends TestCase
         $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
             'patient_id' => $patient->id,
             'service_ids' => [$service->id],
+            'frame_ids' => [$frame->id],
+            'custom_lens_enabled' => '1',
+            'custom_lens_description' => '1.60 High-Index AR',
+            'custom_lens_price' => 6000.00,
+            'send_to_lab' => '1',
+            'supplier_email' => 'lab@example.com',
+            'lab_vendor' => 'External Lens Supplier',
+            'lab_notes' => 'Fit lens to frame.',
+            'payment_plan' => 'full',
             'payment_method' => 'cash',
             'cash_tendered' => 200.00,
         ])->assertSessionHasErrors('cash_tendered');
@@ -183,6 +216,15 @@ class AdminRestructureAndPosTest extends TestCase
         $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
             'patient_id' => $patient->id,
             'service_ids' => [$service->id],
+            'frame_ids' => [$frame->id],
+            'custom_lens_enabled' => '1',
+            'custom_lens_description' => '1.60 High-Index AR',
+            'custom_lens_price' => 6000.00,
+            'send_to_lab' => '1',
+            'supplier_email' => 'lab@example.com',
+            'lab_vendor' => 'External Lens Supplier',
+            'lab_notes' => 'Fit lens to frame.',
+            'payment_plan' => 'full',
             'payment_method' => 'gcash',
         ])->assertSessionHasErrors('gcash_reference_number');
 
@@ -191,6 +233,15 @@ class AdminRestructureAndPosTest extends TestCase
         $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
             'patient_id' => $patient->id,
             'service_ids' => [$service->id],
+            'frame_ids' => [$frame->id],
+            'custom_lens_enabled' => '1',
+            'custom_lens_description' => '1.60 High-Index AR',
+            'custom_lens_price' => 6000.00,
+            'send_to_lab' => '1',
+            'supplier_email' => 'lab@example.com',
+            'lab_vendor' => 'External Lens Supplier',
+            'lab_notes' => 'Fit lens to frame.',
+            'payment_plan' => 'full',
             'payment_method' => 'gcash',
             'gcash_reference_number' => '0024812941823',
             'gcash_sender_name' => 'Carlos Mendoza',
@@ -198,7 +249,7 @@ class AdminRestructureAndPosTest extends TestCase
             'gcash_amount' => 500.00,
             'gcash_paid_at' => 'Dec 04, 2026 2:15 PM',
             'gcash_receipt' => $screenshot,
-        ])->assertRedirect();
+        ])->assertRedirect(route('admin.lab-orders'));
 
         $invoice = Invoice::where('gcash_reference_number', '0024812941823')->firstOrFail();
         $this->assertSame('gcash', $invoice->payment_method);
@@ -344,5 +395,161 @@ class AdminRestructureAndPosTest extends TestCase
         $refreshedBooking = $this->actingAs($patient)->get('/appointments/create');
         $refreshedBooking->assertOk();
         $refreshedBooking->assertSee('Dr. Mateo Reyes');
+    }
+
+    public function test_pos_clinic_services_only_allows_single_selection_at_a_time(): void
+    {
+        $receptionist = $this->createVerifiedUser(User::ROLE_RECEPTIONIST);
+        $patient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Single Service Patient']);
+
+        $svcOne = ClinicService::create([
+            'name' => 'Color Vision',
+            'slug' => 'color-vision-test',
+            'category' => 'clinical',
+            'duration_minutes' => 20,
+            'fee' => 0.00,
+            'is_active' => true,
+        ]);
+
+        $svcTwo = ClinicService::create([
+            'name' => 'Depth Perception',
+            'slug' => 'depth-perception-test',
+            'category' => 'clinical',
+            'duration_minutes' => 20,
+            'fee' => 0.00,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($receptionist)->get('/admin/dispensing')
+            ->assertOk()
+            ->assertSee('onchange="onServiceCheckChange(this)"', false)
+            ->assertSee('(optional; select one at a time, no separate fee)');
+
+        $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
+            'patient_id' => $patient->id,
+            'service_ids' => [$svcOne->id, $svcTwo->id],
+            'payment_method' => 'cash',
+            'cash_tendered' => 1500.00,
+        ])->assertSessionHasErrors('service_ids');
+    }
+
+    public function test_pos_checkout_requires_frame_specialty_lens_and_supplier_dispatch_fields(): void
+    {
+        $receptionist = $this->createVerifiedUser(User::ROLE_RECEPTIONIST);
+        $patient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Required Fields Patient']);
+
+        $this->actingAs($receptionist)->get('/admin/dispensing')
+            ->assertOk()
+            ->assertSee("flagMissing(frameSelects[0], 'Eyewear Frame from Inventory')", false)
+            ->assertSee("flagMissing(customLensToggle, 'Order Specialty Prescription Lens from Supplier')", false)
+            ->assertSee("flagMissing(lensDesc, 'Lens Specs & Quote Notes')", false)
+            ->assertSee("flagMissing(lensPrice, 'Quoted Lens Price (min ₱6,000)')", false)
+            ->assertSee("flagMissing(sendToLabCheck, 'Dispatch Frame & Lens Request to Supplier')", false)
+            ->assertSee("flagMissing(supplierEmail, 'Supplier Email (Direct Request)')", false)
+            ->assertSee("flagMissing(labVendor, 'Lab / Supplier Facility Name')", false)
+            ->assertSee("flagMissing(labNotes, 'Fabrication & Frame-Fitting Notes')", false);
+
+        $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
+            'patient_id' => $patient->id,
+            'payment_method' => 'cash',
+            'cash_tendered' => 15000.00,
+        ])->assertSessionHasErrors([
+            'custom_lens_enabled',
+            'custom_lens_description',
+            'custom_lens_price',
+            'send_to_lab',
+            'supplier_email',
+            'lab_vendor',
+            'lab_notes',
+        ]);
+
+        $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
+            'patient_id' => $patient->id,
+            'custom_lens_enabled' => '1',
+            'custom_lens_description' => '1.67 High-Index AR',
+            'custom_lens_price' => 6000.00,
+            'send_to_lab' => '1',
+            'supplier_email' => 'lab@example.com',
+            'lab_vendor' => 'External Lens Supplier',
+            'lab_notes' => 'Fit Rx lens into clinic frame.',
+            'payment_method' => 'cash',
+            'cash_tendered' => 15000.00,
+        ])->assertSessionHasErrors('frame_ids');
+    }
+
+    public function test_payments_flash_autoprint_receipt_and_render_monochrome_black_and_white_receipt(): void
+    {
+        $receptionist = User::factory()->create(['role' => User::ROLE_RECEPTIONIST, 'email_verified_at' => now()]);
+        $patient = User::factory()->create(['role' => User::ROLE_PATIENT, 'name' => 'Receipt Patient', 'email_verified_at' => now()]);
+
+        $frame = Frame::create([
+            'sku' => 'FRM-RCP-001',
+            'brand' => 'MOA Optical',
+            'model_name' => 'Classic Tortoise',
+            'retail_price' => 4000.00,
+            'cost_price' => 2000.00,
+            'stock_quantity' => 5,
+            'reorder_threshold' => 1,
+            'is_active' => true,
+        ]);
+
+        // 1. POS Checkout (50% down-payment via cash)
+        $checkout = $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
+            'patient_id' => $patient->id,
+            'frame_ids' => [$frame->id],
+            'custom_lens_enabled' => '1',
+            'custom_lens_description' => '1.60 Polycarbonate AR',
+            'custom_lens_price' => 6000.00,
+            'send_to_lab' => '1',
+            'supplier_email' => 'lab@example.com',
+            'lab_vendor' => 'External Lens Supplier',
+            'lab_notes' => 'Edge for Classic Tortoise.',
+            'payment_plan' => 'down_payment',
+            'payment_method' => 'cash',
+            'cash_tendered' => 6000.00,
+        ]);
+
+        $checkout->assertRedirect(route('admin.lab-orders'));
+        $checkout->assertSessionHas('receipt_url');
+
+        $invoice = Invoice::latest('id')->firstOrFail();
+        $expectedReceiptUrl = route('admin.billing.receipt', ['invoice' => $invoice, 'autoprint' => 1]);
+        $checkout->assertSessionHas('receipt_url', $expectedReceiptUrl);
+
+        // Lab orders banner after redirect renders Print Receipt link + auto-open script
+        $this->actingAs($receptionist)
+            ->withSession([
+                'success' => 'Billing complete!',
+                'receipt_url' => $expectedReceiptUrl,
+                'receipt_invoice_number' => $invoice->invoice_number,
+            ])
+            ->get('/admin/lab-orders')
+            ->assertOk()
+            ->assertSee('Print Receipt')
+            ->assertSee($expectedReceiptUrl, false);
+
+        // Printable receipt uses pure white background (#ffffff), black text (#000000), and window.print()
+        $receiptView = $this->actingAs($receptionist)->get($expectedReceiptUrl);
+        $receiptView->assertOk()
+            ->assertSee('Official Receipt')
+            ->assertSee($invoice->invoice_number)
+            ->assertSee('Receipt Patient')
+            ->assertSee('background: #ffffff;')
+            ->assertSee('color: #000000;')
+            ->assertSee('window.print()', false);
+
+        // 2. Remaining 50% balance settlement in Billing also flashes autoprint receipt_url
+        $balanceResponse = $this->actingAs($receptionist)->post("/admin/billing/{$invoice->id}/collect-balance", [
+            'payment_method' => 'cash',
+            'cash_tendered' => $invoice->remainingBalance(),
+        ]);
+
+        $balanceResponse->assertRedirect()
+            ->assertSessionHas('receipt_url', $expectedReceiptUrl);
+
+        $this->actingAs($receptionist)->get(route('admin.billing.receipt', $invoice))
+            ->assertOk()
+            ->assertSee('PAID')
+            ->assertSee('Balance Settlement');
     }
 }

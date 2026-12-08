@@ -181,7 +181,7 @@
             <div class="prescription-form-grid">
                 <label>Eye<select name="eye" required><option value="OD">OD · Right</option><option value="OS">OS · Left</option></select></label>
                 <label>Type<select name="rx_type"><option value="spectacle">Spectacle</option><option value="contact_lens">Contact Lens</option></select></label>
-                <label>Sphere<input type="number" step="0.25" name="sphere"></label>
+                <label>Sphere<input type="number" step="0.25" min="-30" max="30" name="sphere"></label>
                 <label>Cylinder<input type="number" step="0.25" min="-30" max="0" name="cylinder"></label>
                 <label>Axis<input type="number" name="axis" min="0" max="180"></label>
                 <label>Add<input type="number" step="0.25" min="0" max="10" name="add"></label>

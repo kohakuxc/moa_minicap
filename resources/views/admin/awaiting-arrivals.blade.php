@@ -16,10 +16,18 @@
                 <span class="arrivals-count-chip">{{ $counts['requested'] }}</span>
             @endif
         </a>
-        <a href="{{ route('admin.queue') }}" class="button button-teal arrivals-btn-solid">
-            <i class="bx bx-list-ol"></i>
-            <span>Front-Desk Queue</span>
-        </a>
+        @if(auth()->user()->isOptometrist())
+            <a href="{{ route('admin.appointments.follow-ups') }}" class="button arrivals-btn-outline">
+                <i class="bx bx-calendar-heart"></i>
+                <span>Follow-Ups</span>
+            </a>
+        @endif
+        @if(auth()->user()->isReceptionist())
+            <a href="{{ route('admin.queue') }}" class="button button-teal arrivals-btn-solid">
+                <i class="bx bx-list-ol"></i>
+                <span>Front-Desk Queue</span>
+            </a>
+        @endif
     </div>
 </div>
 
@@ -102,6 +110,7 @@
                 <span>Status</span>
                 <select name="status">
                     <option value="">All Accepted</option>
+                    <option value="arrived" @selected($statusFilter === 'arrived')>Arrived (Waiting Room)</option>
                     <option value="confirmed" @selected($statusFilter === 'confirmed')>Confirmed</option>
                     <option value="rescheduled" @selected($statusFilter === 'rescheduled')>Rescheduled</option>
                 </select>
@@ -161,7 +170,11 @@
                                         @endif
                                     </h3>
                                     <span class="record-status status-{{ $appointment->status }}">
-                                        {{ ucfirst(str_replace('_', ' ', $appointment->status)) }}
+                                        @if($appointment->status === 'arrived')
+                                            Arrived &middot; Waiting Room{{ $appointment->check_in_token ? ' (' . $appointment->check_in_token . ')' : '' }}
+                                        @else
+                                            {{ ucfirst(str_replace('_', ' ', $appointment->status)) }}
+                                        @endif
                                     </span>
                                 </div>
 
@@ -175,6 +188,9 @@
                                 <div class="arrival-contact-row">
                                     <span><i class="bx bx-phone"></i> {{ $appointment->user?->phone ?: 'No phone' }}</span>
                                     <span><i class="bx bx-envelope"></i> {{ $appointment->user?->email ?: 'No email' }}</span>
+                                    @if($appointment->created_at)
+                                        <span><i class="bx bx-time-five"></i> Booked {{ $appointment->created_at->copy()->timezone(\App\Support\BookingRules::TIMEZONE)->format('M j, Y · g:i A') }}</span>
+                                    @endif
                                 </div>
 
                                 @if($appointment->notes || $appointment->reason || $appointment->digitalIntake)
@@ -206,9 +222,19 @@
 
                             <div class="arrival-actions-col">
                                 @if($appointment->user)
+                                    @if($appointment->status !== 'arrived')
+                                        <form method="POST" action="{{ route('admin.queue.arrive', $appointment) }}" style="margin: 0;">
+                                            @csrf
+                                            <button type="submit" class="button arrival-btn-arrive" title="Brand patient as Arrived and place in Waiting Room">
+                                                <i class="bx bx-user-check"></i>
+                                                <span>Mark Arrived</span>
+                                            </button>
+                                        </form>
+                                    @endif
                                     <form method="POST" action="{{ route('admin.queue.check-in', $appointment) }}" style="margin: 0;">
                                         @csrf
-                                        <button type="submit" class="button button-teal arrival-btn-checkin">
+                                        <button type="submit" class="button button-teal arrival-btn-checkin"
+                                            title="{{ auth()->user()->isOptometrist() ? 'Move to In Consultation and open Consultation Form' : 'Add to Waiting Room and open Front-Desk Queue' }}">
                                             <i class="bx bx-log-in-circle"></i>
                                             <span>Check In</span>
                                         </button>
@@ -237,6 +263,7 @@
                                         <span>Status</span>
                                         <select name="status" data-arrival-status>
                                             <option value="confirmed" @selected(($isDrawerOpen ? old('status') : $appointment->status) === 'confirmed')>Confirmed</option>
+                                            <option value="arrived" @selected(($isDrawerOpen ? old('status') : $appointment->status) === 'arrived')>Arrived (Waiting Room)</option>
                                             <option value="rescheduled" @selected(($isDrawerOpen ? old('status') : $appointment->status) === 'rescheduled')>Rescheduled</option>
                                             <option value="no_show" @selected(($isDrawerOpen ? old('status') : $appointment->status) === 'no_show')>No-Show</option>
                                             <option value="cancelled" @selected(($isDrawerOpen ? old('status') : $appointment->status) === 'cancelled')>Cancelled</option>

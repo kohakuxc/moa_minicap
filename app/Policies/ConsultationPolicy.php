@@ -9,22 +9,22 @@ class ConsultationPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->isStaff();
+        return $user->isOptometrist();
     }
 
     public function view(User $user, Consultation $consultation): bool
     {
-        return $user->isStaff();
+        return $user->isOptometrist();
     }
 
     public function create(User $user): bool
     {
-        return $user->isStaff();
+        return $user->isOptometrist();
     }
 
     public function update(User $user, Consultation $consultation): bool
     {
-        return $user->isStaff();
+        return $user->isOptometrist();
     }
 
     public function completeClinical(User $user): bool

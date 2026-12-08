@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Appointment;
 use App\Models\ClinicService;
+use App\Models\Frame;
 use App\Models\QueueTicket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -84,6 +85,8 @@ class PatientCompletedAppointmentTest extends TestCase
         $upcoming->assertOk();
         $upcoming->assertSee('Comprehensive Eye Exam');
         $upcoming->assertSee('Cancel');
+        $upcoming->assertSee('data-patient-cancel-modal', false);
+        $upcoming->assertDontSee('class="cancel-details"', false);
     }
 
     public function test_dispensing_checkout_marks_linked_appointment_as_completed(): void
@@ -120,11 +123,35 @@ class PatientCompletedAppointmentTest extends TestCase
             'check_in_time' => now(),
         ]);
 
+        $frame = Frame::create([
+            'sku' => 'FRM-APPT-01',
+            'brand' => 'Komorebi',
+            'model_name' => 'Sora',
+            'color' => 'gold',
+            'gender' => 'unisex',
+            'eye_size' => 50,
+            'bridge_size' => 20,
+            'temple_length' => 145,
+            'retail_price' => 2500.00,
+            'stock_quantity' => 5,
+            'reorder_threshold' => 2,
+            'is_active' => true,
+        ]);
+
         $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
             'patient_id' => $patient->id,
             'service_ids' => [$service->id],
+            'frame_ids' => [$frame->id],
+            'custom_lens_enabled' => '1',
+            'custom_lens_description' => '1.67 High-Index AR',
+            'custom_lens_price' => 6000.00,
+            'send_to_lab' => '1',
+            'supplier_email' => 'lab@example.com',
+            'lab_vendor' => 'External Lens Supplier',
+            'lab_notes' => 'Fit lens into Komorebi Sora frame.',
+            'payment_plan' => 'full',
             'payment_method' => 'cash',
-            'cash_tendered' => 2500.00,
+            'cash_tendered' => 11000.00,
         ])->assertRedirect();
 
         $this->assertSame(QueueTicket::STATUS_COMPLETED, $ticket->fresh()->status);

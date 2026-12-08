@@ -10,10 +10,25 @@ class LabOrder extends Model
 {
     public const STATUS_ORDERED = 'ordered';
     public const STATUS_IN_EDGING_COATING = 'in_edging_coating';
+    public const STATUS_DELIVERED_BY_SUPPLIER = 'delivered_by_supplier';
     public const STATUS_QUALITY_CHECK = 'quality_check';
     public const STATUS_READY_FOR_PICKUP = 'ready_for_pickup';
     public const STATUS_DISPENSED = 'dispensed';
     public const STATUS_CANCELLED = 'cancelled';
+
+    public function statusLabel(?string $status = null): string
+    {
+        return match ($status ?? $this->status) {
+            self::STATUS_ORDERED => 'Ordered',
+            self::STATUS_IN_EDGING_COATING => 'In Edging & Coating',
+            self::STATUS_DELIVERED_BY_SUPPLIER => 'Delivered by Supplier',
+            self::STATUS_QUALITY_CHECK => 'Quality Check',
+            self::STATUS_READY_FOR_PICKUP => 'Ready for Patient Pickup',
+            self::STATUS_DISPENSED => 'Dispensed to Patient',
+            self::STATUS_CANCELLED => 'Cancelled',
+            default => ucfirst(str_replace('_', ' ', (string) ($status ?? $this->status))),
+        };
+    }
 
     protected $fillable = [
         'order_number',

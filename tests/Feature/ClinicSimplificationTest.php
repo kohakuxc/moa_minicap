@@ -25,13 +25,13 @@ class ClinicSimplificationTest extends TestCase
         $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
     }
 
-    private function createVerifiedStaff(string $role): User
+    private function createVerifiedStaff(string $role, array $overrides = []): User
     {
-        return User::factory()->create([
+        return User::factory()->create(array_merge([
             'role' => $role,
             'email_verified_at' => now(),
             'profile_completed_at' => now(),
-        ]);
+        ], $overrides));
     }
 
     private function createVerifiedPatient(): User
@@ -118,7 +118,9 @@ class ClinicSimplificationTest extends TestCase
             'payment_method' => 'cash',
             'cash_tendered' => 13500.00,
             'send_to_lab' => '1',
+            'supplier_email' => 'edging@example.com',
             'lab_vendor' => 'In-House Edging',
+            'lab_notes' => 'Edge and mount quoted lenses into selected frame.',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('invoices', [
@@ -218,12 +220,15 @@ class ClinicSimplificationTest extends TestCase
         ]);
 
         // Receptionist can view and update lab orders
-        $this->actingAs($receptionist)->get('/admin/lab-orders')->assertOk();
+        $this->actingAs($receptionist)->get('/admin/lab-orders')
+            ->assertOk()
+            ->assertSee('3. Delivered by Supplier')
+            ->assertSee('4. Ready for Patient Pickup');
         $this->actingAs($receptionist)->patch("/admin/lab-orders/{$labOrder->id}/status", [
-            'status' => LabOrder::STATUS_QUALITY_CHECK,
+            'status' => LabOrder::STATUS_DELIVERED_BY_SUPPLIER,
         ])->assertRedirect();
 
-        $this->assertSame(LabOrder::STATUS_QUALITY_CHECK, $labOrder->fresh()->status);
+        $this->assertSame(LabOrder::STATUS_DELIVERED_BY_SUPPLIER, $labOrder->fresh()->status);
 
         // Optometrist cannot manage inventory catalog stock, but CAN create & update lab orders
         $this->actingAs($optometrist)->post('/admin/dispensing/frames', [
@@ -249,11 +254,37 @@ class ClinicSimplificationTest extends TestCase
 
         $this->assertSame(LabOrder::STATUS_READY_FOR_PICKUP, $labOrder->fresh()->status);
 
-        // Staff governance excludes optician role
-        $staffPage = $this->actingAs($admin)->get('/admin/staff');
-        $staffPage->assertOk();
-        $staffPage->assertDontSee('value="optician"', false);
-        $staffPage->assertDontSee('Optical Dispensing');
+        // Original Admin sees Admin role option and can add another Admin; non-original Admin cannot
+        $originalAdmin = $this->createVerifiedStaff(User::ROLE_ADMIN, [
+            'name' => 'Dr. MOA',
+            'email' => User::ORIGINAL_ADMIN_EMAIL,
+        ]);
+
+        $originalStaffPage = $this->actingAs($originalAdmin)->get('/admin/staff');
+        $originalStaffPage->assertOk();
+        $originalStaffPage->assertDontSee('value="optician"', false);
+        $originalStaffPage->assertSee('<option value="admin">', false);
+        $originalStaffPage->assertDontSee('Owner / Admin');
+        $originalStaffPage->assertDontSee('Optical Dispensing');
+        $originalStaffPage->assertSee($originalAdmin->email);
+
+        $this->actingAs($originalAdmin)->post('/admin/staff', [
+            'name' => 'Co-Admin Account',
+            'email' => 'coadmin@moa.test',
+            'role' => User::ROLE_ADMIN,
+            'password' => 'Password123!',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'coadmin@moa.test',
+            'role' => User::ROLE_ADMIN,
+        ]);
+
+        // Secondary Admin does NOT see Admin role option and cannot add/promote another Admin
+        $secondaryStaffPage = $this->actingAs($admin)->get('/admin/staff');
+        $secondaryStaffPage->assertOk();
+        $secondaryStaffPage->assertDontSee('<option value="admin">', false);
+        $secondaryStaffPage->assertDontSee('Owner / Admin');
 
         $this->actingAs($admin)->post('/admin/staff', [
             'name' => 'Rejected Optician',
@@ -261,22 +292,94 @@ class ClinicSimplificationTest extends TestCase
             'role' => 'optician',
             'password' => 'Password123!',
         ])->assertSessionHasErrors('role');
+
+        $this->actingAs($admin)->post('/admin/staff', [
+            'name' => 'Rejected Secondary Admin',
+            'email' => 'rejected.admin@moa.test',
+            'role' => User::ROLE_ADMIN,
+            'password' => 'Password123!',
+        ])->assertSessionHasErrors('role');
+
+        $this->actingAs($admin)->patch("/admin/staff/{$receptionist->id}", [
+            'name' => $receptionist->name,
+            'email' => $receptionist->email,
+            'role' => User::ROLE_ADMIN,
+        ])->assertSessionHasErrors('role');
+
+        // Archiving disables login and clinic access while preserving account for restore
+        $this->actingAs($originalAdmin)->patch("/admin/staff/{$optometrist->id}/archive")
+            ->assertRedirect();
+
+        $archivedOptometrist = $optometrist->fresh();
+        $this->assertNotNull($archivedOptometrist->archived_at);
+        $this->assertFalse($archivedOptometrist->isStaff());
+
+        \Illuminate\Support\Facades\Auth::logout();
+
+        $this->postJson('/auth/login', [
+            'email' => $optometrist->email,
+            'password' => 'password',
+            'login_portal' => 'staff',
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors('email');
+
+        $staffWithArchived = $this->actingAs($originalAdmin)->get('/admin/staff');
+        $staffWithArchived->assertOk()
+            ->assertSee('Archived staff accounts (1)')
+            ->assertSee('Restore Account');
+
+        $this->actingAs($originalAdmin)->patch("/admin/staff/{$optometrist->id}/restore")
+            ->assertRedirect();
+
+        $restoredOptometrist = $optometrist->fresh();
+        $this->assertNull($restoredOptometrist->archived_at);
+        $this->assertTrue($restoredOptometrist->isStaff());
     }
 
     public function test_scheduling_and_queue_omit_exam_suites_and_room_inputs(): void
     {
+        $optometrist = $this->createVerifiedStaff(User::ROLE_OPTOMETRIST);
         $receptionist = $this->createVerifiedStaff(User::ROLE_RECEPTIONIST);
         $patient = $this->createVerifiedPatient();
 
-        $schedulingPage = $this->actingAs($receptionist)->get('/admin/scheduling');
+        $this->actingAs($receptionist)->get('/admin/scheduling')->assertForbidden();
+        $this->actingAs($receptionist)->get('/admin/consultations')->assertForbidden();
+        $this->actingAs($receptionist)->get('/admin/clinical')->assertForbidden();
+        $this->actingAs($receptionist)->get('/admin/staff')->assertForbidden();
+        $this->actingAs($receptionist)->get('/admin/profile')->assertForbidden();
+
+        // Optometrist cannot access Executive & Desk routes or see them in the sidebar
+        $this->actingAs($optometrist)->get('/admin')->assertForbidden();
+        $this->actingAs($optometrist)->get('/admin/queue')->assertForbidden();
+        $this->actingAs($optometrist)->get('/admin/live-queue')->assertForbidden();
+        $this->actingAs($optometrist)->post('/admin/recalls/trigger')->assertForbidden();
+
+        $schedulingPage = $this->actingAs($optometrist)->get('/admin/scheduling');
         $schedulingPage->assertOk();
         $schedulingPage->assertDontSee('Exam suites & diagnostic stations');
         $schedulingPage->assertDontSee('Room 1 - Comprehensive Refraction Suite');
+        $schedulingPage->assertSeeInOrder(['Governance', 'Master Scheduling']);
+        $schedulingPage->assertDontSee('Executive & Desk', false);
+        $schedulingPage->assertDontSee('Overview & KPIs', false);
+        $schedulingPage->assertDontSee('Front-Desk & Queue', false);
+        $schedulingPage->assertDontSee('Waiting Room Display');
+        $schedulingPage->assertDontSee('Staff & Admins', false);
 
         $queuePage = $this->actingAs($receptionist)->get('/admin/queue');
         $queuePage->assertOk();
         $queuePage->assertDontSee('Assigned Exam Room / Station');
         $queuePage->assertDontSee('name="assigned_room"', false);
+        $queuePage->assertSee('Overview & KPIs', false)
+            ->assertSee('Pending Requests')
+            ->assertSee('Awaiting Arrivals')
+            ->assertSee('Dispensing & POS', false)
+            ->assertSee('Inventory & Stock', false)
+            ->assertSee('Patient Records')
+            ->assertDontSee('Clinical Modules')
+            ->assertDontSee('EHR Clinical Exams')
+            ->assertDontSee('Master Scheduling')
+            ->assertDontSee('Staff & Admins', false)
+            ->assertDontSee('My Profile');
 
         $service = ClinicService::create([
             'name' => 'Comprehensive Eye Exam',

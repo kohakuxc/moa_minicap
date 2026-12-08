@@ -39,8 +39,8 @@ class AppointmentController extends Controller
         ]);
 
         $doctor = ! empty($validated['doctor_id'])
-            ? User::find($validated['doctor_id'])
-            : User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR])->orderBy('name')->first();
+            ? User::active()->find($validated['doctor_id'])
+            : User::active()->whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR])->orderBy('name')->first();
 
         $startsAt = now()->parse($validated['starts_at']);
         $reason = BookingRules::unavailableReason($startsAt->copy()->setTimezone(config('app.timezone'))->toDateString(), null, $doctor?->id);
@@ -123,7 +123,7 @@ class AppointmentController extends Controller
                 throw ValidationException::withMessages(['starts_at' => BookingRules::unavailableReason($startsAt->toDateString()) ?? 'This date is fully booked.']);
             }
 
-            $conflict = Appointment::whereIn('status', ['requested', 'confirmed', 'in_progress'])
+            $conflict = Appointment::whereIn('status', BookingRules::ACTIVE_STATUSES)
                 ->where(function ($q) use ($doctor) {
                     if ($doctor) {
                         $q->where('doctor_id', $doctor->id);
@@ -201,8 +201,8 @@ class AppointmentController extends Controller
         $doctorId = $validated['doctor_id'] ?? null;
 
         $doctor = $doctorId
-            ? User::find($doctorId)
-            : User::whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR])->orderBy('name')->first();
+            ? User::active()->find($doctorId)
+            : User::active()->whereIn('role', [User::ROLE_OPTOMETRIST, User::ROLE_DOCTOR])->orderBy('name')->first();
 
         if ($reason = BookingRules::unavailableReason($date, null, $doctor?->id)) {
             return response()->json(['data' => [], 'reason' => $reason]);

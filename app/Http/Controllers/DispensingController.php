@@ -157,6 +157,7 @@ class DispensingController extends Controller
                     $svcLower = Str::lower(trim($svc->name));
                     if ($svcLower === $reasonLower || str_contains($reasonLower, $svcLower) || str_contains($svcLower, $reasonLower)) {
                         $preselectedServiceIds[] = (int) $svc->id;
+                        break;
                     }
                 }
             }
@@ -270,14 +271,14 @@ class DispensingController extends Controller
             'patient_id' => ['required', 'exists:users,id'],
             'prescription_id' => ['nullable', 'exists:prescriptions,id'],
             'service_id' => ['nullable', 'integer', 'exists:clinic_services,id'],
-            'service_ids' => ['nullable', 'array'],
+            'service_ids' => ['nullable', 'array', 'max:1'],
             'service_ids.*' => ['integer', 'exists:clinic_services,id'],
             'frame_id' => ['nullable', 'integer', 'exists:frames,id'],
             'frame_ids' => ['nullable', 'array'],
             'frame_ids.*' => ['integer', 'exists:frames,id'],
-            'custom_lens_enabled' => ['nullable', 'boolean'],
-            'custom_lens_description' => ['nullable', 'string', 'max:200', 'required_if:custom_lens_enabled,1'],
-            'custom_lens_price' => ['nullable', 'numeric', 'min:6000', 'required_if:custom_lens_enabled,1'],
+            'custom_lens_enabled' => ['accepted'],
+            'custom_lens_description' => ['required', 'string', 'max:200'],
+            'custom_lens_price' => ['required', 'numeric', 'min:6000'],
             'payment_plan' => ['nullable', 'string', 'in:full,down_payment'],
             'payment_method' => ['required', 'string', 'in:cash,gcash'],
             'cash_tendered' => ['nullable', 'numeric', 'min:0'],
@@ -287,12 +288,19 @@ class DispensingController extends Controller
             'gcash_amount' => ['nullable', 'numeric', 'min:0'],
             'gcash_paid_at' => ['nullable', 'string', 'max:100'],
             'gcash_receipt' => ReceiptImageHelper::validationRules(),
-            'send_to_lab' => ['nullable', 'boolean'],
+            'send_to_lab' => ['accepted'],
             'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
-            'supplier_email' => ['nullable', 'email', 'max:255'],
-            'lab_vendor' => ['nullable', 'string', 'max:120'],
-            'lab_notes' => ['nullable', 'string', 'max:1000'],
+            'supplier_email' => ['required', 'email', 'max:255'],
+            'lab_vendor' => ['required', 'string', 'max:120'],
+            'lab_notes' => ['required', 'string', 'max:1000'],
         ], [
+            'custom_lens_enabled.accepted' => 'Order Specialty Prescription Lens from Supplier is required.',
+            'custom_lens_description.required' => 'Lens Specs & Quote Notes is required.',
+            'custom_lens_price.required' => 'Quoted Lens Price (min ₱6,000) is required.',
+            'send_to_lab.accepted' => 'Dispatch Frame & Lens Request to Supplier is required.',
+            'supplier_email.required' => 'Supplier Email (Direct Request) is required.',
+            'lab_vendor.required' => 'Lab / Supplier Facility Name is required.',
+            'lab_notes.required' => 'Fabrication & Frame-Fitting Notes is required.',
             'gcash_reference_number.regex' => 'GCash Reference Number must contain numbers only.',
         ]);
 
@@ -308,6 +316,12 @@ class DispensingController extends Controller
             ->map(fn ($id) => (int) $id)
             ->filter()
             ->values();
+
+        if ($frameIds->isEmpty()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'frame_ids' => 'Please select an Eyewear Frame from Inventory.',
+            ]);
+        }
 
         $consultationFeeAmount = ClinicSetting::consultationFee();
         $includeConsultationFee = $consultationFeeAmount > 0;
@@ -574,7 +588,9 @@ class DispensingController extends Controller
             ? ' 50% down-payment (₱' . number_format((float) $invoice->total_paid, 2) . ') recorded; remaining pickup balance is ₱' . number_format($invoice->remainingBalance(), 2) . '.'
             : '';
 
-        return redirect()->route('admin.dispensing')
-            ->with('success', "Billing complete! Invoice #{$invoice->invoice_number} generated for {$patient->name}.{$paymentNote}{$supplierMailNotice}");
+        return redirect()->route($labOrder ? 'admin.lab-orders' : 'admin.dispensing')
+            ->with('success', "Billing complete! Invoice #{$invoice->invoice_number} generated for {$patient->name}.{$paymentNote}{$supplierMailNotice}")
+            ->with('receipt_url', route('admin.billing.receipt', ['invoice' => $invoice, 'autoprint' => 1]))
+            ->with('receipt_invoice_number', $invoice->invoice_number);
     }
 }

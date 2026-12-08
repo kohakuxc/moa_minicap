@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\ClinicService;
+use App\Models\Consultation;
 use App\Models\QueueTicket;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -97,46 +98,115 @@ class QueueController extends Controller
         return back()->with('success', "Walk-in ticket {$ticket->ticket_number} created for {$ticket->patient_name}.");
     }
 
-    public function checkInAppointment(Request $request, Appointment $appointment)
+    public function markArrived(Request $request, Appointment $appointment)
     {
-        Gate::authorize('manage', QueueTicket::class);
-
-        // Check if ticket already exists for this appointment
-        if ($appointment->queueTicket) {
-            return redirect()
-                ->route('admin.queue')
-                ->with('info', "Appointment already checked in as ticket {$appointment->queueTicket->ticket_number}.");
-        }
+        Gate::authorize('checkIn', QueueTicket::class);
 
         $patientName = $appointment->user?->name ?? 'Patient';
+        $ticket = $appointment->queueTicket;
 
-        $ticket = $this->runWithUniqueTicket('A', function (string $ticketNumber) use ($appointment, $patientName): QueueTicket {
-            $now = now();
+        if (! $ticket) {
+            $ticket = $this->runWithUniqueTicket('A', function (string $ticketNumber) use ($appointment, $patientName): QueueTicket {
+                return QueueTicket::create([
+                    'ticket_number' => $ticketNumber,
+                    'appointment_id' => $appointment->id,
+                    'patient_id' => $appointment->user_id,
+                    'patient_name' => $patientName,
+                    'service_id' => $appointment->service_id,
+                    'status' => QueueTicket::STATUS_WAITING,
+                    'check_in_time' => now(),
+                ]);
+            });
+        }
 
-            $ticket = QueueTicket::create([
-                'ticket_number' => $ticketNumber,
-                'appointment_id' => $appointment->id,
-                'patient_id' => $appointment->user_id,
-                'patient_name' => $patientName,
-                'service_id' => $appointment->service_id,
-                'status' => QueueTicket::STATUS_WAITING,
-                'check_in_time' => $now,
+        if (! in_array($appointment->status, ['in_progress', 'completed'], true)) {
+            $appointment->update([
+                'status' => 'arrived',
+                'check_in_token' => $ticket->ticket_number,
             ]);
+        }
 
+        AuditLog::record($request->user(), 'appointment.marked_arrived', $appointment);
+
+        return back()->with('success', "{$patientName} marked as Arrived and placed in the Waiting Room ({$ticket->ticket_number}).");
+    }
+
+    public function checkInAppointment(Request $request, Appointment $appointment)
+    {
+        Gate::authorize('checkIn', QueueTicket::class);
+
+        $patientName = $appointment->user?->name ?? 'Patient';
+        $startsConsultation = $request->user()->isOptometrist();
+        $now = now();
+
+        $ticket = $appointment->queueTicket;
+
+        if (! $ticket) {
+            $ticket = $this->runWithUniqueTicket('A', function (string $ticketNumber) use ($appointment, $patientName, $startsConsultation, $now): QueueTicket {
+                return QueueTicket::create([
+                    'ticket_number' => $ticketNumber,
+                    'appointment_id' => $appointment->id,
+                    'patient_id' => $appointment->user_id,
+                    'patient_name' => $patientName,
+                    'service_id' => $appointment->service_id,
+                    'status' => $startsConsultation ? QueueTicket::STATUS_IN_CONSULTATION : QueueTicket::STATUS_WAITING,
+                    'check_in_time' => $now,
+                    'called_at' => $startsConsultation ? $now : null,
+                ]);
+            });
+        } elseif ($startsConsultation && $ticket->status === QueueTicket::STATUS_WAITING) {
+            $ticket->update([
+                'status' => QueueTicket::STATUS_IN_CONSULTATION,
+                'called_at' => $ticket->called_at ?? $now,
+            ]);
+        }
+
+        if ($startsConsultation) {
             $appointment->update([
                 'status' => 'in_progress',
-                'checked_in_at' => $now,
-                'check_in_token' => $ticketNumber,
+                'checked_in_at' => $appointment->checked_in_at ?? $now,
+                'check_in_token' => $ticket->ticket_number,
             ]);
 
-            return $ticket;
-        });
+            AuditLog::record($request->user(), 'appointment.checked_in', $appointment);
 
-        AuditLog::record($request->user(), 'appointment.checked_in', $appointment);
+            $existingConsultation = Consultation::query()
+                ->where(function ($query) use ($ticket): void {
+                    $query->where('queue_ticket_id', $ticket->id);
+                    if ($ticket->appointment_id) {
+                        $query->orWhere('appointment_id', $ticket->appointment_id);
+                    }
+                })
+                ->latest('id')
+                ->first();
+
+            if ($existingConsultation) {
+                return redirect()
+                    ->route('admin.consultations.show', $existingConsultation)
+                    ->with('success', "Checked in {$patientName} ({$ticket->ticket_number}) — resumed consultation.");
+            }
+
+            return redirect()
+                ->route('admin.consultations.index', array_filter([
+                    'queue_ticket_id' => $ticket->id,
+                    'patient_id' => $ticket->patient_id,
+                    'appointment_id' => $ticket->appointment_id,
+                ]))
+                ->with('success', "Checked in {$patientName} ({$ticket->ticket_number}) — moved from Waiting Room to In Consultation.");
+        }
+
+        if (! in_array($appointment->status, ['in_progress', 'completed'], true)) {
+            $appointment->update([
+                'status' => 'arrived',
+                'check_in_token' => $ticket->ticket_number,
+            ]);
+        }
+
+        AuditLog::record($request->user(), 'appointment.marked_arrived', $appointment);
 
         return redirect()
             ->route('admin.queue')
-            ->with('success', "Appointment checked in: Ticket {$ticket->ticket_number} issued for {$patientName}.");
+            ->with('success', "{$patientName} branded as Arrived and added to Waiting Room ({$ticket->ticket_number}).");
     }
 
     /**
@@ -220,6 +290,8 @@ class QueueController extends Controller
 
     public function liveBoard()
     {
+        Gate::authorize('viewAny', QueueTicket::class);
+
         $today = now()->toDateString();
         $inConsultation = QueueTicket::whereDate('check_in_time', $today)
             ->where('status', QueueTicket::STATUS_IN_CONSULTATION)

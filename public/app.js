@@ -94,6 +94,7 @@ document.querySelectorAll("[data-open-auth]").forEach((button) =>
 );
 
 const urlAuthParams = new URLSearchParams(window.location.search);
+const isSessionReplaced = urlAuthParams.get("session_replaced") === "1";
 if (urlAuthParams.get("register") === "1") {
     switchAuthView("register", { clearFeedback: false });
     modal("auth", true);
@@ -103,14 +104,17 @@ if (urlAuthParams.get("register") === "1") {
 } else if (urlAuthParams.get("staff-login") === "1") {
     clearAuthFeedback("staff-login");
     modal("staff-auth", true);
-} else if (urlAuthParams.get("login") === "1") {
-    switchAuthView("login", { clearFeedback: true });
+} else if (urlAuthParams.get("login") === "1" || isSessionReplaced) {
+    switchAuthView("login", { clearFeedback: !isSessionReplaced });
     modal("auth", true);
 }
 
 document.querySelectorAll("[data-open-staff-login]").forEach((button) =>
     button.addEventListener("click", () => {
         resetPasswordToggles(document.querySelector('[data-modal="auth"]'));
+        document.querySelectorAll("[data-session-replaced-banner]").forEach((el) => {
+            el.hidden = true;
+        });
         clearAuthFeedback("staff-login");
         modal("staff-auth", true);
     }),

@@ -6,12 +6,14 @@ use App\Notifications\VerifyEmailWithCode;
 use App\Support\IdentityNormalizer;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 
 class User extends Authenticatable implements MustVerifyEmail
@@ -37,12 +39,14 @@ class User extends Authenticatable implements MustVerifyEmail
         'email',
         'canonical_email',
         'phone',
+        'address',
         'date_of_birth',
         'role',
         'password',
         'email_verified_at',
         'phone_verified_at',
         'profile_completed_at',
+        'archived_at',
     ];
 
     protected static function booted(): void
@@ -201,9 +205,59 @@ class User extends Authenticatable implements MustVerifyEmail
         ));
     }
 
+    public static function hasArchivedAtColumn(): bool
+    {
+        try {
+            return Schema::hasColumn('users', 'archived_at');
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    public static function hasActiveSessionColumn(): bool
+    {
+        try {
+            return Schema::hasColumn('users', 'active_session_id');
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    public static function hasAddressColumn(): bool
+    {
+        try {
+            return Schema::hasColumn('users', 'address');
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        if (static::hasArchivedAtColumn()) {
+            $query->whereNull('archived_at');
+        }
+
+        return $query;
+    }
+
+    public function scopeArchived(Builder $query): Builder
+    {
+        if (! static::hasArchivedAtColumn()) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereNotNull('archived_at');
+    }
+
+    public function isArchived(): bool
+    {
+        return ! empty($this->archived_at);
+    }
+
     public function isAdmin(): bool
     {
-        return $this->role === self::ROLE_ADMIN;
+        return ! $this->isArchived() && $this->role === self::ROLE_ADMIN;
     }
 
     public function isOriginalAdmin(): bool
@@ -213,7 +267,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function isOptometrist(): bool
     {
-        return in_array($this->role, [self::ROLE_OPTOMETRIST, self::ROLE_DOCTOR, self::ROLE_ADMIN], true);
+        return ! $this->isArchived() && in_array($this->role, [self::ROLE_OPTOMETRIST, self::ROLE_DOCTOR, self::ROLE_ADMIN], true);
     }
 
     public function isDoctor(): bool
@@ -223,12 +277,12 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function isReceptionist(): bool
     {
-        return in_array($this->role, [self::ROLE_RECEPTIONIST, self::ROLE_ADMIN], true);
+        return ! $this->isArchived() && in_array($this->role, [self::ROLE_RECEPTIONIST, self::ROLE_ADMIN], true);
     }
 
     public function isStaff(): bool
     {
-        return in_array($this->role, [
+        return ! $this->isArchived() && in_array($this->role, [
             self::ROLE_ADMIN,
             self::ROLE_OPTOMETRIST,
             self::ROLE_DOCTOR,
@@ -238,7 +292,20 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function isPatient(): bool
     {
-        return $this->role === self::ROLE_PATIENT;
+        return ! $this->isArchived() && $this->role === self::ROLE_PATIENT;
+    }
+
+    public function staffHomeRoute(): string
+    {
+        if ($this->isAdmin()) {
+            return '/admin';
+        }
+
+        if ($this->isStaff()) {
+            return '/admin/appointments?range=today';
+        }
+
+        return $this->profile_completed_at ? '/dashboard' : '/profile/create';
     }
 
     /**
@@ -254,6 +321,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'phone_verified_at' => 'datetime',
             'password' => 'hashed',
             'profile_completed_at' => 'datetime',
+            'archived_at' => 'datetime',
         ];
     }
 }

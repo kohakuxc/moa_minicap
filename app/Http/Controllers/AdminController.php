@@ -88,7 +88,7 @@ class AdminController extends Controller
 
         $upcomingToday = Appointment::with(['user', 'doctor', 'clinicService'])
             ->whereDate('starts_at', $today)
-            ->whereIn('status', ['requested', 'confirmed', 'in_progress'])
+            ->whereIn('status', ['requested', 'confirmed', 'arrived', 'in_progress'])
             ->orderBy('starts_at')
             ->take(5)
             ->get();
@@ -111,7 +111,7 @@ class AdminController extends Controller
         Gate::authorize('update', $appointment);
 
         $validated = $request->validate([
-            'status' => ['required', Rule::in(['requested', 'confirmed', 'in_progress', 'completed', 'rejected', 'cancelled', 'rescheduled', 'no_show'])],
+            'status' => ['required', Rule::in(['requested', 'confirmed', 'arrived', 'in_progress', 'completed', 'rejected', 'cancelled', 'rescheduled', 'no_show'])],
             'starts_at' => ['nullable', 'date'],
             'reason' => ['nullable', 'string', 'max:1000'],
         ]);

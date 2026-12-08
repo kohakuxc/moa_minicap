@@ -108,6 +108,10 @@ class ClinicConsultationFlowTest extends TestCase
         $startedForm->assertSee('data-consultation-form', false);
         $startedForm->assertSee('data-con-incomplete-modal', false);
         $startedForm->assertSee('Please fill all boxes');
+        $startedForm->assertSee('id="con_leave_confirm_modal"', false);
+        $startedForm->assertSee('Leave active consultation?');
+        $startedForm->assertSee('Stay on Consultation');
+        $startedForm->assertSee('const isActiveConsultation = true;', false);
 
         // Step 4: Doctor completes consultation -> saves into Consultation, Patients, EHR & Refraction, Prescriptions, and redirects straight to Dispensing & POS
         $completeResponse = $this->actingAs($doctor)->post('/admin/consultations', [

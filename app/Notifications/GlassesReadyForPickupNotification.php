@@ -32,7 +32,7 @@ class GlassesReadyForPickupNotification extends Notification
         $mail = (new MailMessage)
             ->subject("Your prescribed glasses are ready for pickup (#{$this->labOrder->order_number})")
             ->greeting('Hello ' . ($notifiable->name ?? 'Patient') . ',')
-            ->line("Great news! Your prescribed glasses ({$frameLabel}, Order #{$this->labOrder->order_number}) have passed quality check and are now ready for pickup at M.O.A Optical Clinic.");
+            ->line("Great news! Your prescribed glasses ({$frameLabel}, Order #{$this->labOrder->order_number}) have been delivered by our optical supplier and are now ready for patient pickup at M.O.A Optical Clinic.");
 
         if ($this->remainingBalance > 0) {
             $formattedBalance = 'PHP ' . number_format($this->remainingBalance, 2);

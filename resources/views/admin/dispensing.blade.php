@@ -315,12 +315,15 @@
                         <!-- Clinic Services Performed -->
                         <div>
                             <div style="font-weight: 600; font-size: 12.5px; margin-bottom: 6px; color: var(--ink);">
-                                Clinic Services Performed <small style="font-weight: 400; color: var(--moa-slate);">(optional record of services; no separate fee)</small>
+                                Clinic Services Performed <small style="font-weight: 400; color: var(--moa-slate);">(optional; select one at a time, no separate fee)</small>
                             </div>
                             <div class="pos-services-grid">
+                                @php
+                                    $selectedServiceIds = array_slice(array_values(array_map('intval', (array) old('service_ids', $preselectedServiceIds ?? []))), 0, 1);
+                                @endphp
                                 @forelse($services as $svc)
                                     <label class="pos-service-chip">
-                                        <input type="checkbox" name="service_ids[]" value="{{ $svc->id }}" data-service-price="{{ $svc->fee }}" class="pos-service-check" onchange="updateCartTotal()" @checked(in_array($svc->id, (array) old('service_ids', $preselectedServiceIds ?? []))) style="margin-top: 2px; flex-shrink: 0;">
+                                        <input type="checkbox" name="service_ids[]" value="{{ $svc->id }}" data-service-price="{{ $svc->fee }}" class="pos-service-check" onchange="onServiceCheckChange(this)" @checked(in_array((int) $svc->id, $selectedServiceIds, true)) style="margin-top: 2px; flex-shrink: 0;">
                                         <span style="flex: 1; min-width: 0;">
                                             <strong style="display: block; line-height: 1.3; color: var(--ink);">{{ $svc->name }}</strong>
                                             <small style="color: var(--moa-slate); font-size: 11px;">{{ ucfirst($svc->category) }}</small>
@@ -339,7 +342,7 @@
                         <div style="padding-top: 6px; border-top: 1px solid #EEF2FB;">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; flex-wrap: wrap;">
                                 <span style="font-weight: 600; font-size: 12.5px; color: var(--ink);">
-                                    Eyewear Frame from Inventory <small style="font-weight: 400; color: var(--moa-slate);">(starts at ₱2,000+ · sent to supplier for lens fitting)</small>
+                                    <span class="required">Eyewear Frame from Inventory</span> <small style="font-weight: 400; color: var(--moa-slate);">(starts at ₱2,000+ · sent to supplier for lens fitting)</small>
                                 </span>
                                 <button type="button" class="button button-quiet" onclick="addFrameRow()" style="font-size: 11px; padding: 5px 10px;">
                                     <i class="bx bx-plus"></i> Add Another Frame
@@ -347,7 +350,7 @@
                             </div>
                             <div id="frame_rows_container" style="display: flex; flex-direction: column; gap: 8px;">
                                 <div class="pos-frame-row" style="display: flex; gap: 8px; align-items: center;">
-                                    <select name="frame_ids[]" class="pos-frame-select pos-input" onchange="onFrameOrLensChange()">
+                                    <select name="frame_ids[]" required class="pos-frame-select pos-input" onchange="onFrameOrLensChange()">
                                         <option value="" data-price="0">-- Choose Frame from Clinic Stock --</option>
                                         @foreach($frames as $fr)
                                             <option value="{{ $fr->id }}" data-price="{{ $fr->retail_price }}" data-supplier-id="{{ $fr->supplier_id }}" @disabled($fr->availableStock() <= 0)>
@@ -360,11 +363,15 @@
                         </div>
 
                         <!-- Specialty Lens Order (Starts at ₱6,000+) -->
+                        @php
+                            $customLensChecked = old('_token') ? (bool) old('custom_lens_enabled') : true;
+                            $sendToLabChecked = old('_token') ? (bool) old('send_to_lab') : true;
+                        @endphp
                         <div style="background: #FAF8F5; border: 1px solid #E5DFD7; border-radius: 10px; padding: 12px 14px;">
                             <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
                                 <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; cursor: pointer; color: var(--ink);">
-                                    <input type="checkbox" name="custom_lens_enabled" value="1" id="custom_lens_toggle" @checked(old('custom_lens_enabled')) onchange="toggleCustomLens(); onFrameOrLensChange();">
-                                    Order Specialty Prescription Lens from Supplier
+                                    <input type="checkbox" name="custom_lens_enabled" value="1" id="custom_lens_toggle" required @checked($customLensChecked) onchange="toggleCustomLens(); onFrameOrLensChange();">
+                                    <span class="required">Order Specialty Prescription Lens from Supplier</span>
                                 </label>
                                 <span style="font-size: 11px; background: #EFE8E1; color: #7A5530; padding: 2px 9px; border-radius: 999px; font-weight: 700;">
                                     Starts at ₱6,000.00+
@@ -373,14 +380,14 @@
                             <p style="font-size: 11.5px; color: var(--moa-slate); margin: 5px 0 0;">
                                 Auto-fills from the patient's consultation remarks &amp; OD/OS prescription (you can add lens index/coating details and set the quoted price starting at ₱6,000.00).
                             </p>
-                            <div id="custom_lens_fields" style="display: {{ old('custom_lens_enabled') ? 'grid' : 'none' }}; grid-template-columns: 2fr 1fr; gap: 10px; margin-top: 10px;">
+                            <div id="custom_lens_fields" style="display: {{ $customLensChecked ? 'grid' : 'none' }}; grid-template-columns: 2fr 1fr; gap: 10px; margin-top: 10px;">
                                 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-                                    Lens Specs &amp; Quote Notes
-                                    <input type="text" name="custom_lens_description" id="custom_lens_description" value="{{ old('custom_lens_description', $prefilledLensSpecs ?? '') }}" data-auto-specs="{{ $prefilledLensSpecs ?? '' }}" placeholder="e.g. 1.67 High-Index Progressive Photochromic AR (OD -6.00)" class="pos-input">
+                                    <span class="required">Lens Specs &amp; Quote Notes</span>
+                                    <input type="text" name="custom_lens_description" id="custom_lens_description" required value="{{ old('custom_lens_description', $prefilledLensSpecs ?? '') }}" data-auto-specs="{{ $prefilledLensSpecs ?? '' }}" placeholder="e.g. 1.67 High-Index Progressive Photochromic AR (OD -6.00)" class="pos-input">
                                 </label>
                                 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-                                    Quoted Lens Price (₱, min 6,000)
-                                    <input type="number" step="0.01" min="6000" name="custom_lens_price" id="custom_lens_price" value="{{ old('custom_lens_price', '6000') }}" oninput="updateCartTotal()" class="pos-input">
+                                    <span class="required">Quoted Lens Price</span>
+                                    <input type="number" step="0.01" min="6000" name="custom_lens_price" id="custom_lens_price" required value="{{ old('custom_lens_price', '6000') }}" oninput="updateCartTotal()" class="pos-input">
                                 </label>
                             </div>
                         </div>
@@ -394,13 +401,13 @@
                         </div>
 
                         <label style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #031273; font-size: 13px; cursor: pointer;">
-                            <input type="checkbox" name="send_to_lab" value="1" id="send_to_lab_check" @checked(old('send_to_lab'))>
-                            Dispatch Frame &amp; Lens Request to Supplier (Email Order Directly)
+                            <input type="checkbox" name="send_to_lab" value="1" id="send_to_lab_check" required @checked($sendToLabChecked)>
+                            <span class="required">Dispatch Frame &amp; Lens Request to Supplier (Email Order Directly)</span>
                         </label>
 
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px;">
                             <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-                                Registered Supplier
+                                <span>Registered Supplier <small style="font-weight: 400; color: var(--moa-slate);">(optional)</small></span>
                                 <select name="supplier_id" id="supplier_select" onchange="syncSupplierDetails()" class="pos-input">
                                     <option value="" data-email="" data-name="">-- Select Supplier / Custom Lab --</option>
                                     @foreach(($suppliers ?? collect()) as $sup)
@@ -411,18 +418,18 @@
                                 </select>
                             </label>
                             <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-                                Supplier Email (Direct Request)
-                                <input type="email" name="supplier_email" id="supplier_email_input" value="{{ old('supplier_email') }}" placeholder="supplier@optical-lab.com" class="pos-input">
+                                <span class="required">Supplier Email</span>
+                                <input type="email" name="supplier_email" id="supplier_email_input" required value="{{ old('supplier_email') }}" placeholder="supplier@optical-lab.com" class="pos-input">
                             </label>
                             <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-                                Lab / Supplier Facility Name
-                                <input type="text" name="lab_vendor" id="lab_vendor_input" value="{{ old('lab_vendor', 'External Lens Supplier') }}" class="pos-input">
+                                <span class="required">Lab / Supplier Facility Name</span>
+                                <input type="text" name="lab_vendor" id="lab_vendor_input" required value="{{ old('lab_vendor', 'External Lens Supplier') }}" class="pos-input">
                             </label>
                         </div>
 
                         <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600;">
-                            Fabrication &amp; Frame-Fitting Notes
-                            <textarea name="lab_notes" rows="1" data-auto-grow class="pos-input auto-grow-textarea" placeholder="e.g. Clinic frame SKU sent with patient Rx; high-index anti-reflective coating">{{ old('lab_notes') }}</textarea>
+                            <span class="required">Fabrication &amp; Frame-Fitting Notes</span>
+                            <textarea name="lab_notes" id="lab_notes_input" rows="1" required data-auto-grow class="pos-input auto-grow-textarea" placeholder="e.g. Clinic frame SKU sent with patient Rx; high-index anti-reflective coating">{{ old('lab_notes') }}</textarea>
                         </label>
                     </div>
                 </div>
@@ -670,6 +677,17 @@ function hasGlassesItems() {
     });
     const hasCustomLens = Boolean(document.getElementById('custom_lens_toggle')?.checked);
     return hasFrame || hasCustomLens;
+}
+
+function onServiceCheckChange(changedCheckbox) {
+    if (changedCheckbox && changedCheckbox.checked) {
+        document.querySelectorAll('.pos-service-check').forEach((cb) => {
+            if (cb !== changedCheckbox) {
+                cb.checked = false;
+            }
+        });
+    }
+    updateCartTotal();
 }
 
 function onFrameOrLensChange() {
@@ -940,6 +958,13 @@ async function handleGcashScreenshot(input) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    const checkedServices = Array.from(document.querySelectorAll('.pos-service-check:checked'));
+    if (checkedServices.length > 1) {
+        checkedServices.slice(1).forEach((cb) => {
+            cb.checked = false;
+        });
+    }
+    toggleCustomLens();
     togglePaymentMethod();
     updateCartTotal();
     initPosCheckoutModals();
@@ -1011,31 +1036,43 @@ function initPosCheckoutModals() {
             flagMissing(patientSelect, 'Select Patient');
         }
 
+        const frameSelects = Array.from(form.querySelectorAll('.pos-frame-select'));
+        if (!frameSelects.some((sel) => sel.value !== '')) {
+            flagMissing(frameSelects[0], 'Eyewear Frame from Inventory');
+        }
+
         const customLensToggle = document.getElementById('custom_lens_toggle');
-        if (customLensToggle?.checked) {
-            const lensDesc = document.getElementById('custom_lens_description');
-            const lensPrice = document.getElementById('custom_lens_price');
-            if (!lensDesc || !lensDesc.value.trim()) {
-                flagMissing(lensDesc, 'Lens Specs & Quote Notes');
-            }
-            const parsedLensPrice = parseFloat(lensPrice?.value || '');
-            if (!lensPrice || lensPrice.value.trim() === '' || Number.isNaN(parsedLensPrice) || parsedLensPrice < 6000) {
-                flagMissing(lensPrice, 'Quoted Lens Price (min ₱6,000)');
-            }
+        const lensDesc = document.getElementById('custom_lens_description');
+        const lensPrice = document.getElementById('custom_lens_price');
+        if (!customLensToggle?.checked) {
+            flagMissing(customLensToggle, 'Order Specialty Prescription Lens from Supplier');
+        }
+        if (!lensDesc || !lensDesc.value.trim()) {
+            flagMissing(lensDesc, 'Lens Specs & Quote Notes');
+        }
+        const parsedLensPrice = parseFloat(lensPrice?.value || '');
+        if (!lensPrice || lensPrice.value.trim() === '' || Number.isNaN(parsedLensPrice) || parsedLensPrice < 6000) {
+            flagMissing(lensPrice, 'Quoted Lens Price (min ₱6,000)');
         }
 
         const sendToLabCheck = document.getElementById('send_to_lab_check');
-        if (sendToLabCheck?.checked) {
-            const supplierEmail = document.getElementById('supplier_email_input');
-            const labVendor = document.getElementById('lab_vendor_input');
-            const emailVal = supplierEmail?.value.trim() || '';
-            const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal);
-            if (!emailVal || !emailValid) {
-                flagMissing(supplierEmail, 'Supplier Email');
-            }
-            if (!labVendor || !labVendor.value.trim()) {
-                flagMissing(labVendor, 'Lab / Supplier Facility Name');
-            }
+        const supplierEmail = document.getElementById('supplier_email_input');
+        const labVendor = document.getElementById('lab_vendor_input');
+        const labNotes = document.getElementById('lab_notes_input') || form.querySelector('textarea[name="lab_notes"]');
+
+        if (!sendToLabCheck?.checked) {
+            flagMissing(sendToLabCheck, 'Dispatch Frame & Lens Request to Supplier');
+        }
+        const emailVal = supplierEmail?.value.trim() || '';
+        const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal);
+        if (!emailVal || !emailValid) {
+            flagMissing(supplierEmail, 'Supplier Email (Direct Request)');
+        }
+        if (!labVendor || !labVendor.value.trim()) {
+            flagMissing(labVendor, 'Lab / Supplier Facility Name');
+        }
+        if (!labNotes || !labNotes.value.trim()) {
+            flagMissing(labNotes, 'Fabrication & Frame-Fitting Notes');
         }
 
         const paymentMethod = document.getElementById('payment_method_select')?.value || 'cash';
@@ -1064,8 +1101,19 @@ function initPosCheckoutModals() {
     };
 
     const clearMissingState = (event) => {
-        if (event.target.classList?.contains('is-ehr-missing') && (event.target.value ?? '').trim() !== '') {
-            event.target.classList.remove('is-ehr-missing');
+        const target = event.target;
+        if (target.classList?.contains('pos-frame-select') && target.value !== '') {
+            form.querySelectorAll('.pos-frame-select.is-ehr-missing').forEach((el) => el.classList.remove('is-ehr-missing'));
+            return;
+        }
+        if (target.type === 'checkbox') {
+            if (target.checked && target.classList?.contains('is-ehr-missing')) {
+                target.classList.remove('is-ehr-missing');
+            }
+            return;
+        }
+        if (target.classList?.contains('is-ehr-missing') && (target.value ?? '').trim() !== '') {
+            target.classList.remove('is-ehr-missing');
         }
     };
     form.addEventListener('input', clearMissingState);

@@ -23,7 +23,7 @@
         @else
             <div class="site-header">
                 <a class="brand"
-                    href="{{ auth()->check() ? (auth()->user()->isStaff() ? route('admin.dashboard', [], false) : '#home') : '#home' }}"
+                    href="{{ auth()->check() ? (auth()->user()->isStaff() ? auth()->user()->staffHomeRoute() : '#home') : '#home' }}"
                     aria-label="M.O.A home">
                     <span class="brand-mark"><i></i><i></i></span>
                     <span>M.O.A</span>
@@ -37,7 +37,7 @@
                 <div class="header-actions">
                     @auth
                         <a class="text-button"
-                            href="{{ auth()->user()->isStaff() ? route('admin.dashboard', [], false) : route('dashboard', [], false) }}">{{ auth()->user()->isStaff() ? 'Dashboard' : 'My Account' }}</a>
+                            href="{{ auth()->user()->staffHomeRoute() }}">{{ auth()->user()->isStaff() ? 'Dashboard' : 'My Account' }}</a>
                         @if(auth()->user()->isStaff())
                             <a class="button button-teal button-small"
                                 href="{{ route('admin.appointments.index', [], false) }}">Manage appointments
@@ -149,7 +149,7 @@
 
         </main>
         <footer><a class="brand"
-                href="{{ auth()->check() ? (auth()->user()->isStaff() ? route('admin.dashboard', [], false) : '#home') : '#home' }}"><span
+                href="{{ auth()->check() ? (auth()->user()->isStaff() ? auth()->user()->staffHomeRoute() : '#home') : '#home' }}"><span
                     class="brand-mark"><i></i><i></i></span><span>M.O.A</span></a><span>© {{ date('Y') }} M.O.A Optical
                 Clinic. See beautifully.</span><span>COA · Quezon City</span></footer>
     </div>
@@ -161,6 +161,7 @@
         $viewErrors = $errors ?? new \Illuminate\Support\ViewErrorBag();
         $registerSessionError = $viewErrors->first('duplicate_account') ?: $viewErrors->first('rate_limit') ?: $viewErrors->first('email');
         $hasDuplicateAccountError = $viewErrors->has('duplicate_account');
+        $sessionReplacedNotice = session('session_replaced_notice') ?: (request()->boolean('session_replaced') ? \App\Http\Middleware\EnforceSingleSession::DISPLACED_MESSAGE : null);
     @endphp
     <div class="modal-backdrop" data-modal="auth" hidden>
         <div class="modal auth-modal" data-auth-active="login">
@@ -170,6 +171,9 @@
                 <div class="modal-kicker">PATIENT LOGIN</div>
                 <h2>Your vision<br>is also <br>our mission.</h2>
                 <p class="modal-intro">Ready for your next appointment?</p>
+                <div class="auth-form-note" data-session-replaced-banner role="alert" @if(!$sessionReplacedNotice) hidden @endif style="margin: 12px 0; padding: 11px 13px; border: 1px solid #d59b8d; border-radius: 8px; background: #fff6f4; color: #7a2d23; font-size: 13px;">
+                    <i class="bx bx-info-circle"></i> {{ $sessionReplacedNotice }}
+                </div>
                 <form data-auth-form="login">
                     <input type="hidden" name="login_portal" value="patient">
                     <input type="email" name="email" autocomplete="email" required placeholder="Email address">
@@ -282,6 +286,9 @@
             <div class="modal-kicker">CLINIC STAFF ONLY</div>
             <h2>Staff Portal</h2>
             <p class="modal-intro">Authorized optometrists, receptionists, and administrators only.</p>
+            <div class="auth-form-note" data-session-replaced-banner role="alert" @if(!$sessionReplacedNotice) hidden @endif style="margin: 12px 0; padding: 11px 13px; border: 1px solid #d59b8d; border-radius: 8px; background: #fff6f4; color: #7a2d23; font-size: 13px;">
+                <i class="bx bx-info-circle"></i> {{ $sessionReplacedNotice }}
+            </div>
             <form data-auth-form="staff-login">
                 <input type="hidden" name="login_portal" value="staff">
                 <input type="email" name="email" autocomplete="email" required placeholder="Staff email address">
@@ -299,6 +306,7 @@
         </div>
     </div>
     @include('partials.form-guard-modals')
+    @include('partials.single-session-guard')
     @if(!empty($turnstileEnabled) && !empty($turnstileSiteKey))
         <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
     @endif
