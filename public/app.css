@@ -4323,6 +4323,10 @@ pre,
 .notif-bell-trigger::-webkit-details-marker {
     display: none;
 }
+.notif-bell-trigger::marker {
+    content: "";
+    display: none;
+}
 .notif-bell-trigger:hover,
 .notif-bell-menu[open] > .notif-bell-trigger {
     background: #eef4ff;
