@@ -248,7 +248,7 @@ class OpticalRefractionValidationTest extends TestCase
             ->assertSee('186 Area 1-A Luzon Ave., Matandang Balara, Quezon City')
             ->assertSee('09088744854');
 
-        // Linked consultation print form renders Figure 6 Ophthalmoscopy and SLE tables
+        // Linked consultation print form omits Figure 6 Ophthalmoscopy and SLE tables while keeping clinic contact info
         $consultation = \App\Models\Consultation::create([
             'record_number' => 'CF-2026-9991',
             'consultation_date' => now()->toDateString(),
@@ -264,9 +264,9 @@ class OpticalRefractionValidationTest extends TestCase
 
         $this->actingAs($optometrist)->get(route('admin.consultations.print', $consultation))
             ->assertOk()
-            ->assertSee('Internal Examination (Direct Ophthalmoscopy)')
-            ->assertSee('External Examination (SLE)')
-            ->assertSee('Meibomian Gland (Orifice)')
+            ->assertDontSee('Internal Examination (Direct Ophthalmoscopy)')
+            ->assertDontSee('External Examination (SLE)')
+            ->assertDontSee('Meibomian Gland (Orifice)')
             ->assertSee('09088744854');
 
         // Official receipt print view renders Luzon Branch address and contact without Walk-In label

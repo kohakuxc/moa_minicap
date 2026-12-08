@@ -366,4 +366,69 @@ class ConsultationModuleFeatureTest extends TestCase
             ->assertSee('CF-2026-0006')
             ->assertDontSee('CF-2026-0001');
     }
+
+    public function test_recent_clinical_examinations_displays_va_habitual_rx_and_non_redundant_doctor_name(): void
+    {
+        $optometrist = User::factory()->create([
+            'name' => 'Dr. MOA',
+            'role' => User::ROLE_OPTOMETRIST,
+            'email_verified_at' => now(),
+            'profile_completed_at' => now(),
+        ]);
+        $patient = $this->verifiedUser(User::ROLE_PATIENT);
+
+        $this->actingAs($optometrist)->post('/admin/consultations', [
+            'record_number' => 'CF-2026-0077',
+            'consultation_date' => now()->toDateString(),
+            'patient_id' => $patient->id,
+            'patient_name' => $patient->name,
+            'address' => '186 Luzon Ave, QC',
+            'age' => 30,
+            'contact_no' => '+639171234567',
+            'occupation' => 'Engineer',
+            'civil_status' => 'Single',
+            'reason_for_visit' => 'Color Vision',
+            'chief_complaint' => 'Difficulty with red-green plates',
+            'va_uncorrected_ph' => '20/30',
+            'va_uncorrected_od' => '20/40',
+            'va_uncorrected_os' => '20/40',
+            'habitual_od_sph' => 2.00,
+            'habitual_od_cyl' => -1.25,
+            'habitual_od_axis' => 7,
+            'habitual_od_add' => 1.25,
+            'habitual_od_va' => '20/20',
+            'habitual_od_pd' => 15.00,
+            'habitual_os_sph' => 2.00,
+            'habitual_os_cyl' => -1.00,
+            'habitual_os_axis' => 6,
+            'habitual_os_add' => 1.50,
+            'habitual_os_va' => '20/20',
+            'habitual_os_pd' => 16.00,
+            'remarks' => 'Ishihara 9/14',
+            'status' => Consultation::STATUS_COMPLETED,
+        ])->assertRedirect();
+
+        $ticket = \App\Models\QueueTicket::create([
+            'ticket_number' => 'A-009',
+            'patient_id' => $patient->id,
+            'patient_name' => $patient->name,
+            'status' => \App\Models\QueueTicket::STATUS_WAITING,
+            'check_in_time' => now(),
+        ]);
+
+        $clinicalPage = $this->actingAs($optometrist)->get('/admin/clinical');
+        $clinicalPage->assertOk()
+            ->assertSee('CF-2026-0077')
+            ->assertSee('by Dr. MOA')
+            ->assertDontSee('by Dr. Dr. MOA')
+            ->assertSee('VA:')
+            ->assertSee('OD 20/40')
+            ->assertSee('PH 20/30')
+            ->assertSee('Habitual Rx:')
+            ->assertSee('+2.00 = -1.25 x 7')
+            ->assertSee('PD:')
+            ->assertSee('15.00/16.00 mm')
+            ->assertSee('action="' . route('admin.consultations.start', $ticket) . '"', false)
+            ->assertDontSee(route('admin.clinical', ['patient_id' => $patient->id]), false);
+    }
 }

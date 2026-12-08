@@ -5,8 +5,6 @@
 @section('content')
 @php
     $selectedConsultation = $selectedConsultation ?? null;
-    $selectedAppointment = $selectedAppointment ?? null;
-    $selectedPatient = $selectedPatient ?? null;
     $consultations = $consultations ?? new \Illuminate\Pagination\LengthAwarePaginator(collect(), 0, 5);
     $filters = array_merge([
         'q' => '',
@@ -46,42 +44,20 @@
 <div style="background: rgba(240, 186, 127, 0.18); border: 1px solid var(--moa-gold); border-radius: 12px; padding: 14px 18px; margin-bottom: 22px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
     <div>
         <strong style="color: var(--moa-bronze);">Patients In Queue Awaiting Exam:</strong>
-        <span style="font-size: 13px; color: #555; margin-left: 6px;">Select to inspect linked appointment and pre-visit intake details:</span>
+        <span style="font-size: 13px; color: #555; margin-left: 6px;">Select a patient to start or resume their consultation:</span>
     </div>
     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
         @foreach($queuePatients as $qp)
-        <a href="{{ route('admin.clinical', ['patient_id' => $qp->patient_id, 'appointment_id' => $qp->appointment_id]) }}" class="button button-quiet" style="font-size: 12px; padding: 5px 12px; background: #fff; border-color: var(--moa-gold); {{ $selectedPatient && $selectedPatient->id == $qp->patient_id ? 'font-weight: bold; border-color: var(--moa-bronze); color: var(--moa-bronze);' : '' }}">
-            <span class="ticket-badge" style="font-size: 11px; padding: 2px 5px; margin-right: 4px;">{{ $qp->ticket_number }}</span>
-            {{ $qp->patient_name }}
-        </a>
+        <form method="POST" action="{{ route('admin.consultations.start', $qp) }}" style="margin: 0;">
+            @csrf
+            <button type="submit" class="button button-quiet" style="font-size: 12px; padding: 5px 12px; background: #fff; border-color: var(--moa-gold);">
+                <span class="ticket-badge" style="font-size: 11px; padding: 2px 5px; margin-right: 4px;">{{ $qp->ticket_number }}</span>
+                {{ $qp->patient_name }}
+            </button>
+        </form>
         @endforeach
     </div>
 </div>
-@endif
-
-@if($selectedAppointment)
-<section class="admin-panel" style="margin-top: 0; margin-bottom: 22px; border-left: 4px solid var(--moa-gold); background: rgba(240, 186, 127, 0.1);">
-    <div class="admin-section-head" style="margin-bottom: 8px;">
-        <div>
-            <h2 style="font-size: 18px; margin: 0;">Linked Appointment: {{ $selectedAppointment->service }}</h2>
-            <p style="margin: 2px 0 0;">
-                {{ $selectedAppointment->user?->name ?? $selectedPatient?->name ?? 'Patient' }} ·
-                with {{ $selectedAppointment->specialist ?: 'Optometry Team' }} ·
-                Scheduled: {{ $selectedAppointment->starts_at->format('M d, Y · g:i A') }}
-            </p>
-        </div>
-        <a href="{{ route('admin.clinical') }}" class="button button-quiet" style="font-size: 12px; padding: 6px 12px;">
-            <i class="bx bx-reset"></i> Clear Selection
-        </a>
-    </div>
-    @if($selectedAppointment->digitalIntake)
-        <div style="font-size: 12.5px; color: #3D342C; display: grid; gap: 3px; border-top: 1px dashed #D8CFC4; padding-top: 8px;">
-            <div><strong>Symptoms:</strong> {{ $selectedAppointment->digitalIntake->symptoms ?: 'None recorded' }}</div>
-            <div><strong>Medical History:</strong> {{ $selectedAppointment->digitalIntake->medical_history ?: 'None' }}</div>
-            <div><strong>Glasses Wear Duration:</strong> {{ $selectedAppointment->digitalIntake->glassesWearDurationLabel() ?: 'Not specified' }}</div>
-        </div>
-    @endif
-</section>
 @endif
 
 @if($selectedConsultation)
@@ -211,21 +187,64 @@
 
     <div class="admin-record-list">
         @forelse($recentExaminations as $exam)
+        @php
+            $optometristName = trim((string) ($exam->optometrist?->name ?? 'Clinic Staff'));
+            $optometristLabel = preg_match('/^dr\.?\s/i', $optometristName) ? $optometristName : 'Dr. ' . $optometristName;
+            $linkedConsult = $exam->consultation;
+            $hasManifestRx = $exam->sph_od !== null || $exam->cyl_od !== null || $exam->axis_od !== null
+                || $exam->sph_os !== null || $exam->cyl_os !== null || $exam->axis_os !== null
+                || $exam->pd !== null || $exam->iop_od !== null || $exam->iop_os !== null;
+            $vaOd = $exam->visual_acuity_od ?: $linkedConsult?->manifest_od_va ?: $linkedConsult?->va_uncorrected_od;
+            $vaOs = $exam->visual_acuity_os ?: $linkedConsult?->manifest_os_va ?: $linkedConsult?->va_uncorrected_os;
+            $vaPh = $linkedConsult?->va_uncorrected_ph;
+            $hasVa = filled($vaOd) || filled($vaOs) || filled($vaPh);
+            $habitualOd = $linkedConsult ? $linkedConsult->formatEyeRx('habitual', 'od') : '—';
+            $habitualOs = $linkedConsult ? $linkedConsult->formatEyeRx('habitual', 'os') : '—';
+            $hasHabitualRx = $habitualOd !== '—' || $habitualOs !== '—';
+            $arOd = $linkedConsult ? $linkedConsult->formatEyeRx('ar', 'od') : '—';
+            $arOs = $linkedConsult ? $linkedConsult->formatEyeRx('ar', 'os') : '—';
+            $hasArReading = $arOd !== '—' || $arOs !== '—';
+        @endphp
         <div class="admin-record" style="display: flex; justify-content: space-between; align-items: flex-start;">
             <div style="flex: 1;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <strong style="font-size: 15px;">{{ $exam->patient->name }}</strong>
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <strong style="font-size: 15px;">{{ $exam->patient?->name ?? 'Patient' }}</strong>
                     <span class="staff-role-badge">Exam #{{ $exam->id }}</span>
+                    @if($linkedConsult)
+                        <span class="staff-role-badge" style="background: rgba(100, 188, 180, 0.16); color: #164e63;">{{ $linkedConsult->record_number }}</span>
+                    @endif
                     <span style="font-size: 12px; color: var(--moa-slate);">
-                        by Dr. {{ $exam->optometrist->name }} on {{ $exam->created_at->format('M d, Y · g:i A') }}
+                        by {{ $optometristLabel }} on {{ $exam->created_at->format('M d, Y · g:i A') }}
                     </span>
                 </div>
+                @if($hasManifestRx || (! $hasVa && ! $hasHabitualRx && ! $hasArReading))
                 <p style="margin: 6px 0 4px; font-size: 13px;">
                     <strong>OD:</strong> SPH {{ $exam->sph_od ?? '—' }} · CYL {{ $exam->cyl_od ?? '—' }} · AXIS {{ $exam->axis_od ?? '—' }} | 
                     <strong>OS:</strong> SPH {{ $exam->sph_os ?? '—' }} · CYL {{ $exam->cyl_os ?? '—' }} · AXIS {{ $exam->axis_os ?? '—' }} | 
                     <strong>PD:</strong> {{ $exam->pd ?? '—' }} mm | 
                     <strong>IOP:</strong> {{ $exam->iop_od ?? '—' }}/{{ $exam->iop_os ?? '—' }} mmHg
                 </p>
+                @endif
+                @if($hasVa)
+                <p style="margin: 6px 0 4px; font-size: 13px;">
+                    <strong>VA:</strong> OD {{ $vaOd ?: '—' }} · OS {{ $vaOs ?: '—' }}@if($vaPh) · PH {{ $vaPh }}@endif
+                </p>
+                @endif
+                @if(! $hasManifestRx && $hasHabitualRx)
+                <p style="margin: 4px 0; font-size: 13px;">
+                    <strong>Habitual Rx:</strong>
+                    OD {{ $habitualOd }}@if($linkedConsult->habitual_od_add) (ADD +{{ number_format((float) $linkedConsult->habitual_od_add, 2) }})@endif @if($linkedConsult->habitual_od_va) · VA {{ $linkedConsult->habitual_od_va }}@endif
+                    | OS {{ $habitualOs }}@if($linkedConsult->habitual_os_add) (ADD +{{ number_format((float) $linkedConsult->habitual_os_add, 2) }})@endif @if($linkedConsult->habitual_os_va) · VA {{ $linkedConsult->habitual_os_va }}@endif
+                    @if($linkedConsult->habitual_od_pd !== null || $linkedConsult->habitual_os_pd !== null)
+                        | <strong>PD:</strong> {{ $linkedConsult->habitual_od_pd ?? '—' }}/{{ $linkedConsult->habitual_os_pd ?? '—' }} mm
+                    @endif
+                </p>
+                @endif
+                @if(! $hasManifestRx && $hasArReading)
+                <p style="margin: 4px 0; font-size: 13px;">
+                    <strong>AR Reading:</strong> OD {{ $arOd }} · OS {{ $arOs }}
+                </p>
+                @endif
                 @if($exam->diagnosis)
                     <div style="font-size: 12px; color: #555;"><em>Diagnosis: {{ $exam->diagnosis }}</em></div>
                 @endif

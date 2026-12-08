@@ -63,7 +63,7 @@ class ClinicalController extends Controller
 
         $allPatients = User::where('role', User::ROLE_PATIENT)->orderBy('name')->get(['id', 'name', 'email', 'phone']);
 
-        $recentExaminations = ClinicalExamination::with(['patient', 'optometrist', 'prescriptions'])
+        $recentExaminations = ClinicalExamination::with(['patient', 'optometrist', 'prescriptions', 'consultation'])
             ->latest('created_at')
             ->latest('id')
             ->paginate(5, ['*'], 'exams_page')

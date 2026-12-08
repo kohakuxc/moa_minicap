@@ -75,10 +75,10 @@ class GlassesWearDurationIntakeTest extends TestCase
             'glasses_wear_duration' => '3_to_5_years',
         ]);
 
-        $clinicalPage = $this->actingAs($doctor)->get('/admin/clinical?appointment_id='.$appointment->id);
-        $clinicalPage->assertOk();
-        $clinicalPage->assertSee('Glasses Wear Duration:');
-        $clinicalPage->assertSee('3 – 5 years');
+        $requestsPage = $this->actingAs($doctor)->get('/admin/appointments/requests');
+        $requestsPage->assertOk();
+        $requestsPage->assertSee('Glasses Wear Duration:');
+        $requestsPage->assertSee('3 – 5 years');
     }
 
     public function test_booking_rejects_invalid_glasses_wear_duration(): void

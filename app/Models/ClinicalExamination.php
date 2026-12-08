@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Schema;
 
 class ClinicalExamination extends Model
@@ -142,5 +143,10 @@ class ClinicalExamination extends Model
     public function prescriptions(): HasMany
     {
         return $this->hasMany(Prescription::class, 'examination_id');
+    }
+
+    public function consultation(): HasOne
+    {
+        return $this->hasOne(Consultation::class, 'clinical_examination_id');
     }
 }
