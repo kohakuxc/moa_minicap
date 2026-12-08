@@ -256,6 +256,57 @@
             </table>
         </div>
     </section>
+
+    <section class="admin-panel" style="margin-top: 20px;">
+        <div class="admin-section-head">
+            <div>
+                <h2>Sheet 3 · Eyewear Glasses &amp; Frames — {{ $year }}</h2>
+                <p>Monitors each clinic glasses/frame model individually across Months <code>1–12</code> (net movement <code>m/pl</code> and month-end balance <code>F</code>).</p>
+            </div>
+        </div>
+        <div class="matrix-wrap">
+            <table class="matrix-table">
+                <thead>
+                    <tr>
+                        <th class="col-sticky" rowspan="2">Glasses / Frame Model</th>
+                        <th class="col-opening" rowspan="2">Current<br>Stock</th>
+                        @for($m = 1; $m <= $matrix['months_in_year']; $m++)
+                            <th colspan="2" title="{{ \Carbon\Carbon::create($year, $m, 1)->format('F') }}">{{ $m }}</th>
+                        @endfor
+                    </tr>
+                    <tr>
+                        @for($m = 1; $m <= $matrix['months_in_year']; $m++)
+                            <th>m/pl</th>
+                            <th>F</th>
+                        @endfor
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($matrix['frame_rows'] as $row)
+                        <tr>
+                            <td class="col-sticky">
+                                {{ $row['label'] }}
+                                <br><small style="color: var(--moa-slate); font-weight: 400;">{{ $row['sku'] }} · ₱{{ number_format($row['retail_price'], 2) }} · Now: {{ $row['current_stock'] }}</small>
+                                @if($row['current_stock'] <= $row['reorder_threshold'])
+                                    <span class="inv-badge inv-badge-danger" style="margin-left: 4px;">Low</span>
+                                @endif
+                            </td>
+                            <td class="col-opening">{{ $row['opening_stock'] }}</td>
+                            @for($m = 1; $m <= $matrix['months_in_year']; $m++)
+                                @php($cell = $row['months'][$m])
+                                <td class="{{ ($cell['mpl'] ?? 0) < 0 ? 'mpl-neg' : (($cell['mpl'] ?? 0) > 0 ? 'mpl-pos' : '') }}">
+                                    {{ $cell['mpl'] === null ? '' : ($cell['mpl'] > 0 ? '+' . $cell['mpl'] : $cell['mpl']) }}
+                                </td>
+                                <td class="cell-final">{{ $cell['final'] ?? '' }}</td>
+                            @endfor
+                        </tr>
+                    @empty
+                        <tr><td colspan="{{ 2 + ($matrix['months_in_year'] * 2) }}" style="padding: 18px; color: var(--moa-slate);">No active eyewear frames registered yet.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </section>
 </div>
 
 <!-- TAB 2: CATALOG, ADJUSTMENTS & CYCLE COUNT -->

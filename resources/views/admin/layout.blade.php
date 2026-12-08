@@ -131,18 +131,16 @@
                     <span class="nav-icon"><i class="bx bx-error-alt"></i></span>Inventory Alerts
                 </a>
 
-                @if($adminUser->isOptometrist())
+                @if($adminUser->isAdmin())
                     <span class="patient-nav-label patient-nav-label-spaced">Governance</span>
                     <a class="patient-nav-link {{ request()->routeIs('admin.scheduling') ? 'active' : '' }}"
                         href="{{ route('admin.scheduling') }}">
                         <span class="nav-icon"><i class="bx bx-calendar-event"></i></span>Master Scheduling
                     </a>
-                    @if($adminUser->isAdmin())
-                        <a class="patient-nav-link {{ request()->routeIs('admin.staff.*') ? 'active' : '' }}"
-                            href="{{ route('admin.staff.index') }}">
-                            <span class="nav-icon"><i class="bx bx-shield-quarter"></i></span>Staff & Admins
-                        </a>
-                    @endif
+                    <a class="patient-nav-link {{ request()->routeIs('admin.staff.*') ? 'active' : '' }}"
+                        href="{{ route('admin.staff.index') }}">
+                        <span class="nav-icon"><i class="bx bx-shield-quarter"></i></span>Staff & Admins
+                    </a>
                 @endif
 
                 <span class="patient-nav-label patient-nav-label-spaced">Records</span>

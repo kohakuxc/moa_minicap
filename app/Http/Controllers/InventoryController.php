@@ -501,6 +501,20 @@ class InventoryController extends Controller
                 fputcsv($out, $line);
             }
 
+            foreach ($matrix['frame_rows'] ?? [] as $row) {
+                $line = [
+                    'Eyewear Glasses & Frames',
+                    $this->inventoryService->sanitizeCsvCell($row['label'] . ' [' . $row['sku'] . ']'),
+                    $row['opening_stock'],
+                ];
+                for ($m = 1; $m <= $monthsInYear; $m++) {
+                    $cell = $row['months'][$m];
+                    $line[] = $cell['mpl'] === null ? '' : $this->inventoryService->sanitizeCsvCell($cell['mpl'] > 0 ? '+' . $cell['mpl'] : (string) $cell['mpl']);
+                    $line[] = $cell['final'] ?? '';
+                }
+                fputcsv($out, $line);
+            }
+
             fclose($out);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',

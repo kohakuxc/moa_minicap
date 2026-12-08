@@ -136,16 +136,8 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
         Route::patch('/{appointment}', [AdminAppointmentController::class, 'update'])->name('update');
     });
 
-    // 2. Master Scheduling & 3. Clinical EHR & 3b. Optometry Consultation Modules (Optometrist / Admin only)
-    Route::middleware('staff:optometrist,doctor,admin')->group(function (): void {
-        Route::prefix('appointments/follow-ups')->name('appointments.follow-ups')->group(function (): void {
-            Route::get('/', [FollowUpController::class, 'index']);
-            Route::post('/', [FollowUpController::class, 'store'])->name('.store');
-            Route::patch('/{recallAlert}', [FollowUpController::class, 'update'])->name('.update');
-            Route::post('/{recallAlert}/schedule', [FollowUpController::class, 'schedule'])->name('.schedule');
-            Route::post('/{recallAlert}/remind', [FollowUpController::class, 'remind'])->name('.remind');
-        });
-
+    // 2. Governance — Master Scheduling (Admin only)
+    Route::middleware('staff:admin')->group(function (): void {
         Route::get('/scheduling', [SchedulingController::class, 'index'])->name('scheduling');
         Route::post('/scheduling/weekly-schedule', [SchedulingController::class, 'updateWeeklySchedule'])->name('scheduling.weekly.update');
         Route::post('/scheduling/closed-dates', [SchedulingController::class, 'storeClosedDate'])->name('scheduling.closed-dates.store');
@@ -155,6 +147,17 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
         Route::post('/scheduling/services', [SchedulingController::class, 'storeService'])->name('services.store');
         Route::patch('/scheduling/services/{service}/toggle', [SchedulingController::class, 'toggleService'])->name('services.toggle');
         Route::post('/scheduling/consultation-fee', [SchedulingController::class, 'updateConsultationFee'])->name('scheduling.consultation-fee.update');
+    });
+
+    // 2b. Clinical Follow-Ups, Clinical EHR & Optometry Consultation Modules (Optometrist / Admin only)
+    Route::middleware('staff:optometrist,doctor,admin')->group(function (): void {
+        Route::prefix('appointments/follow-ups')->name('appointments.follow-ups')->group(function (): void {
+            Route::get('/', [FollowUpController::class, 'index']);
+            Route::post('/', [FollowUpController::class, 'store'])->name('.store');
+            Route::patch('/{recallAlert}', [FollowUpController::class, 'update'])->name('.update');
+            Route::post('/{recallAlert}/schedule', [FollowUpController::class, 'schedule'])->name('.schedule');
+            Route::post('/{recallAlert}/remind', [FollowUpController::class, 'remind'])->name('.remind');
+        });
 
         // 3. Clinical EHR & Digital Prescription Builder (Optometrist)
         Route::get('/clinical', [ClinicalController::class, 'index'])->name('clinical');

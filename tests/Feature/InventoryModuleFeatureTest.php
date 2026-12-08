@@ -239,4 +239,40 @@ class InventoryModuleFeatureTest extends TestCase
         $this->assertStringContainsString('Month 12 F', $content);
         $this->assertStringNotContainsString('Month 13', $content);
     }
+
+    public function test_individual_glasses_frames_are_monitored_in_annual_stock_sheets_and_csv_export(): void
+    {
+        $admin = $this->verifiedUser(User::ROLE_ADMIN);
+
+        $frame = Frame::create([
+            'sku' => 'FR-AERO-01',
+            'brand' => 'Aether Titanium',
+            'model_name' => 'Aero Square',
+            'category' => 'spectacle',
+            'shape' => 'square',
+            'material' => 'titanium',
+            'color' => 'Brushed Gunmetal',
+            'gender' => 'unisex',
+            'eye_size' => 54,
+            'bridge_size' => 17,
+            'temple_length' => 145,
+            'retail_price' => 5200.00,
+            'stock_quantity' => 13,
+            'reorder_threshold' => 3,
+            'is_active' => true,
+        ]);
+
+        $inventoryPage = $this->actingAs($admin)->get('/admin/inventory?tab=matrix&year=' . now()->year);
+        $inventoryPage->assertOk()
+            ->assertSee('Sheet 3 · Eyewear Glasses &amp; Frames', false)
+            ->assertSee('Aether Titanium Aero Square (54-17-145)')
+            ->assertSee('FR-AERO-01');
+
+        $csv = $this->actingAs($admin)->get('/admin/inventory/export-monthly?year=' . now()->year);
+        $csv->assertOk();
+        $content = $csv->streamedContent();
+        $this->assertStringContainsString('Eyewear Glasses & Frames', $content);
+        $this->assertStringContainsString('Aether Titanium Aero Square (54-17-145)', $content);
+        $this->assertStringContainsString('FR-AERO-01', $content);
+    }
 }

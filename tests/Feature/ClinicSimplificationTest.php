@@ -348,22 +348,31 @@ class ClinicSimplificationTest extends TestCase
         $this->actingAs($receptionist)->get('/admin/staff')->assertForbidden();
         $this->actingAs($receptionist)->get('/admin/profile')->assertForbidden();
 
-        // Optometrist cannot access Executive & Desk routes or see them in the sidebar
+        // Optometrist cannot access Executive & Desk or Governance routes or see them in the sidebar
         $this->actingAs($optometrist)->get('/admin')->assertForbidden();
         $this->actingAs($optometrist)->get('/admin/queue')->assertForbidden();
         $this->actingAs($optometrist)->get('/admin/live-queue')->assertForbidden();
         $this->actingAs($optometrist)->post('/admin/recalls/trigger')->assertForbidden();
+        $this->actingAs($optometrist)->get('/admin/scheduling')->assertForbidden();
+        $this->actingAs($optometrist)->post('/admin/scheduling/weekly-schedule')->assertForbidden();
+        $this->actingAs($optometrist)->get('/admin/staff')->assertForbidden();
 
-        $schedulingPage = $this->actingAs($optometrist)->get('/admin/scheduling');
+        $optometristPage = $this->actingAs($optometrist)->get('/admin/appointments/requests');
+        $optometristPage->assertOk();
+        $optometristPage->assertDontSee('Executive & Desk', false);
+        $optometristPage->assertDontSee('Overview & KPIs', false);
+        $optometristPage->assertDontSee('Front-Desk & Queue', false);
+        $optometristPage->assertDontSee('Waiting Room Display');
+        $optometristPage->assertDontSee('Governance', false);
+        $optometristPage->assertDontSee('Master Scheduling', false);
+        $optometristPage->assertDontSee('Staff & Admins', false);
+
+        $admin = $this->createVerifiedStaff(User::ROLE_ADMIN);
+        $schedulingPage = $this->actingAs($admin)->get('/admin/scheduling');
         $schedulingPage->assertOk();
         $schedulingPage->assertDontSee('Exam suites & diagnostic stations');
         $schedulingPage->assertDontSee('Room 1 - Comprehensive Refraction Suite');
-        $schedulingPage->assertSeeInOrder(['Governance', 'Master Scheduling']);
-        $schedulingPage->assertDontSee('Executive & Desk', false);
-        $schedulingPage->assertDontSee('Overview & KPIs', false);
-        $schedulingPage->assertDontSee('Front-Desk & Queue', false);
-        $schedulingPage->assertDontSee('Waiting Room Display');
-        $schedulingPage->assertDontSee('Staff & Admins', false);
+        $schedulingPage->assertSeeInOrder(['Governance', 'Master Scheduling', 'Staff & Admins']);
 
         $queuePage = $this->actingAs($receptionist)->get('/admin/queue');
         $queuePage->assertOk();

@@ -528,6 +528,27 @@ class InventoryService
             array_values($tierBuckets)
         );
 
+        // 1b. Sheet 3: Individual Eyewear Glasses & Frames (SKU-level monthly tracking)
+        $frameRows = [];
+        foreach ($frames as $frame) {
+            $key = Frame::class . ':' . $frame->id;
+            $opening = max(0, (int) $frame->stock_quantity - ($afterYearStartSums[$key] ?? 0));
+            $specs = "{$frame->eye_size}-{$frame->bridge_size}-{$frame->temple_length}";
+            $colorText = filled($frame->color) ? ' · ' . ucfirst($frame->color) : '';
+
+            $frameRows[] = $this->finalizeMatrixRow([
+                'id' => $frame->id,
+                'sku' => $frame->sku,
+                'label' => trim("{$frame->brand} {$frame->model_name} ({$specs}){$colorText}"),
+                'tier' => $frame->resolvedPriceTierLabel(),
+                'retail_price' => (float) $frame->retail_price,
+                'opening_stock' => $opening,
+                'current_stock' => (int) $frame->stock_quantity,
+                'reorder_threshold' => (int) $frame->reorder_threshold,
+                'monthly_deltas' => $monthlyDeltas[$key] ?? [],
+            ], $monthsInYear, $visibleThroughMonth);
+        }
+
         // 2. Sheet 1: Contact Lenses, Eye Drops, Solutions & Accessories
         $items = InventoryItem::where('is_active', true)
             ->orderByRaw("CASE category WHEN 'contact_lens' THEN 1 WHEN 'eye_drops' THEN 2 WHEN 'solution' THEN 3 WHEN 'accessory' THEN 4 WHEN 'goggles' THEN 5 ELSE 6 END")
@@ -557,6 +578,7 @@ class InventoryService
             'months_in_year' => $monthsInYear,
             'visible_through_month' => $visibleThroughMonth,
             'frame_tier_rows' => $frameTierRows,
+            'frame_rows' => $frameRows,
             'item_rows' => $itemRows,
         ];
     }

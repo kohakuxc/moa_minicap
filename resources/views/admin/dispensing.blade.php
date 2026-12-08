@@ -1051,7 +1051,7 @@ function initPosCheckoutModals() {
             flagMissing(lensDesc, 'Lens Specs & Quote Notes');
         }
         const parsedLensPrice = parseFloat(lensPrice?.value || '');
-        if (!lensPrice || lensPrice.value.trim() === '' || Number.isNaN(parsedLensPrice) || parsedLensPrice < 6000) {
+        if (!lensPrice || lensPrice.value.trim() === '' || Number.isNaN(parsedLensPrice) || parsedLensPrice < 6000 || parsedLensPrice > 18000) {
             flagMissing(lensPrice, 'Quoted Lens Price (min ₱6,000)');
         }
 
