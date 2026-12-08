@@ -26,7 +26,13 @@ class ClinicalController extends Controller
         $selectedAppointment = $selectedAppointmentId ? Appointment::with(['user', 'digitalIntake'])->find($selectedAppointmentId) : null;
 
         $selectedConsultationId = $request->query('consultation_id');
-        $selectedConsultation = $selectedConsultationId ? Consultation::with(['patient', 'appointment'])->find($selectedConsultationId) : null;
+        $selectedConsultation = $selectedConsultationId ? Consultation::with(['patient', 'appointment', 'clinicalExamination'])->find($selectedConsultationId) : null;
+
+        $selectedExamId = $request->query('exam_id');
+        $editingExam = $selectedExamId ? ClinicalExamination::with(['patient', 'appointment'])->find($selectedExamId) : null;
+        if (! $editingExam && $selectedConsultation?->clinicalExamination) {
+            $editingExam = $selectedConsultation->clinicalExamination;
+        }
 
         if ($selectedConsultation) {
             if (! $selectedPatient && $selectedConsultation->patient) {
@@ -35,6 +41,13 @@ class ClinicalController extends Controller
             if (! $selectedAppointment && $selectedConsultation->appointment) {
                 $selectedAppointment = $selectedConsultation->appointment->load(['user', 'digitalIntake']);
             }
+        }
+
+        if ($editingExam && ! $selectedPatient && $editingExam->patient) {
+            $selectedPatient = $editingExam->patient;
+        }
+        if ($editingExam && ! $selectedAppointment && $editingExam->appointment) {
+            $selectedAppointment = $editingExam->appointment->load(['user', 'digitalIntake']);
         }
 
         if ($selectedAppointment && ! $selectedPatient) {
@@ -52,15 +65,53 @@ class ClinicalController extends Controller
 
         $recentExaminations = ClinicalExamination::with(['patient', 'optometrist', 'prescriptions'])
             ->latest('created_at')
-            ->paginate(10);
+            ->latest('id')
+            ->paginate(5, ['*'], 'exams_page')
+            ->withQueryString();
+
+        $search = trim((string) $request->query('q', ''));
+        $statusFilter = trim((string) $request->query('status', ''));
+        $typeFilter = trim((string) $request->query('patient_type', ''));
+        $dateFilter = trim((string) $request->query('date', ''));
+
+        $consultations = Consultation::with(['patient', 'createdBy', 'optometrist'])
+            ->when($search !== '', function ($query) use ($search): void {
+                $needle = '%' . mb_strtolower($search) . '%';
+                $query->where(function ($sub) use ($needle): void {
+                    $sub->whereRaw('LOWER(patient_name) LIKE ?', [$needle])
+                        ->orWhereRaw('LOWER(record_number) LIKE ?', [$needle])
+                        ->orWhereRaw("LOWER(COALESCE(contact_no, '')) LIKE ?", [$needle]);
+                });
+            })
+            ->when(in_array($statusFilter, [Consultation::STATUS_INTAKE, Consultation::STATUS_COMPLETED], true), function ($query) use ($statusFilter): void {
+                $query->where('status', $statusFilter);
+            })
+            ->when(in_array($typeFilter, [Consultation::PATIENT_TYPE_OLD, Consultation::PATIENT_TYPE_NEW], true), function ($query) use ($typeFilter): void {
+                $query->where('patient_type', $typeFilter);
+            })
+            ->when($dateFilter !== '', function ($query) use ($dateFilter): void {
+                $query->whereDate('consultation_date', $dateFilter);
+            })
+            ->latest('consultation_date')
+            ->latest('id')
+            ->paginate(5)
+            ->withQueryString();
 
         return view('admin.clinical', [
             'selectedPatient' => $selectedPatient,
             'selectedAppointment' => $selectedAppointment,
             'selectedConsultation' => $selectedConsultation,
+            'editingExam' => $editingExam,
             'queuePatients' => $queuePatients,
             'allPatients' => $allPatients,
             'recentExaminations' => $recentExaminations,
+            'consultations' => $consultations,
+            'filters' => [
+                'q' => $search,
+                'status' => $statusFilter,
+                'patient_type' => $typeFilter,
+                'date' => $dateFilter,
+            ],
         ]);
     }
 
@@ -71,6 +122,8 @@ class ClinicalController extends Controller
         $validated = $request->validate([
             'patient_id' => ['required', 'exists:users,id'],
             'appointment_id' => ['nullable', 'exists:appointments,id'],
+            'consultation_id' => ['nullable', 'exists:consultations,id'],
+            'exam_id' => ['nullable', 'exists:clinical_examinations,id'],
             'chief_complaint' => ['nullable', 'string', 'max:2000'],
             'visual_acuity_od' => ['nullable', 'string', 'max:50'],
             'visual_acuity_os' => ['nullable', 'string', 'max:50'],
@@ -87,6 +140,16 @@ class ClinicalController extends Controller
             'iop_os' => ['nullable', 'numeric', 'between:0,80'],
             'slit_lamp_notes' => ['nullable', 'string', 'max:2000'],
             'fundus_notes' => ['nullable', 'string', 'max:2000'],
+            'internal_exam' => ['nullable', 'array'],
+            'internal_exam.od' => ['nullable', 'array'],
+            'internal_exam.od.*' => ['nullable', 'string', 'max:255'],
+            'internal_exam.os' => ['nullable', 'array'],
+            'internal_exam.os.*' => ['nullable', 'string', 'max:255'],
+            'external_exam' => ['nullable', 'array'],
+            'external_exam.od' => ['nullable', 'array'],
+            'external_exam.od.*' => ['nullable', 'string', 'max:255'],
+            'external_exam.os' => ['nullable', 'array'],
+            'external_exam.os.*' => ['nullable', 'string', 'max:255'],
             'diagnosis' => ['nullable', 'string', 'max:1000'],
             'management_plan' => ['nullable', 'string', 'max:2000'],
             'issue_prescription' => ['nullable', 'boolean'],
@@ -95,6 +158,31 @@ class ClinicalController extends Controller
 
         $optometrist = $request->user();
         $patient = User::findOrFail($validated['patient_id']);
+        $linkedConsultation = ! empty($validated['consultation_id'])
+            ? Consultation::find($validated['consultation_id'])
+            : null;
+        $existingExam = ! empty($validated['exam_id'])
+            ? ClinicalExamination::find($validated['exam_id'])
+            : $linkedConsultation?->clinicalExamination;
+
+        $internalExam = $this->sanitizeStructuredExam(
+            $validated['internal_exam'] ?? [],
+            array_keys(ClinicalExamination::INTERNAL_EXAM_FIELDS)
+        );
+        $externalExam = $this->sanitizeStructuredExam(
+            $validated['external_exam'] ?? [],
+            array_keys(ClinicalExamination::EXTERNAL_EXAM_FIELDS)
+        );
+
+        $internalSummary = ClinicalExamination::formatExamSummary($internalExam, ClinicalExamination::INTERNAL_EXAM_FIELDS);
+        $externalSummary = ClinicalExamination::formatExamSummary($externalExam, ClinicalExamination::EXTERNAL_EXAM_FIELDS);
+
+        if (blank($validated['fundus_notes'] ?? null) && $internalSummary !== '') {
+            $validated['fundus_notes'] = $internalSummary;
+        }
+        if (blank($validated['slit_lamp_notes'] ?? null) && $externalSummary !== '') {
+            $validated['slit_lamp_notes'] = $externalSummary;
+        }
 
         // Generate tamper-evident cryptographic digital signature token
         $signaturePayload = implode('|', [
@@ -114,60 +202,84 @@ class ClinicalController extends Controller
             'digital_signature_token' => $digitalSignature,
             'signed_at' => now(),
         ]);
-        unset($examData['issue_prescription'], $examData['rx_type']);
 
-        $exam = DB::transaction(function () use ($examData, $validated, $patient, $optometrist, $digitalSignature) {
-            $createdExam = ClinicalExamination::create($examData);
+        if (ClinicalExamination::hasStructuredExamColumns()) {
+            $examData['internal_exam'] = $internalExam;
+            $examData['external_exam'] = $externalExam;
+        } else {
+            unset($examData['internal_exam'], $examData['external_exam']);
+        }
 
-            // Audit log the clinical intake
-            AuditLog::record($optometrist, 'clinical_examination.signed_and_recorded', $createdExam);
+        unset($examData['issue_prescription'], $examData['rx_type'], $examData['consultation_id'], $examData['exam_id']);
 
-            // Issue separate OD and OS prescription records if requested
+        $exam = DB::transaction(function () use ($examData, $validated, $patient, $optometrist, $digitalSignature, $existingExam, $linkedConsultation) {
+            if ($existingExam) {
+                $existingExam->update($examData);
+                $createdExam = $existingExam->fresh();
+                AuditLog::record($optometrist, 'clinical_examination.updated_and_resigned', $createdExam);
+            } else {
+                $createdExam = ClinicalExamination::create($examData);
+                AuditLog::record($optometrist, 'clinical_examination.signed_and_recorded', $createdExam);
+            }
+
+            if ($linkedConsultation && ! $linkedConsultation->clinical_examination_id) {
+                $linkedConsultation->updateQuietly(['clinical_examination_id' => $createdExam->id]);
+            }
+
+            // Issue or update separate OD and OS prescription records if requested
             if (! empty($validated['issue_prescription'])) {
                 $rxType = $validated['rx_type'] ?? 'spectacle';
                 $validityYears = $rxType === 'contact_lens' ? 1 : 2;
 
                 // OD Prescription
-                if (! is_null($validated['sph_od']) || ! is_null($validated['cyl_od'])) {
-                    $rxOd = Prescription::create([
-                        'user_id' => $patient->id,
-                        'examination_id' => $createdExam->id,
-                        'doctor_id' => $optometrist->id,
-                        'eye' => 'OD',
-                        'rx_type' => $rxType,
-                        'sphere' => $validated['sph_od'],
-                        'cylinder' => $validated['cyl_od'],
-                        'axis' => $validated['axis_od'],
-                        'pd' => $validated['pd'],
-                        'add' => $validated['add_od'],
-                        'notes' => 'Right eye prescription from examination #' . $createdExam->id,
-                        'signature_token' => $digitalSignature,
-                        'is_verified' => true,
-                        'issued_at' => now()->toDateString(),
-                        'expires_at' => now()->addYears($validityYears)->toDateString(),
-                    ]);
+                if (isset($validated['sph_od']) || isset($validated['cyl_od'])) {
+                    $rxOd = Prescription::updateOrCreate(
+                        [
+                            'examination_id' => $createdExam->id,
+                            'eye' => 'OD',
+                        ],
+                        [
+                            'user_id' => $patient->id,
+                            'doctor_id' => $optometrist->id,
+                            'rx_type' => $rxType,
+                            'sphere' => $validated['sph_od'] ?? null,
+                            'cylinder' => $validated['cyl_od'] ?? null,
+                            'axis' => $validated['axis_od'] ?? null,
+                            'pd' => $validated['pd'] ?? null,
+                            'add' => $validated['add_od'] ?? null,
+                            'notes' => 'Right eye prescription from examination #' . $createdExam->id,
+                            'signature_token' => $digitalSignature,
+                            'is_verified' => true,
+                            'issued_at' => now()->toDateString(),
+                            'expires_at' => now()->addYears($validityYears)->toDateString(),
+                        ]
+                    );
                     AuditLog::record($optometrist, 'prescription.od_issued', $rxOd);
                 }
 
                 // OS Prescription
-                if (! is_null($validated['sph_os']) || ! is_null($validated['cyl_os'])) {
-                    $rxOs = Prescription::create([
-                        'user_id' => $patient->id,
-                        'examination_id' => $createdExam->id,
-                        'doctor_id' => $optometrist->id,
-                        'eye' => 'OS',
-                        'rx_type' => $rxType,
-                        'sphere' => $validated['sph_os'],
-                        'cylinder' => $validated['cyl_os'],
-                        'axis' => $validated['axis_os'],
-                        'pd' => $validated['pd'],
-                        'add' => $validated['add_os'],
-                        'notes' => 'Left eye prescription from examination #' . $createdExam->id,
-                        'signature_token' => $digitalSignature,
-                        'is_verified' => true,
-                        'issued_at' => now()->toDateString(),
-                        'expires_at' => now()->addYears($validityYears)->toDateString(),
-                    ]);
+                if (isset($validated['sph_os']) || isset($validated['cyl_os'])) {
+                    $rxOs = Prescription::updateOrCreate(
+                        [
+                            'examination_id' => $createdExam->id,
+                            'eye' => 'OS',
+                        ],
+                        [
+                            'user_id' => $patient->id,
+                            'doctor_id' => $optometrist->id,
+                            'rx_type' => $rxType,
+                            'sphere' => $validated['sph_os'] ?? null,
+                            'cylinder' => $validated['cyl_os'] ?? null,
+                            'axis' => $validated['axis_os'] ?? null,
+                            'pd' => $validated['pd'] ?? null,
+                            'add' => $validated['add_os'] ?? null,
+                            'notes' => 'Left eye prescription from examination #' . $createdExam->id,
+                            'signature_token' => $digitalSignature,
+                            'is_verified' => true,
+                            'issued_at' => now()->toDateString(),
+                            'expires_at' => now()->addYears($validityYears)->toDateString(),
+                        ]
+                    );
                     AuditLog::record($optometrist, 'prescription.os_issued', $rxOs);
                 }
             }
@@ -199,7 +311,32 @@ class ClinicalController extends Controller
             return $createdExam;
         });
 
+        $verb = $existingExam ? 'updated and re-signed' : 'recorded and digitally signed';
+
         return redirect()->route('admin.clinical')
-            ->with('success', "Clinical examination #{$exam->id} recorded and digitally signed for {$patient->name}.");
+            ->with('success', "Clinical examination #{$exam->id} {$verb} for {$patient->name}.");
+    }
+
+    /**
+     * Normalize nested OD/OS structured findings arrays for Figure 6 Ophthalmoscopy and SLE tables.
+     *
+     * @param  array<string, mixed>  $raw
+     * @param  list<string>  $allowedKeys
+     * @return array{od: array<string, string>, os: array<string, string>}
+     */
+    protected function sanitizeStructuredExam(array $raw, array $allowedKeys): array
+    {
+        $cleaned = ['od' => [], 'os' => []];
+
+        foreach (['od', 'os'] as $eye) {
+            foreach ($allowedKeys as $key) {
+                $val = trim((string) ($raw[$eye][$key] ?? ''));
+                if ($val !== '') {
+                    $cleaned[$eye][$key] = $val;
+                }
+            }
+        }
+
+        return $cleaned;
     }
 }

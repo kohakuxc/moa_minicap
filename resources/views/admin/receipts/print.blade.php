@@ -216,7 +216,8 @@
         <div class="center">
             <h1 class="clinic-name">M.O.A OPTICAL CLINIC</h1>
             <p class="clinic-sub">Optometry &amp; Eyewear Dispensing Services</p>
-            <p class="clinic-sub">Quezon City · Philippines</p>
+            <p class="clinic-sub">Luzon Branch · Commercial Unit 1, 138, LTM Bldg., 186 Area 1-A Luzon Ave., Matandang Balara, Quezon City</p>
+            <p class="clinic-sub">Tel: 09088744854</p>
             <p class="doc-title">Official Receipt</p>
         </div>
 
@@ -238,7 +239,7 @@
         </div>
         <div class="meta-row">
             <span>Patient:</span>
-            <span>{{ $invoice->patient?->name ?? 'Walk-In Patient' }}</span>
+            <span>{{ $invoice->patient?->name ?? 'Clinic Patient' }}</span>
         </div>
         @if($invoice->patient?->phone)
             <div class="meta-row">

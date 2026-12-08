@@ -347,8 +347,10 @@ class ClinicSimplificationTest extends TestCase
         $this->actingAs($receptionist)->get('/admin/clinical')->assertForbidden();
         $this->actingAs($receptionist)->get('/admin/staff')->assertForbidden();
         $this->actingAs($receptionist)->get('/admin/profile')->assertForbidden();
+        $this->actingAs($receptionist)->get('/admin/audit-logs')->assertForbidden();
+        $this->actingAs($receptionist)->get('/admin/audit-logs/export')->assertForbidden();
 
-        // Optometrist cannot access Executive & Desk or Governance routes or see them in the sidebar
+        // Optometrist cannot access Executive & Desk, Governance, Profile, or Audit Logs
         $this->actingAs($optometrist)->get('/admin')->assertForbidden();
         $this->actingAs($optometrist)->get('/admin/queue')->assertForbidden();
         $this->actingAs($optometrist)->get('/admin/live-queue')->assertForbidden();
@@ -356,6 +358,21 @@ class ClinicSimplificationTest extends TestCase
         $this->actingAs($optometrist)->get('/admin/scheduling')->assertForbidden();
         $this->actingAs($optometrist)->post('/admin/scheduling/weekly-schedule')->assertForbidden();
         $this->actingAs($optometrist)->get('/admin/staff')->assertForbidden();
+        $this->actingAs($optometrist)->get('/admin/profile')->assertForbidden();
+        $this->actingAs($optometrist)->get('/admin/audit-logs')->assertForbidden();
+        $this->actingAs($optometrist)->get('/admin/audit-logs/export')->assertForbidden();
+
+        // Receptionist retains read-only access to Prescriptions without Audit Logs or New EHR CTA
+        $receptionistRxPage = $this->actingAs($receptionist)->get('/admin/prescriptions');
+        $receptionistRxPage->assertOk()
+            ->assertDontSee('New EHR Prescription')
+            ->assertDontSee('Audit Logs');
+
+        $receptionistDash = $this->actingAs($receptionist)->get('/admin');
+        $receptionistDash->assertOk()
+            ->assertDontSee('Live Audit Logs')
+            ->assertDontSee('Recent Clinic Activity')
+            ->assertDontSee('Full Audit Trail');
 
         $optometristPage = $this->actingAs($optometrist)->get('/admin/appointments/requests');
         $optometristPage->assertOk();
@@ -366,6 +383,8 @@ class ClinicSimplificationTest extends TestCase
         $optometristPage->assertDontSee('Governance', false);
         $optometristPage->assertDontSee('Master Scheduling', false);
         $optometristPage->assertDontSee('Staff & Admins', false);
+        $optometristPage->assertDontSee('Audit Logs', false);
+        $optometristPage->assertDontSee('My Profile', false);
 
         $admin = $this->createVerifiedStaff(User::ROLE_ADMIN);
         $schedulingPage = $this->actingAs($admin)->get('/admin/scheduling');
@@ -378,12 +397,15 @@ class ClinicSimplificationTest extends TestCase
         $queuePage->assertOk();
         $queuePage->assertDontSee('Assigned Exam Room / Station');
         $queuePage->assertDontSee('name="assigned_room"', false);
+        $queuePage->assertDontSee('Walk-in token generation');
         $queuePage->assertSee('Overview & KPIs', false)
             ->assertSee('Pending Requests')
             ->assertSee('Awaiting Arrivals')
             ->assertSee('Dispensing & POS', false)
             ->assertSee('Inventory & Stock', false)
             ->assertSee('Patient Records')
+            ->assertSee('Prescriptions')
+            ->assertDontSee('Audit Logs')
             ->assertDontSee('Clinical Modules')
             ->assertDontSee('EHR Clinical Exams')
             ->assertDontSee('Master Scheduling')
@@ -399,23 +421,11 @@ class ClinicSimplificationTest extends TestCase
             'is_active' => true,
         ]);
 
-        // Walk-in and check-in succeed without room assignment
+        // Walk-in route is disabled; scheduled appointment check-in succeeds without room assignment
         $this->actingAs($receptionist)->post('/admin/queue/walk-in', [
             'patient_name' => 'Walk-in Patient',
             'service_id' => $service->id,
-        ])->assertRedirect();
-
-        $ticket = QueueTicket::where('patient_name', 'Walk-in Patient')->firstOrFail();
-        $this->assertNull($ticket->assigned_room);
-
-        $this->actingAs($receptionist)->patch("/admin/queue/ticket/{$ticket->id}", [
-            'status' => QueueTicket::STATUS_IN_CONSULTATION,
-        ])->assertRedirect();
-
-        $liveBoard = $this->actingAs($receptionist)->get('/admin/live-queue');
-        $liveBoard->assertOk();
-        $liveBoard->assertSee('Checkup Room');
-        $liveBoard->assertDontSee('diagnostic suite');
+        ])->assertNotFound();
 
         $appointment = Appointment::create([
             'user_id' => $patient->id,
@@ -430,6 +440,18 @@ class ClinicSimplificationTest extends TestCase
             ->assertRedirect();
 
         $this->assertNull($appointment->fresh()->exam_room);
+
+        $ticket = QueueTicket::where('appointment_id', $appointment->id)->firstOrFail();
+        $this->assertNull($ticket->assigned_room);
+
+        $this->actingAs($receptionist)->patch("/admin/queue/ticket/{$ticket->id}", [
+            'status' => QueueTicket::STATUS_IN_CONSULTATION,
+        ])->assertRedirect();
+
+        $liveBoard = $this->actingAs($receptionist)->get('/admin/live-queue');
+        $liveBoard->assertOk();
+        $liveBoard->assertSee('Checkup Room');
+        $liveBoard->assertDontSee('diagnostic suite');
     }
 
     public function test_billing_displays_operational_counts_without_revenue_cash_or_hmo(): void
@@ -468,6 +490,7 @@ class ClinicSimplificationTest extends TestCase
             'reconciled_today_count' => 0,
             'unreconciled_count' => 1,
             'refunded_count' => 0,
+            'pending_balance_count' => 0,
         ], $todayStats);
 
         $this->actingAs($receptionist)->post('/admin/billing/reconcile')->assertRedirect();

@@ -148,7 +148,7 @@
                     <a href="{{ route('admin.clinical', ['patient_id' => $patient->id]) }}" class="button pat-btn-secondary">
                         EHR Exam
                     </a>
-                    <a href="{{ route('admin.consultations.index', ['q' => $patient->name]) }}" class="button pat-btn-secondary">
+                    <a href="{{ route('admin.clinical', ['q' => $patient->name]) }}" class="button pat-btn-secondary">
                         Consultation
                     </a>
                     <a href="{{ route('admin.dispensing', ['patient_id' => $patient->id]) }}" class="button pat-btn-secondary">

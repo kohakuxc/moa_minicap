@@ -66,8 +66,9 @@ class SchedulingController extends Controller
         ]);
 
         $doctorId = ! empty($validated['doctor_id']) ? (int) $validated['doctor_id'] : null;
+        $firstSchedule = null;
 
-        DB::transaction(function () use ($doctorId, $validated): void {
+        DB::transaction(function () use ($doctorId, $validated, &$firstSchedule): void {
             foreach (array_keys(BookingRules::DAY_NAMES) as $dayOfWeek) {
                 $dayInput = $validated['days'][$dayOfWeek] ?? [];
                 $isOpen = (bool) ($dayInput['is_open'] ?? false);
@@ -78,7 +79,7 @@ class SchedulingController extends Controller
                     $isOpen = false;
                 }
 
-                DoctorWeeklySchedule::updateOrCreate(
+                $schedule = DoctorWeeklySchedule::updateOrCreate(
                     [
                         'doctor_id' => $doctorId,
                         'day_of_week' => $dayOfWeek,
@@ -88,13 +89,14 @@ class SchedulingController extends Controller
                         'slot_times' => $slotTimes,
                     ]
                 );
+
+                $firstSchedule ??= $schedule;
             }
         });
 
         BookingRules::clearCache();
-        AuditLog::record($request->user(), 'doctor.weekly_schedule_updated', null, [
-            'doctor_id' => $doctorId,
-        ]);
+        $auditSubject = ($doctorId ? User::find($doctorId) : null) ?? $firstSchedule ?? $request->user();
+        AuditLog::record($request->user(), 'doctor.weekly_schedule_updated', $auditSubject);
 
         return redirect()
             ->route('admin.scheduling', $doctorId ? ['doctor_id' => $doctorId] : [])

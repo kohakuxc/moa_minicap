@@ -80,10 +80,12 @@ class AdminController extends Controller
         $kpis['low_stock_count'] = $lowStockFramesCount + $lowStockItemsCount;
         $kpis['expiring_batches_count'] = $expiringBatchesCount;
 
+        $isAdmin = $request->user()?->isAdmin() ?? false;
+
         $summaryCounts = [
             'patients' => User::where('role', User::ROLE_PATIENT)->count(),
             'prescriptions' => Prescription::count(),
-            'audit_logs' => AuditLog::count(),
+            'audit_logs' => $isAdmin ? AuditLog::count() : 0,
         ];
 
         $upcomingToday = Appointment::with(['user', 'doctor', 'clinicService'])
@@ -93,10 +95,9 @@ class AdminController extends Controller
             ->take(5)
             ->get();
 
-        $recentAuditLogs = AuditLog::with('actor')
-            ->latest('created_at')
-            ->take(5)
-            ->get();
+        $recentAuditLogs = $isAdmin
+            ? AuditLog::with('actor')->latest('created_at')->take(5)->get()
+            : collect();
 
         return view('dashboard.admin', [
             'kpis' => $kpis,

@@ -183,7 +183,7 @@ class BookingRulesTest extends TestCase
 
     public function test_only_open_statuses_count_as_active(): void
     {
-        $this->assertSame(['requested', 'confirmed', 'in_progress'], BookingRules::ACTIVE_STATUSES);
+        $this->assertSame(['requested', 'confirmed', 'arrived', 'in_progress'], BookingRules::ACTIVE_STATUSES);
     }
 
     public function test_normalize_slot_times_and_schedule_summary_defaults(): void

@@ -9,9 +9,11 @@
         <p>Complete history of signed spectacle and contact lens prescriptions, prescribing doctor, issue dates, and validity status.</p>
     </div>
     <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-        <a href="{{ route('admin.clinical') }}" class="button button-teal">
-            <i class="bx bx-pulse"></i> New EHR Prescription
-        </a>
+        @can('create', \App\Models\ClinicalExamination::class)
+            <a href="{{ route('admin.clinical') }}" class="button button-teal">
+                <i class="bx bx-pulse"></i> New EHR Prescription
+            </a>
+        @endcan
     </div>
 </div>
 

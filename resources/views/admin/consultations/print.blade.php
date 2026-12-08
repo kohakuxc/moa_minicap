@@ -56,6 +56,34 @@
             text-decoration: none;
         }
 
+        .fig6-sheet-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+            font-size: 11px;
+        }
+
+        .fig6-sheet-table th,
+        .fig6-sheet-table td {
+            border: 1.5px solid #2A2521;
+            padding: 4px 8px;
+            text-align: center;
+        }
+
+        .fig6-sheet-table .fig6-banner {
+            background: #F4EFE8;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: var(--moa-ink);
+        }
+
+        .fig6-sheet-table .fig6-param {
+            background: #FAF7F2;
+            font-weight: 600;
+            width: 28%;
+        }
+
         .btn-primary {
             background: #1C74A3;
             color: #fff;
@@ -278,6 +306,7 @@
             <div class="clinic-logo-block">
                 <div class="clinic-title">M·O·A Optical Clinic</div>
                 <div class="clinic-tagline">"Your Vision and Eye Care Specialist"</div>
+                <div style="font-size: 9.5px; color: var(--moa-muted); margin-top: 2px;">Luzon Branch · 186 Area 1-A Luzon Ave., Matandang Balara, Quezon City · Tel: 09088744854</div>
                 <div class="form-title">Optometry Consultation Form</div>
             </div>
             <div class="header-right">
@@ -457,6 +486,56 @@
                 </div>
             </div>
         </section>
+
+        @php
+            $linkedExam = $consultation->clinicalExamination;
+            $intExam = $linkedExam?->internal_exam ?? [];
+            $extExam = $linkedExam?->external_exam ?? [];
+        @endphp
+
+        <table class="fig6-sheet-table" aria-label="Internal Examination (Direct Ophthalmoscopy)">
+            <thead>
+                <tr>
+                    <th colspan="3" class="fig6-banner">Internal Examination (Direct Ophthalmoscopy)</th>
+                </tr>
+                <tr>
+                    <th style="width: 36%;">OD</th>
+                    <th class="fig6-param">Parameter</th>
+                    <th style="width: 36%;">OS</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach(\App\Models\ClinicalExamination::INTERNAL_EXAM_FIELDS as $key => $label)
+                    <tr>
+                        <td>{{ $intExam['od'][$key] ?? '' }}</td>
+                        <td class="fig6-param">{{ $label }}</td>
+                        <td>{{ $intExam['os'][$key] ?? '' }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+
+        <table class="fig6-sheet-table" aria-label="External Examination (SLE)">
+            <thead>
+                <tr>
+                    <th colspan="3" class="fig6-banner">External Examination (SLE)</th>
+                </tr>
+                <tr>
+                    <th style="width: 36%;">OD</th>
+                    <th class="fig6-param">Parameter</th>
+                    <th style="width: 36%;">OS</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach(\App\Models\ClinicalExamination::EXTERNAL_EXAM_FIELDS as $key => $label)
+                    <tr>
+                        <td>{{ $extExam['od'][$key] ?? '' }}</td>
+                        <td class="fig6-param">{{ $label }}</td>
+                        <td>{{ $extExam['os'][$key] ?? '' }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
 
         <footer class="sheet-footer">
             <span>Recorded by: {{ $consultation->createdBy?->name ?? 'Clinic Staff' }}</span>

@@ -307,24 +307,16 @@ class AwaitingArrivalsTest extends TestCase
             ->assertSee('Arrived &middot; Waiting Room', false);
     }
 
-    public function test_check_in_and_walk_in_avoid_duplicate_ticket_numbers_from_previous_days(): void
+    public function test_check_in_avoids_duplicate_ticket_numbers_from_previous_days_and_walk_in_is_disabled(): void
     {
         $admin = $this->createVerifiedUser(User::ROLE_ADMIN);
         $doctor = $this->createVerifiedUser(User::ROLE_OPTOMETRIST);
         $patient = $this->createVerifiedUser(User::ROLE_PATIENT, ['name' => 'Next Day Patient']);
 
-        // Simulate tickets created on an earlier date that already used A-001 and W-001
+        // Simulate a ticket created on an earlier date that already used A-001
         QueueTicket::create([
             'ticket_number' => 'A-001',
             'patient_name' => 'Yesterday Appointment',
-            'status' => QueueTicket::STATUS_COMPLETED,
-            'check_in_time' => now()->subDays(2),
-            'completed_at' => now()->subDays(2),
-        ]);
-
-        QueueTicket::create([
-            'ticket_number' => 'W-001',
-            'patient_name' => 'Yesterday Walk-In',
             'status' => QueueTicket::STATUS_COMPLETED,
             'check_in_time' => now()->subDays(2),
             'completed_at' => now()->subDays(2),
@@ -346,13 +338,8 @@ class AwaitingArrivalsTest extends TestCase
         $this->assertSame('A-002', $appointment->fresh()->check_in_token);
 
         $this->actingAs($admin)->post('/admin/queue/walk-in', [
-            'patient_name' => 'Today Walk-In',
-        ])->assertRedirect()->assertSessionHas('success');
-
-        $this->assertDatabaseHas('queue_tickets', [
-            'ticket_number' => 'W-002',
-            'patient_name' => 'Today Walk-In',
-        ]);
+            'patient_name' => 'Blocked Walk-In',
+        ])->assertNotFound();
     }
 
     public function test_appointments_are_automatically_marked_no_show_exactly_one_hour_after_scheduled_time(): void

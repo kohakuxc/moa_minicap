@@ -91,11 +91,38 @@ class ConsultationModuleFeatureTest extends TestCase
         $print->assertSee('Shompo Ysabel Ferrero');
         $print->assertSee('Alternate Exotropia');
 
-        // Optometrist can send consultation into EHR & Refraction
+        // Optometrist can view Consultation Records (and send consultation into EHR Clinical Exams)
+        $consultIndex = $this->actingAs($optometrist)->get('/admin/consultations');
+        $consultIndex->assertOk()->assertDontSee('Consultation records');
+
         $clinical = $this->actingAs($optometrist)->get("/admin/clinical?consultation_id={$consultation->id}");
         $clinical->assertOk();
         $clinical->assertSee("Loaded from Consultation {$consultation->record_number}");
+        $clinical->assertSee('Consultation records');
         $clinical->assertSee('Alternate Exotropia');
+        $clinical->assertSee(route('admin.consultations.show', $consultation), false);
+        $clinical->assertSee(route('admin.consultations.print', $consultation), false);
+
+        // Search and filters in EHR Clinical Exams filter Consultation Records accurately
+        $this->actingAs($optometrist)->get('/admin/clinical?q=Shompo&status=completed&patient_type=new&date=2026-10-11')
+            ->assertOk()
+            ->assertSee($consultation->record_number)
+            ->assertSee('Shompo Ysabel Ferrero')
+            ->assertSee(route('admin.clinical'), false);
+
+        $this->actingAs($optometrist)->get('/admin/clinical?q=NonExistentPatientXYZ')
+            ->assertOk()
+            ->assertDontSee($consultation->record_number)
+            ->assertSee('No consultation records match your filters yet.');
+
+        // Patient directory and detail pages link consultation search to EHR Clinical Exams
+        $this->actingAs($optometrist)->get('/admin/patients')
+            ->assertOk()
+            ->assertSee(route('admin.clinical', ['q' => $samplePatient->name]));
+
+        $this->actingAs($optometrist)->get("/admin/patients/{$samplePatient->id}")
+            ->assertOk()
+            ->assertSee(route('admin.clinical', ['q' => $samplePatient->name]));
     }
 
     public function test_patient_status_is_not_selectable_and_automatically_determined_from_clinic_records(): void
@@ -252,5 +279,91 @@ class ConsultationModuleFeatureTest extends TestCase
         $consultationPage = $this->actingAs($optometrist)->get('/admin/consultations?patient_id=' . $patient->id);
         $consultationPage->assertOk()
             ->assertSee('value="789 Katipunan Ave., Quezon City"', false);
+    }
+
+    public function test_ehr_clinical_exams_paginates_consultation_records_and_recent_examinations_after_five_rows(): void
+    {
+        $optometrist = $this->verifiedUser(User::ROLE_OPTOMETRIST);
+        $patient = $this->verifiedUser(User::ROLE_PATIENT, ['name' => 'Paginated Patient']);
+
+        // Create 5 consultations and 5 clinical examinations: no pagination links should render
+        for ($i = 1; $i <= 5; $i++) {
+            Consultation::create([
+                'record_number' => sprintf('CF-2026-%04d', $i),
+                'consultation_date' => now()->subDays(10 - $i)->toDateString(),
+                'patient_type' => Consultation::PATIENT_TYPE_NEW,
+                'patient_id' => $patient->id,
+                'optometrist_id' => $optometrist->id,
+                'created_by' => $optometrist->id,
+                'updated_by' => $optometrist->id,
+                'patient_name' => "Consult Patient {$i}",
+                'status' => Consultation::STATUS_COMPLETED,
+            ]);
+
+            \App\Models\ClinicalExamination::create([
+                'patient_id' => $patient->id,
+                'optometrist_id' => $optometrist->id,
+                'diagnosis' => "Diagnosis Entry {$i}",
+                'digital_signature_token' => hash('sha256', "sig-{$i}"),
+                'signed_at' => now()->subDays(10 - $i),
+            ]);
+        }
+
+        $fiveRowsPage = $this->actingAs($optometrist)->get('/admin/clinical');
+        $fiveRowsPage->assertOk()
+            ->assertSee('CF-2026-0001')
+            ->assertSee('CF-2026-0005')
+            ->assertSee('Diagnosis Entry 1')
+            ->assertSee('Diagnosis Entry 5')
+            ->assertDontSee('page=2')
+            ->assertDontSee('exams_page=2');
+
+        // Add a 6th consultation and a 6th clinical examination: pagination appears for both sections
+        Consultation::create([
+            'record_number' => 'CF-2026-0006',
+            'consultation_date' => now()->toDateString(),
+            'patient_type' => Consultation::PATIENT_TYPE_OLD,
+            'patient_id' => $patient->id,
+            'optometrist_id' => $optometrist->id,
+            'created_by' => $optometrist->id,
+            'updated_by' => $optometrist->id,
+            'patient_name' => 'Consult Patient 6',
+            'status' => Consultation::STATUS_COMPLETED,
+        ]);
+
+        \App\Models\ClinicalExamination::create([
+            'patient_id' => $patient->id,
+            'optometrist_id' => $optometrist->id,
+            'diagnosis' => 'Diagnosis Entry 6',
+            'digital_signature_token' => hash('sha256', 'sig-6'),
+            'signed_at' => now(),
+        ]);
+
+        $pageOne = $this->actingAs($optometrist)->get('/admin/clinical');
+        $pageOne->assertOk()
+            ->assertSee('CF-2026-0006')
+            ->assertSee('CF-2026-0002')
+            ->assertDontSee('CF-2026-0001')
+            ->assertSee('Diagnosis Entry 6')
+            ->assertSee('Diagnosis Entry 2')
+            ->assertDontSee('Diagnosis Entry 1')
+            ->assertSee('page=2')
+            ->assertSee('exams_page=2');
+
+        // Navigating Consultation records page=2 keeps Recent clinical examinations on page 1
+        $consultPageTwo = $this->actingAs($optometrist)->get('/admin/clinical?page=2');
+        $consultPageTwo->assertOk()
+            ->assertSee('CF-2026-0001')
+            ->assertDontSee('CF-2026-0006')
+            ->assertSee('Diagnosis Entry 6')
+            ->assertDontSee('Diagnosis Entry 1');
+
+        // Navigating Recent clinical examinations exams_page=2 keeps Consultation records on page 1
+        $examsPageTwo = $this->actingAs($optometrist)->get('/admin/clinical?exams_page=2');
+        $examsPageTwo->assertOk()
+            ->assertSee('Diagnosis Entry 1')
+            ->assertDontSee('Diagnosis Entry 6')
+            ->assertSee('CF-2026-0006')
+            ->assertDontSee('CF-2026-0001');
     }
 }

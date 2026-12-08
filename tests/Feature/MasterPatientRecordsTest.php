@@ -225,7 +225,14 @@ class MasterPatientRecordsTest extends TestCase
         $view->assertSee('33 min');
         $view->assertSee('INV-20261205-ABC12');
         $view->assertSee('12-month routine vision check');
-        // Removed identity/clinical/lab groups and columns must not appear
+        // Removed identity/clinical/lab groups and columns must not appear in the records table
+        $html = $view->getContent();
+        $tableStart = strpos($html, '<table class="pr-matrix-table">');
+        $this->assertNotFalse($tableStart);
+        $tableEnd = strpos($html, '</table>', $tableStart);
+        $this->assertNotFalse($tableEnd);
+        $recordsTableHtml = substr($html, $tableStart, $tableEnd - $tableStart);
+
         $view->assertDontSee('123 Katipunan Ave, QC');
         $view->assertDontSee('Architect');
         $view->assertDontSee('fb.com/mariaclara');
@@ -233,7 +240,8 @@ class MasterPatientRecordsTest extends TestCase
         $view->assertDontSee('AR Reading');
         $view->assertDontSee('Habitual Rx');
         $view->assertDontSee('Manifest Refraction');
-        $view->assertDontSee('EHR Clinical Exam');
+        // Scoped to the records table because the shared sidebar includes "EHR Clinical Exams".
+        $this->assertStringNotContainsString('EHR Clinical Exam', $recordsTableHtml);
         $view->assertDontSee('Prescriptions (OD & OS)');
         $view->assertDontSee('Try-On & Lab Order');
         $view->assertDontSee('LAB-20261205-0001');
@@ -260,8 +268,8 @@ class MasterPatientRecordsTest extends TestCase
         $this->assertSame('+639171112233', $mapped['Contact No.']);
         $this->assertSame('New', $mapped['Patient Type']);
         $this->assertStringContainsString('Comprehensive Eye Exam', $mapped['Service & Related Info']);
+        $this->assertStringContainsString('Category: Clinical', $mapped['Service & Related Info']);
         $this->assertStringContainsString('Fee: PHP 800.00', $mapped['Service & Related Info']);
-        $this->assertStringContainsString('Scheduled: 30 min', $mapped['Service & Related Info']);
         $this->assertStringContainsString('Doctor: Dr. Moa Optometrist', $mapped['Service & Related Info']);
         $this->assertSame('2026-12-05 13:02:00', $mapped['Consultation Occurred']);
         $this->assertSame('33 min', $mapped['Consultation Duration']);

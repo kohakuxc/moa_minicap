@@ -6,7 +6,7 @@
     <div class="admin-page-head">
         <div>
             <h1>Waiting room & <em>queue management.</em></h1>
-            <p>Walk-in token generation, appointment check-ins, and live patient status tracking.</p>
+            <p>Scheduled appointment check-ins and live patient status tracking.</p>
         </div>
         <div style="display: flex; gap: 10px; align-items: center;">
             <a href="{{ route('admin.live-queue') }}" target="_blank" class="button button-quiet"

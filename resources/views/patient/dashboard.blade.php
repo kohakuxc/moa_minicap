@@ -232,7 +232,7 @@
                 <h2>{{ $nextAppointment ? $nextAppointment->starts_at->format('l, M j') : 'Nothing scheduled yet' }}</h2>
                 <p class="overview-focal-detail">{{ $nextAppointment ? $nextAppointment->service . ' · ' . $nextAppointment->starts_at->format('g:i A') . ($nextAppointment->specialist ? ' with '.$nextAppointment->specialist : '') : 'Choose a time when you are ready to see the doctor.' }}</p>
                 @if($nextAppointment)
-                    <p class="overview-next-meta"><i class="bx bx-map"></i> M.O.A Optical Clinic · Quezon City</p>
+                    <p class="overview-next-meta"><i class="bx bx-map"></i> M.O.A Optical Clinic (Luzon Branch) · 186 Area 1-A Luzon Ave., Matandang Balara, Quezon City · Tel: 09088744854</p>
                     @if($nextAppointment->status === 'requested')
                         <p role="status" style="margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: rgba(240, 186, 127, 0.16); border: 1px solid rgba(159, 101, 44, 0.28); color: #6b4a1f; font-size: 12.5px; line-height: 1.45; max-width: 540px;">
                             <i class="bx bx-time-five" style="vertical-align: -1px; margin-right: 4px;" aria-hidden="true"></i>
@@ -251,7 +251,7 @@
                         'text' => $nextAppointment->service.' at M.O.A Optical Clinic',
                         'dates' => $calStart->format('Ymd\THis\Z').'/'.$calEnd->format('Ymd\THis\Z'),
                         'details' => 'Appointment with '.($nextAppointment->specialist ?: 'the M.O.A care team'),
-                        'location' => 'M.O.A Optical Clinic, Quezon City',
+                        'location' => 'M.O.A Optical Clinic (Luzon Branch), Commercial Unit 1, 138, LTM Building, 186 Area 1-A Luzon Avenue, Matandang Balara, Quezon City, 1119 Metro Manila',
                     ]);
                 @endphp
                 <div class="overview-focal-controls">

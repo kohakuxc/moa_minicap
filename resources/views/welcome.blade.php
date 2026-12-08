@@ -151,7 +151,7 @@
         <footer><a class="brand"
                 href="{{ auth()->check() ? (auth()->user()->isStaff() ? auth()->user()->staffHomeRoute() : '#home') : '#home' }}"><span
                     class="brand-mark"><i></i><i></i></span><span>M.O.A</span></a><span>© {{ date('Y') }} M.O.A Optical
-                Clinic. See beautifully.</span><span>COA · Quezon City</span></footer>
+                Clinic. See beautifully.</span><span>Luzon Branch · 186 Area 1-A Luzon Ave., Matandang Balara, Quezon City · Tel: 09088744854</span></footer>
     </div>
 
     @php

@@ -229,7 +229,7 @@
                 <a class="clinic-brand" href="{{ route('dashboard', [], false) }}" style="text-decoration: none;">M.O.A
                     OPTICAL CLINIC <span>EYECARE & REFRACTION SPECIALISTS</span></a>
                 <div style="font-size: 12px; color: var(--moa-slate); margin-top: 6px;">
-                    Suite 402, High Street Promenade · Tel: (02) 8812-4900 · Accredited Optometric Facility
+                    Luzon Branch · Commercial Unit 1, 138, LTM Building, 186 Area 1-A Luzon Avenue, Matandang Balara, Quezon City, 1119 Metro Manila · Tel: 09088744854
                 </div>
             </div>
             <div class="rx-meta">
@@ -320,7 +320,7 @@
                 <div class="seal-doctor-name">
                     {{ $doctorDisplayName }}
                     <div style="font-size: 11px; color: var(--moa-slate); font-weight: normal;">Licensed Optometrist ·
-                        PRC #049281</div>
+                        M.O.A Optical Clinic</div>
                 </div>
             </div>
         </div>

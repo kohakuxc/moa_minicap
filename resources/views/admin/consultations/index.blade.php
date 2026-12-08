@@ -14,8 +14,6 @@
     $completedTodayCount = $stats['completed_today'] ?? ($stats['completed'] ?? 0);
     $totalCount = $stats['total'] ?? 0;
     $todayDate = now()->toDateString();
-    $isCompletedTodayActive = ($filters['status'] ?? '') === 'completed' && ($filters['date'] ?? '') === $todayDate;
-    $isAllActive = $queueFilter === '' && ! array_filter($filters ?? []);
 
     $formAction = $isEditing
         ? route('admin.consultations.update', $editingConsultation)
@@ -38,16 +36,8 @@
 <style>
     .con-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 18px; }
     .con-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #3D342C; }
-    .con-input, .con-textarea, .con-select {
-        padding: 8px 10px; border: 1px solid #D5CBC0; border-radius: 8px; font-size: 13px;
-        font-family: inherit; width: 100%; box-sizing: border-box; background: #fff;
-    }
     .con-input::placeholder, .con-textarea::placeholder, .con-rx-table td input::placeholder {
         color: rgba(61, 52, 44, 0.42);
-    }
-    .con-select, input[type="date"].con-input { height: 37px; }
-    .con-input:disabled, .con-textarea:disabled, .con-select:disabled {
-        background: #F5F2ED; color: #6E655D; cursor: not-allowed;
     }
     .con-box {
         border: 1px solid #DFD7CD; border-radius: 12px; padding: 16px; background: #FCFBF9;
@@ -68,14 +58,6 @@
         font-size: 12px; text-align: center; box-sizing: border-box;
     }
     .con-rx-table td input:disabled { background: #F5F2ED; color: #6E655D; }
-    .con-pill {
-        display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
-        text-transform: uppercase; white-space: nowrap;
-    }
-    .con-pill-new { background: rgba(100, 188, 180, 0.18); color: #164E63; }
-    .con-pill-old { background: rgba(240, 186, 127, 0.25); color: #7A5530; }
-    .con-pill-intake { background: rgba(217, 119, 6, 0.15); color: #92400E; }
-    .con-pill-completed { background: rgba(22, 163, 74, 0.14); color: #166534; }
     .con-kpi-grid {
         display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; margin-bottom: 20px;
     }
@@ -145,6 +127,10 @@
             <a href="{{ route('admin.consultations.index') }}" class="button arrivals-btn-outline">
                 <i class="bx bx-x"></i> Close Form
             </a>
+        @else
+            <a href="{{ route('admin.clinical') }}" class="button arrivals-btn-outline">
+                <i class="bx bx-pulse"></i> EHR Clinical Exams
+            </a>
         @endif
         <a href="{{ route('admin.appointments.index') }}" class="button button-teal arrivals-btn-solid">
             <i class="bx bx-calendar-check"></i> Awaiting Arrivals
@@ -179,17 +165,17 @@
         <strong class="con-kpi-val">{{ $inConsultationCount }}</strong>
         <span class="con-kpi-sub">Currently being examined</span>
     </a>
-    <a href="{{ route('admin.consultations.index', ['status' => 'completed', 'date' => $todayDate]) }}"
-       class="con-kpi-link {{ $isCompletedTodayActive ? 'is-active' : '' }}">
+    <a href="{{ route('admin.clinical', ['status' => 'completed', 'date' => $todayDate]) }}"
+       class="con-kpi-link">
         <span class="con-kpi-label"><span>Completed Today</span><i class="bx bx-check-circle" style="color: #16a34a;"></i></span>
         <strong class="con-kpi-val">{{ $completedTodayCount }}</strong>
-        <span class="con-kpi-sub">Saved to permanent records</span>
+        <span class="con-kpi-sub">View in EHR Clinical Exams</span>
     </a>
-    <a href="{{ route('admin.consultations.index') }}"
-       class="con-kpi-link {{ $isAllActive ? 'is-active' : '' }}">
+    <a href="{{ route('admin.clinical') }}"
+       class="con-kpi-link">
         <span class="con-kpi-label"><span>All Records</span><i class="bx bx-folder-open" style="color: var(--moa-bronze);"></i></span>
         <strong class="con-kpi-val">{{ $totalCount }}</strong>
-        <span class="con-kpi-sub">Show full archive</span>
+        <span class="con-kpi-sub">View archive in EHR Clinical Exams</span>
     </a>
 </div>
 
@@ -645,91 +631,6 @@
     </form>
 </section>
 @endif
-
-<!-- Consultation Records Archive & Search -->
-<section class="admin-panel" style="margin-top: 24px;">
-    <div class="admin-section-head">
-        <div>
-            <h2>Consultation records</h2>
-            <p>Search completed and active consultation records by patient name, record number, or contact number.</p>
-        </div>
-    </div>
-
-    <form method="GET" action="{{ route('admin.consultations.index') }}" style="display: grid; grid-template-columns: minmax(200px, 2fr) 1fr 1fr 1fr auto; gap: 10px; align-items: center; margin-bottom: 16px;">
-        <input type="text" name="q" class="con-input" value="{{ $filters['q'] }}" placeholder="Search patient name, record no., contact no.">
-        <select name="patient_type" class="con-select">
-            <option value="">All Types</option>
-            <option value="new" @selected($filters['patient_type'] === 'new')>New Patients</option>
-            <option value="old" @selected($filters['patient_type'] === 'old')>Old Patients</option>
-        </select>
-        <select name="status" class="con-select">
-            <option value="">All Statuses</option>
-            <option value="intake" @selected($filters['status'] === 'intake')>Intake / Pending</option>
-            <option value="completed" @selected($filters['status'] === 'completed')>Completed</option>
-        </select>
-        <input type="date" name="date" class="con-input" value="{{ $filters['date'] }}">
-        <div style="display: flex; gap: 6px;">
-            <button type="submit" class="button button-quiet">Filter</button>
-            @if(array_filter($filters))
-                <a href="{{ route('admin.consultations.index') }}" class="button button-quiet">Reset</a>
-            @endif
-        </div>
-    </form>
-
-    <div class="admin-record-list">
-        @forelse($consultations as $item)
-            <div class="admin-record" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap;">
-                <div style="flex: 1; min-width: 260px;">
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <strong style="font-size: 15px;">{{ $item->patient_name }}</strong>
-                        <span class="staff-role-badge">{{ $item->record_number }}</span>
-                        <span class="con-pill {{ $item->patient_type === 'old' ? 'con-pill-old' : 'con-pill-new' }}">
-                            {{ ucfirst($item->patient_type) }}
-                        </span>
-                        <span class="con-pill {{ $item->status === 'completed' ? 'con-pill-completed' : 'con-pill-intake' }}">
-                            {{ $item->status === 'completed' ? 'Completed' : 'Intake' }}
-                        </span>
-                        <span style="font-size: 12px; color: var(--moa-slate);">
-                            {{ $item->consultation_date?->format('M d, Y') }}
-                            @if($item->contact_no) · {{ $item->contact_no }} @endif
-                        </span>
-                    </div>
-                    @if($item->reason_for_visit || $item->chief_complaint)
-                        <p style="margin: 6px 0 4px; font-size: 13px; color: #3D342C;">
-                            @if($item->reason_for_visit) <strong>Visit:</strong> {{ $item->reason_for_visit }} @endif
-                            @if($item->chief_complaint) · <strong>CC:</strong> {{ \Illuminate\Support\Str::limit($item->chief_complaint, 90) }} @endif
-                        </p>
-                    @endif
-                    <div style="font-size: 12px; color: var(--moa-slate);">
-                        <strong>Manifest OD:</strong> {{ $item->formatEyeRx('manifest', 'od') }}
-                        · <strong>OS:</strong> {{ $item->formatEyeRx('manifest', 'os') }}
-                        @if($item->manifest_add) · <strong>ADD:</strong> +{{ number_format((float) $item->manifest_add, 2) }} @endif
-                        @if($item->remarks) · <em>{{ \Illuminate\Support\Str::limit($item->remarks, 60) }}</em> @endif
-                    </div>
-                </div>
-                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                    @if($item->patient_id)
-                        <a href="{{ route('admin.dispensing', ['patient_id' => $item->patient_id]) }}" class="button button-quiet" style="font-size: 12px; padding: 6px 12px;">
-                            <i class="bx bx-cart"></i> Frame &amp; Billing
-                        </a>
-                    @endif
-                    <a href="{{ route('admin.consultations.show', $item) }}" class="button button-quiet" style="font-size: 12px; padding: 6px 12px;">
-                        <i class="bx bx-edit-alt"></i> Open
-                    </a>
-                    <a href="{{ route('admin.consultations.print', $item) }}" target="_blank" class="button button-quiet" style="font-size: 12px; padding: 6px 12px;">
-                        <i class="bx bx-printer"></i> Print
-                    </a>
-                </div>
-            </div>
-        @empty
-            <div class="admin-empty">No consultation records match your filters yet.</div>
-        @endforelse
-    </div>
-
-    <div style="margin-top: 14px;">
-        {{ $consultations->links() }}
-    </div>
-</section>
 @endsection
 
 @push('modals')

@@ -177,7 +177,6 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     // 4. Front-Desk & Queue Management (Executive & Desk — Receptionist & Admin only)
     Route::middleware('staff:receptionist,admin')->group(function (): void {
         Route::get('/queue', [QueueController::class, 'index'])->name('queue');
-        Route::post('/queue/walk-in', [QueueController::class, 'generateWalkIn'])->name('queue.walk-in');
         Route::patch('/queue/ticket/{ticket}', [QueueController::class, 'updateTicketStatus'])->name('queue.ticket.update');
         Route::get('/live-queue', [QueueController::class, 'liveBoard'])->name('live-queue');
     });
@@ -232,8 +231,10 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     });
     Route::get('/prescriptions', [PrescriptionRecordsController::class, 'index'])->name('prescriptions.index');
     Route::get('/prescriptions/{prescription}/print', [PrescriptionRecordsController::class, 'print'])->name('prescriptions.print');
-    Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
-    Route::get('/audit-logs/export', [AuditLogController::class, 'export'])->name('audit-logs.export');
+    Route::middleware('staff:admin')->group(function (): void {
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+        Route::get('/audit-logs/export', [AuditLogController::class, 'export'])->name('audit-logs.export');
+    });
 
     // 9. Staff & Administrator Governance
     Route::get('/staff', [StaffManagementController::class, 'index'])->name('staff.index');

@@ -183,6 +183,7 @@
             </div>
             <i class="bx bx-chevron-right" style="font-size: 20px; color: var(--moa-bronze); flex-shrink: 0;"></i>
         </a>
+        @if(auth()->user()->isAdmin())
         <a href="{{ route('admin.audit-logs.index') }}" class="dash-module-card">
             <div>
                 <strong style="display: block; font-size: 14px; margin-bottom: 2px;">Live Audit Logs</strong>
@@ -190,6 +191,7 @@
             </div>
             <i class="bx bx-chevron-right" style="font-size: 20px; color: var(--moa-bronze); flex-shrink: 0;"></i>
         </a>
+        @endif
     </div>
 </section>
 
@@ -220,6 +222,7 @@
         </div>
     </section>
 
+    @if(auth()->user()->isAdmin())
     <!-- Recent Activity Snapshot -->
     <section class="admin-panel" style="margin-top: 0;">
         <div class="admin-section-head" style="gap: 14px; align-items: flex-start;">
@@ -247,5 +250,6 @@
             @endforelse
         </div>
     </section>
+    @endif
 </div>
 @endsection

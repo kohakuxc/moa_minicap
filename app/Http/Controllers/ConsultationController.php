@@ -65,37 +65,10 @@ class ConsultationController extends Controller
     {
         Gate::authorize('viewAny', Consultation::class);
 
-        $search = trim((string) $request->query('q', ''));
-        $statusFilter = trim((string) $request->query('status', ''));
-        $typeFilter = trim((string) $request->query('patient_type', ''));
-        $dateFilter = trim((string) $request->query('date', ''));
         $queueFilter = trim((string) $request->query('queue_status', ''));
         if (! in_array($queueFilter, [QueueTicket::STATUS_WAITING, QueueTicket::STATUS_IN_CONSULTATION], true)) {
             $queueFilter = '';
         }
-
-        $consultations = Consultation::with(['patient', 'createdBy', 'optometrist'])
-            ->when($search !== '', function ($query) use ($search): void {
-                $needle = '%' . mb_strtolower($search) . '%';
-                $query->where(function ($sub) use ($needle): void {
-                    $sub->whereRaw('LOWER(patient_name) LIKE ?', [$needle])
-                        ->orWhereRaw('LOWER(record_number) LIKE ?', [$needle])
-                        ->orWhereRaw('LOWER(COALESCE(contact_no, \'\')) LIKE ?', [$needle]);
-                });
-            })
-            ->when(in_array($statusFilter, [Consultation::STATUS_INTAKE, Consultation::STATUS_COMPLETED], true), function ($query) use ($statusFilter): void {
-                $query->where('status', $statusFilter);
-            })
-            ->when(in_array($typeFilter, [Consultation::PATIENT_TYPE_OLD, Consultation::PATIENT_TYPE_NEW], true), function ($query) use ($typeFilter): void {
-                $query->where('patient_type', $typeFilter);
-            })
-            ->when($dateFilter !== '', function ($query) use ($dateFilter): void {
-                $query->whereDate('consultation_date', $dateFilter);
-            })
-            ->latest('consultation_date')
-            ->latest('id')
-            ->paginate(12)
-            ->withQueryString();
 
         $editingConsultation = null;
         if ($consultationId = $request->query('edit')) {
@@ -113,17 +86,10 @@ class ConsultationController extends Controller
             || old('patient_name') !== null;
 
         return view('admin.consultations.index', array_merge($formData, [
-            'consultations' => $consultations,
             'editingConsultation' => $editingConsultation,
             'prefill' => $prefill,
             'showForm' => $hasSelectedPatientContext,
             'queueFilter' => $queueFilter,
-            'filters' => [
-                'q' => $search,
-                'status' => $statusFilter,
-                'patient_type' => $typeFilter,
-                'date' => $dateFilter,
-            ],
             'stats' => $this->consultationStats(),
         ]));
     }
@@ -174,15 +140,10 @@ class ConsultationController extends Controller
         $formData = $this->sharedFormData('');
 
         return view('admin.consultations.index', array_merge($formData, [
-            'consultations' => Consultation::with(['patient', 'createdBy', 'optometrist'])
-                ->latest('consultation_date')
-                ->latest('id')
-                ->paginate(12),
             'editingConsultation' => $consultation,
             'prefill' => $this->buildPrefill($request, $consultation),
             'showForm' => true,
             'queueFilter' => '',
-            'filters' => ['q' => '', 'status' => '', 'patient_type' => '', 'date' => ''],
             'stats' => $this->consultationStats(),
         ]));
     }
@@ -268,7 +229,7 @@ class ConsultationController extends Controller
     {
         Gate::authorize('view', $consultation);
 
-        $consultation->load(['patient', 'optometrist', 'createdBy']);
+        $consultation->load(['patient', 'optometrist', 'createdBy', 'clinicalExamination']);
 
         return view('admin.consultations.print', [
             'consultation' => $consultation,

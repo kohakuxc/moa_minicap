@@ -6215,3 +6215,70 @@ pre,
     font-size: 11.5px;
     font-weight: 600;
 }
+
+/* --- Shared Consultation Inputs, Pills & Records Filter --- */
+.con-input,
+.con-textarea,
+.con-select {
+    padding: 8px 10px;
+    border: 1px solid #D5CBC0;
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: inherit;
+    width: 100%;
+    box-sizing: border-box;
+    background: #fff;
+}
+.con-select,
+input[type="date"].con-input {
+    height: 37px;
+}
+.con-input:disabled,
+.con-textarea:disabled,
+.con-select:disabled {
+    background: #F5F2ED;
+    color: #6E655D;
+    cursor: not-allowed;
+}
+.con-pill {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+.con-pill-new {
+    background: rgba(100, 188, 180, 0.18);
+    color: #164E63;
+}
+.con-pill-old {
+    background: rgba(240, 186, 127, 0.25);
+    color: #7A5530;
+}
+.con-pill-intake {
+    background: rgba(217, 119, 6, 0.15);
+    color: #92400E;
+}
+.con-pill-completed {
+    background: rgba(22, 163, 74, 0.14);
+    color: #166534;
+}
+.con-filter-form {
+    display: grid;
+    grid-template-columns: minmax(200px, 2fr) 1fr 1fr 1fr auto;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 16px;
+}
+@media (max-width: 860px) {
+    .con-filter-form {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+@media (max-width: 560px) {
+    .con-filter-form {
+        grid-template-columns: 1fr;
+    }
+}

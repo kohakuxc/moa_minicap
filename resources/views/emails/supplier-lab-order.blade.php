@@ -97,7 +97,7 @@
         </div>
 
         <div style="background: #f9fafb; padding: 14px 24px; border-top: 1px solid #e5e7eb; font-size: 12px; color: #6b7280;">
-            M.O.A Optical Clinic · Quezon City
+            M.O.A Optical Clinic (Luzon Branch) · Commercial Unit 1, 138, LTM Building, 186 Area 1-A Luzon Ave., Matandang Balara, Quezon City · Tel: 09088744854
         </div>
     </div>
 </body>

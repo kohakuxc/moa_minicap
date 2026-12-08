@@ -153,9 +153,17 @@ class InventoryModuleFeatureTest extends TestCase
 
         $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
             'patient_id' => $patient->id,
-            'frame_id' => $frame->id,
+            'frame_ids' => [$frame->id],
+            'custom_lens_enabled' => '1',
+            'custom_lens_description' => 'Single Vision 1.56 AR',
+            'custom_lens_price' => 6000.00,
+            'send_to_lab' => '1',
+            'supplier_email' => 'lab@example.com',
+            'lab_vendor' => 'External Lens Supplier',
+            'lab_notes' => 'Fit lens to frame.',
+            'payment_plan' => 'full',
             'payment_method' => 'cash',
-            'cash_tendered' => 4500.00,
+            'cash_tendered' => 11000.00,
         ])->assertRedirect();
 
         $this->assertSame(4, $frame->fresh()->stock_quantity);

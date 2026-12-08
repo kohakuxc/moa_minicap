@@ -228,7 +228,9 @@ class AdminRestructureAndPosTest extends TestCase
             'payment_method' => 'gcash',
         ])->assertSessionHasErrors('gcash_reference_number');
 
-        $screenshot = UploadedFile::fake()->image('gcash-receipt.png', 400, 700);
+        // Use raw valid 1x1 PNG bytes so this test does not depend on ext-gd.
+        $minimalPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+        $screenshot = UploadedFile::fake()->createWithContent('gcash-receipt.png', $minimalPng);
 
         $this->actingAs($receptionist)->post('/admin/dispensing/checkout', [
             'patient_id' => $patient->id,

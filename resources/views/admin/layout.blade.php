@@ -156,10 +156,12 @@
                     href="{{ route('admin.prescriptions.index') }}">
                     <span class="nav-icon"><i class="bx bx-file-blank"></i></span>Prescriptions
                 </a>
-                <a class="patient-nav-link {{ request()->routeIs('admin.audit-logs.*') ? 'active' : '' }}"
-                    href="{{ route('admin.audit-logs.index') }}">
-                    <span class="nav-icon"><i class="bx bx-history"></i></span>Audit Logs
-                </a>
+                @if($adminUser->isAdmin())
+                    <a class="patient-nav-link {{ request()->routeIs('admin.audit-logs.*') ? 'active' : '' }}"
+                        href="{{ route('admin.audit-logs.index') }}">
+                        <span class="nav-icon"><i class="bx bx-history"></i></span>Audit Logs
+                    </a>
+                @endif
             </nav>
             <div class="patient-sidebar-footer">
                 @if($adminUser->isAdmin())

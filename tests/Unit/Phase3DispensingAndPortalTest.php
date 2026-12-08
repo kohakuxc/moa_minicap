@@ -214,7 +214,7 @@ class Phase3DispensingAndPortalTest extends TestCase
             'suppliers' => collect(),
             'purchaseOrders' => collect(),
             'recentMovements' => collect(),
-            'matrix' => ['months_in_year' => 12, 'item_rows' => [], 'frame_tier_rows' => []],
+            'matrix' => ['months_in_year' => 12, 'item_rows' => [], 'frame_tier_rows' => [], 'frame_rows' => []],
             'canViewCosts' => false,
             'canManageCatalog' => false,
             'canApproveAdjustments' => false,

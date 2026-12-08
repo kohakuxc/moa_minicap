@@ -29,8 +29,8 @@
         <a href="{{ route('admin.clinical', ['patient_id' => $patient->id]) }}" class="button button-quiet" style="gap: 6px; padding: 9px 14px; font-size: 12.5px; border-radius: 8px; background: #FAF7F2; color: var(--ink); border: 1px solid #D5CBC0;">
             EHR Exam
         </a>
-        <a href="{{ route('admin.consultations.index', ['q' => $patient->name]) }}" class="button button-quiet" style="gap: 6px; padding: 9px 14px; font-size: 12.5px; border-radius: 8px; background: #FAF7F2; color: var(--ink); border: 1px solid #D5CBC0;">
-            Consultations
+        <a href="{{ route('admin.clinical', ['q' => $patient->name]) }}" class="button button-quiet" style="gap: 6px; padding: 9px 14px; font-size: 12.5px; border-radius: 8px; background: #FAF7F2; color: var(--ink); border: 1px solid #D5CBC0;">
+            Consultation Records
         </a>
         <a href="{{ route('admin.dispensing', ['patient_id' => $patient->id]) }}" class="button button-teal" style="gap: 6px; padding: 9px 14px; font-size: 12.5px; border-radius: 8px;">
             <i class="bx bx-cart"></i> Open POS

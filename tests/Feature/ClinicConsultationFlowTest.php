@@ -90,6 +90,9 @@ class ClinicConsultationFlowTest extends TestCase
         $consultIndex->assertSee('Juan Dela Cruz');
         $consultIndex->assertSee('Start Consultation');
         $consultIndex->assertDontSee('Active Consultation Form');
+        $consultIndex->assertDontSee('Consultation records');
+        $consultIndex->assertSee(route('admin.clinical', ['status' => 'completed', 'date' => now()->toDateString()]));
+        $consultIndex->assertSee(route('admin.clinical'));
 
         // Doctor clicks Start Consultation -> status changes to in_consultation, form opens prefilled
         $startResponse = $this->actingAs($doctor)->post("/admin/consultations/start/{$ticket->id}");
@@ -209,12 +212,18 @@ class ClinicConsultationFlowTest extends TestCase
         $returningForm->assertSee('name="habitual_od_sph" value="-1.25"', false);
         $returningForm->assertSee('name="habitual_os_sph" value="-1.50"', false);
 
-        // Clickable KPI status filters work cleanly
+        // Clickable KPI status filters work cleanly; Consultation records live in EHR Clinical Exams
         $this->actingAs($doctor)->get('/admin/consultations?queue_status=waiting')->assertOk();
         $this->actingAs($doctor)->get('/admin/consultations?queue_status=in_consultation')->assertOk();
-        $this->actingAs($doctor)->get('/admin/consultations?status=completed&date=' . now()->toDateString())
+        $this->actingAs($doctor)->get('/admin/consultations')
             ->assertOk()
-            ->assertSee($consultation->record_number);
+            ->assertDontSee('Consultation records');
+        $this->actingAs($doctor)->get('/admin/clinical?status=completed&date=' . now()->toDateString())
+            ->assertOk()
+            ->assertSee('Consultation records')
+            ->assertSee($consultation->record_number)
+            ->assertSee(route('admin.consultations.show', $consultation), false)
+            ->assertSee(route('admin.consultations.print', $consultation), false);
 
         // Doctor selects Frame + Custom Lens + Custom Supplier in Dispensing & POS -> Supplier email includes BOTH OD and OS Rx + Frame
         Mail::fake();

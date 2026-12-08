@@ -23,6 +23,8 @@ class AuditLogController extends Controller
 {
     public function index(Request $request)
     {
+        abort_unless($request->user()?->isAdmin(), 403);
+
         $filters = $this->extractFilters($request);
 
         $logs = $this->buildFilteredQuery($filters)
@@ -47,6 +49,8 @@ class AuditLogController extends Controller
 
     public function export(Request $request): StreamedResponse
     {
+        abort_unless($request->user()?->isAdmin(), 403);
+
         $filters = $this->extractFilters($request);
         $logs = $this->buildFilteredQuery($filters)->limit(5000)->get();
 
